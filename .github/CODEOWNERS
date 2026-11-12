@@ -1,0 +1,15 @@
+# Security-sensitive areas require review by the Principal Product Engineer.
+# Replace the handles below with the team's GitHub usernames.
+
+/packages/policy/            @asad-github-username
+/packages/schemas/           @asad-github-username @junaid-github-username
+/apps/api/src/auth/          @asad-github-username
+/apps/api/src/crypto/        @asad-github-username
+/apps/api/src/audit/         @asad-github-username
+/apps/api/src/documents/     @asad-github-username @junaid-github-username
+/apps/web/                   @hassan-github-username
+/tests/security/             @asad-ul-haq-github-username
+/.github/workflows/          @asad-github-username @junaid-github-username
+/docs/00-product-context.md       @saboor-github-username
+/docs/01-data-classification.md  @saboor-github-username
+/docs/02-responsibility-matrix.md @saboor-github-username
