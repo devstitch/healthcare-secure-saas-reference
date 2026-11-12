@@ -1,0 +1,85 @@
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { FlatCompat } from "@eslint/eslintrc";
+import security from "eslint-plugin-security";
+import tseslint from "@typescript-eslint/eslint-plugin";
+import tsparser from "@typescript-eslint/parser";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const compat = new FlatCompat({
+  baseDirectory: __dirname,
+});
+
+/** @type {import("eslint").Linter.Config[]} */
+const config = [
+  {
+    ignores: [
+      ".next/**",
+      "node_modules/**",
+      "coverage/**",
+      "dist/**",
+      "playwright-report/**",
+      "test-results/**",
+      "next-env.d.ts",
+    ],
+  },
+  ...compat.extends("next/core-web-vitals", "next/typescript", "prettier"),
+  {
+    files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"],
+    plugins: {
+      security,
+      "@typescript-eslint": tseslint,
+    },
+    languageOptions: {
+      parser: tsparser,
+    },
+    rules: {
+      ...security.configs.recommended.rules,
+    },
+  },
+  {
+    // Client / UI code must never import server modules.
+    files: ["src/components/**/*.{ts,tsx}", "src/client/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/server", "@/server/*", "@/server/**"],
+              message: "Client/UI code must not import from src/server (R13).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Pages/layouts must not import Prisma or repos; Route Handlers under api/ are exempt.
+    files: ["src/app/**/*.{ts,tsx}"],
+    ignores: ["src/app/api/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@prisma/client",
+              message: "Pages must not import Prisma; use src/server/queries (R14).",
+            },
+          ],
+          patterns: [
+            {
+              group: ["@/server/repos", "@/server/repos/*", "@/server/repos/**"],
+              message: "Pages must not import repos; use src/server/queries (R14).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+];
+
+export default config;
