@@ -1,35 +1,33 @@
 # 10 — API Contract, State Machine & Data Model
 
-**Author:** Principal Engineer · **Implemented by:** Backend Engineer · **Consumed by:** Frontend Engineer · **Tested by:** QA Lead
-
-Every endpoint here needs: a schema in `packages/schemas`, a policy action, an audit action (if it changes state or reads sensitive data), and at least one attack test. **No endpoint exists unless it is listed here.**
+Every endpoint here needs: a schema in `src/shared/schemas`, a policy action, an audit action (if it changes state or reads sensitive data), and at least one attack test. **No endpoint exists unless it is listed here.**
 
 ## 1. Endpoints
 
 | Method & path | Purpose | Authorization | Audit |
 |---|---|---|---|
-| `POST /auth/register` | Create customer account | Public, rate-limited | `USER_REGISTERED` |
-| `POST /auth/login` | Start session | Public, rate-limited | `AUTH_LOGIN_*` |
-| `POST /auth/logout` | End session | Authenticated | `AUTH_LOGOUT` |
-| `GET /me` | Current user + role | Authenticated | — |
-| `GET /cases` | List cases (paginated) | Scoped by role | — |
-| `POST /cases` | Create draft | Customer | `CASE_CREATED` |
-| `GET /cases/:id` | Case detail (role view) | `case:read` | — |
-| `PATCH /cases/:id` | Edit fields | `case:update` | `CASE_UPDATED` |
-| `POST /cases/:id/transitions` | Change status | State machine + role | `CASE_STATUS_CHANGED` |
-| `POST /cases/:id/reveal` | Unmask a field | `case:reveal` (+ reason) | `FIELD_REVEALED` |
-| `POST /cases/:id/notes` | Internal note | Team (assigned) / Admin | — |
-| `POST /cases/:id/documents` | Upload | `document:upload` | `DOCUMENT_UPLOADED` / `_REJECTED` |
-| `GET /cases/:id/documents` | List document metadata | `case:read` | — |
-| `GET /documents/:id/download-url` | Short-lived signed URL | `document:download` | `DOCUMENT_DOWNLOAD_URL_ISSUED` |
-| `POST /admin/cases/:id/assign` | Assign case | Admin | `CASE_ASSIGNED` |
-| `POST /admin/break-glass` | Time-boxed elevated access | Admin + reason | `BREAK_GLASS_STARTED` |
-| `GET /admin/users` | List users | Admin | — |
-| `PATCH /admin/users/:id` | Change role / deactivate | Admin, target ≠ self | `USER_ROLE_CHANGED` / `USER_DEACTIVATED` |
-| `GET /admin/audit` | Query audit log | Admin | — |
-| `GET /health` | Liveness | Public | — |
+| `POST /api/auth/register` | Create customer account | Public, rate-limited | `USER_REGISTERED` |
+| `POST /api/auth/login` | Start session | Public, rate-limited | `AUTH_LOGIN_*` |
+| `POST /api/auth/logout` | End session | Authenticated | `AUTH_LOGOUT` |
+| `GET /api/me` | Current user + role | Authenticated | — |
+| `GET /api/cases` | List cases (paginated) | Scoped by role | — |
+| `POST /api/cases` | Create draft | Customer | `CASE_CREATED` |
+| `GET /api/cases/:id` | Case detail (role view) | `case:read` | — |
+| `PATCH /api/cases/:id` | Edit fields | `case:update` | `CASE_UPDATED` |
+| `POST /api/cases/:id/transitions` | Change status | State machine + role | `CASE_STATUS_CHANGED` |
+| `POST /api/cases/:id/reveal` | Unmask a field | `case:reveal` (+ reason) | `FIELD_REVEALED` |
+| `POST /api/cases/:id/notes` | Internal note | Team (assigned) / Admin | — |
+| `POST /api/cases/:id/documents` | Upload | `document:upload` | `DOCUMENT_UPLOADED` / `_REJECTED` |
+| `GET /api/cases/:id/documents` | List document metadata | `case:read` | — |
+| `GET /api/documents/:id/download-url` | Short-lived signed URL | `document:download` | `DOCUMENT_DOWNLOAD_URL_ISSUED` |
+| `POST /api/admin/cases/:id/assign` | Assign case | Admin | `CASE_ASSIGNED` |
+| `POST /api/admin/break-glass` | Time-boxed elevated access | Admin + reason | `BREAK_GLASS_STARTED` |
+| `GET /api/admin/users` | List users | Admin | — |
+| `PATCH /api/admin/users/:id` | Change role / deactivate | Admin, target ≠ self | `USER_ROLE_CHANGED` / `USER_DEACTIVATED` |
+| `GET /api/admin/audit` | Query audit log | Admin | — |
+| `GET /api/health` | Liveness | Public | — |
 
-## 2. Request schemas (`packages/schemas`, all `.strict()`)
+## 2. Request schemas (`src/shared/schemas`, all `.strict()`)
 
 ```ts
 CreateCase  = { fullName: str(2..100),
@@ -53,7 +51,7 @@ Path params = uuid only
 ## 3. Response examples
 
 ```jsonc
-// GET /cases/:id as Team (assigned)
+// GET /api/cases/:id as Team (assigned)
 {
   "id": "4f1c…",
   "status": "IN_REVIEW",
@@ -66,10 +64,10 @@ Path params = uuid only
   "allowedActions": ["reveal", "transition:INFO_REQUESTED", "transition:APPROVED", "transition:REJECTED", "download"]
 }
 
-// POST /cases/:id/reveal → 200
+// POST /api/cases/:id/reveal → 200
 { "field": "nationalId", "value": "AB-1234-4417" }   // Cache-Control: no-store
 
-// GET /documents/:id/download-url → 200
+// GET /api/documents/:id/download-url → 200
 { "url": "https://storage…?X-Amz-Expires=60…", "expiresInSeconds": 60 }
 ```
 
@@ -99,7 +97,7 @@ stateDiagram-v2
 | APPROVED / REJECTED | CLOSED | Admin | — |
 | CLOSED | IN_REVIEW | Admin | Reopen reason (audited) |
 
-Implement as a **pure function** over a transition table (`cases/state-machine.ts`) with unit tests for every allowed **and** every disallowed pair. Wrong role → 403; right role, wrong status → 409.
+Implement as a **pure function** over a transition table (`src/server/policy/transitions.ts`) with unit tests for every allowed **and** every disallowed pair. Wrong role → 403; right role, wrong status → 409.
 
 ## 5. Data model
 

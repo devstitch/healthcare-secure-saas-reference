@@ -1,7 +1,5 @@
 # 05 — Threat Model (STRIDE-lite)
 
-**Author:** Principal Engineer · **Reviewed with:** QA Lead
-
 Method: for each trust boundary in [04](04-data-flow-trust-boundaries.md), ask the six STRIDE questions. Every threat must map to a **control** and a **test**. A threat with no test is an open risk.
 
 | Threat | Example in SecureFlow | Control | Test |
@@ -18,7 +16,10 @@ Method: for each trust boundary in [04](04-data-flow-trust-boundaries.md), ask t
 | Boundary | Additional threat | Control |
 |---|---|---|
 | TB1→TB2 | Stored XSS via `reason` or notes | Output as text, strict CSP (AC-18) |
-| TB1→TB2 | CSRF on state-changing routes | SameSite=Lax + Origin check |
+| TB1→TB2 | CSRF on state-changing routes | SameSite=Lax + Origin check in `withApi()`; no Server Actions in Week 1 |
+| TB2→TB1 | Server Component passes a full DB row (incl. `nationalIdEnc`, internal notes) to a Client Component | DTO-only props, `queries/*`, `server-only`, bundle check (AC-17) |
+| TB2 | Page or Server Component queries Prisma directly and skips authorization | R14: pages read only via `src/server/queries` (policy + DTO) |
+| TB2 | Secret env var referenced in client code and bundled | Server-only config module, no `NEXT_PUBLIC_` secrets, bundle check (AC-17) |
 | TB2→TB3 (storage) | Malicious file disguised as PDF | Magic-byte check, attachment disposition, scanner port (AC-11) |
 | TB2→TB3 (storage) | Path traversal via filename | Random keys, sanitised names (AC-12) |
 | CI | Malicious dependency / leaked secret | Dependency scan, gitleaks, pinned actions (AC-19, AC-20) |

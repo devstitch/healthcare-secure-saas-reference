@@ -1,7 +1,5 @@
 # 08 — OWASP ASVS Mapping (Level 1 starter)
 
-**Owner:** Principal Engineer · **Updated:** Thursday of Week 1
-
 Map each area to the **current ASVS release** by requirement ID (add the IDs in the first column as you go). This table starts from areas, so it stays valid regardless of chapter renumbering between ASVS versions.
 
 | ASVS area | Requirement IDs | SecureFlow control | Evidence |

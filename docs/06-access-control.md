@@ -1,7 +1,5 @@
 # 06 — Access-Control Design
 
-**Author:** Principal Engineer (design) · **Implemented by:** Backend Engineer (API), Frontend Engineer (UI behaviour) · **Tested by:** QA Lead
-
 SecureFlow combines **RBAC** (what a role may do) with **ABAC** (whether it applies to *this* resource: owner, assignee, status, active break-glass grant). Every route calls one central policy module.
 
 ## 1. Authentication vs authorization
@@ -10,8 +8,8 @@ SecureFlow combines **RBAC** (what a role may do) with **ABAC** (whether it appl
 |---|---|---|
 | Question | Who are you? | May you do *this* to *this thing*? |
 | When | Login, then on every request via session | On **every** request, after AuthN |
-| Input | Credentials, session cookie | Trusted `req.user` + resource **loaded from the DB** |
-| Output | `req.user` | Allow, or 404 / 403 |
+| Input | Credentials, session cookie | Trusted session user + resource **loaded from the DB** |
+| Output | Session user (`getSessionUser()` / `withApi`) | Allow, or 404 / 403 |
 | Never | Trust a user ID sent by the client | Trust a role, owner or ID sent by the client |
 
 > Hiding a button in the UI is a usability feature, **not** a security control.
@@ -45,7 +43,7 @@ user:manage              audit:read    breakglass:start
 ## 4. Policy function
 
 ```ts
-// packages/policy/src/can.ts
+// src/server/policy/can.ts
 export function can(user: User, action: Action, c?: Case, ctx?: Ctx): boolean {
   switch (action) {
     case "case:read":
@@ -80,10 +78,10 @@ export function can(user: User, action: Action, c?: Case, ctx?: Ctx): boolean {
 
 Every case response includes `allowedActions` computed by this same function, so the frontend never re-implements rules.
 
-## 5. Implementation pattern Backend Engineer must use
+## 5. Implementation pattern (mandatory)
 
 ```ts
-// apps/api/src/policy/authorize.ts
+// src/server/policy/authorize.ts
 export async function loadAuthorizedCase(user: User, action: Action, caseId: string) {
   const c = await caseRepo.findById(caseId);
   const ctx = await breakGlassRepo.activeFor(user, caseId);
@@ -109,8 +107,8 @@ export function listCasesFor(user: User, page: Page) {
 }
 
 // Every handler follows the same shape:
-const { case: c, ctx } = await loadAuthorizedCase(req.user, "document:download", caseId);
-const out = await documentService.issueDownloadUrl(req.user, c, docId);
+const { case: c, ctx } = await loadAuthorizedCase(user, "document:download", caseId);
+const out = await documentService.issueDownloadUrl(user, c, docId);
 return toDownloadUrlDto(out);
 ```
 

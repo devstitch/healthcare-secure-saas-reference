@@ -2,7 +2,6 @@
 
 - Status: Accepted
 - Date: Week 1, Wednesday
-- Deciders: Principal Engineer, Backend Engineer, Product Lead
 
 ## Context
 

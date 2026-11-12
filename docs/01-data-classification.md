@@ -1,7 +1,5 @@
 # 01 — Data Classification
 
-**Owner:** Product Lead (requirements) · **Reviewer:** Principal Engineer · **Used by:** everyone
-
 Classification drives every other control: what is masked, encrypted, logged, exported, and who can see it. **No new field may be added to the data model without a row in the field register below** (see [checklists/new-data-field.md](checklists/new-data-field.md)).
 
 ## Classification levels
@@ -35,7 +33,7 @@ Classification drives every other control: what is masked, encrypted, logged, ex
 | `auditEvent.*` | Internal | Append-only table | Admin | N/A |
 | Signed download URL | Secret (short-lived) | Not stored | Requesting user only | Never |
 
-## Retention (to confirm — Product Lead)
+## Retention (to confirm)
 
 | Data | Proposed retention | Deletion method |
 |---|---|---|
@@ -44,7 +42,7 @@ Classification drives every other control: what is masked, encrypted, logged, ex
 | Sessions | Until expiry + 7 days | Scheduled cleanup |
 | Application logs | 14 days | Log store retention |
 
-## Sensitive-data questions (Product Lead to answer)
+## Sensitive-data questions 
 
 1. **Minimisation:** what is the minimum data we actually need? Can DOB be an age range? Can national ID be last-4 only?
 2. **Retention:** how long is each class kept after a case closes, and how is it deleted from DB *and* storage?
@@ -56,5 +54,5 @@ Classification drives every other control: what is masked, encrypted, logged, ex
 
 | Date | Decision | By |
 |---|---|---|
-| Week 1 Mon | National ID stored encrypted + last-4 column | Product Lead, Principal Engineer |
+| Week 1 Mon | National ID stored encrypted + last-4 column | Product, Architecture |
 | | | |

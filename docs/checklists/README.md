@@ -1,6 +1,6 @@
 # Checklists
 
-Reusable checklists for DevStitch projects. They start here in SecureFlow and will be extracted into the DevStitch secure-engineering reference in Week 4.
+Reusable checklists for DevStitch projects. They start here in SecureFlow and will be extracted into DevStitch secure-engineering reference in Week 4.
 
 | Checklist | Use when |
 |---|---|

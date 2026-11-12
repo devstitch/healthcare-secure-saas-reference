@@ -1,8 +1,7 @@
-# ADR-001: Technology stack
+# ADR-001: Technology stack — single Next.js application
 
 - Status: Accepted
 - Date: Week 1, Monday
-- Deciders: Principal Engineer (with Backend Engineer, Frontend Engineer)
 
 ## Context
 
@@ -10,19 +9,25 @@ We need a stack the whole team can read and review within one week, that makes t
 
 ## Decision
 
-TypeScript end to end: Next.js frontend, separate NestJS/Express API, PostgreSQL via Prisma, MinIO (S3-compatible) for files, Zod for shared schemas, pino for logging, Docker Compose locally, GitHub Actions for CI.
+One **Next.js (App Router) + TypeScript** application for both UI and API:
+
+- API as **Route Handlers** under `src/app/api/**`, each wrapped by a `withApi()` pipeline.
+- Server Components read data only through `src/server/queries/*` (policy + DTOs).
+- Mutations only through Route Handlers (no Server Actions in Week 1).
+- All server code in `src/server/**` with `import "server-only"`.
+- PostgreSQL via Prisma, MinIO (S3-compatible) for files, Zod in `src/shared/schemas`, pino logging, Vitest + Playwright, Docker Compose, GitHub Actions.
 
 ## Alternatives considered
 
 | Option | Pros | Cons |
 |---|---|---|
-| Next.js full-stack (API routes only) | Fewer moving parts | Browser/server boundary less visible; easy to leak server code into client |
-| Python (FastAPI) backend | Strong typing via Pydantic | Two languages for a five-person team in one week |
+| Next.js frontend + separate Express/NestJS API | Very explicit browser→API boundary | Two apps, two deployments, CORS; more setup in one week |
+| Next.js with Server Actions for all mutations | Less code | Each action is a public endpoint that is easy to forget to authorize; harder to rate-limit and audit uniformly |
 | Firebase / BaaS | Fast | Hides the authorization layer we are trying to learn |
 
 ## Security consequences
 
-- Separate API makes TB1→TB2 explicit and testable with Supertest.
-- Shared Zod schemas prevent frontend/backend validation drift.
-- Prisma parameterises queries by default (SQL injection risk limited to raw queries, which are banned without review).
-- S3-compatible storage lets us practise signed URLs exactly as in AWS.
+- Same origin for UI and API → no CORS; CSRF handled by SameSite=Lax + Origin check in `withApi()`.
+- New trust boundary to manage: **Server Component → Client Component props**. Mitigated by DTO-only props, `server-only`, R13–R14 and the bundle check.
+- Edge middleware is limited to headers and request IDs; all DB/crypto/logging runs on the Node.js runtime.
+- Prisma parameterises queries by default; raw queries are banned without review.

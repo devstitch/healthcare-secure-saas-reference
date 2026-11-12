@@ -1,7 +1,5 @@
 # 07 — Security Acceptance Criteria & QA Attack Matrix
 
-**Owner:** QA Lead · **Inputs:** [05 threat model](05-threat-model.md), [06 access control](06-access-control.md), [09 security approach](09-security-approach.md)
-
 Each criterion is:
 
 1. an **automated test** in `tests/security/` that runs in CI, and
@@ -23,7 +21,7 @@ A control is **accepted** only when the attack fails *and* the expected audit ev
 
 | ID | Attack / misuse case | Expected result | Test file |
 |---|---|---|---|
-| AC-01 | Customer A requests `GET /cases/{B's case id}` | 404; `ACCESS_DENIED` audited | `idor.cases.test.ts` |
+| AC-01 | Customer A requests `GET /api/cases/{B's case id}` **and** opens page `/cases/{B's case id}` | API 404 + `ACCESS_DENIED` audited; page shows Not Found with no case data in HTML/RSC payload | `idor.cases.test.ts` |
 | AC-02 | Customer A lists cases and pages through all results | Only A's cases returned | `idor.cases.test.ts` |
 | AC-03 | Customer A requests a download URL for B's document | 404 | `idor.documents.test.ts` |
 | AC-04 | Team T2 opens a case assigned to T1 | 404 | `idor.cases.test.ts` |
@@ -39,7 +37,7 @@ A control is **accepted** only when the attack fails *and* the expected audit ev
 | AC-14 | Malformed JSON, invalid UUID, forced DB error | Error contract only; no stack, SQL or paths | `error-leakage.test.ts` |
 | AC-15 | Use session cookie after logout or after expiry | 401 | `session.test.ts` |
 | AC-16 | 20 failed logins in one minute | 429 after limit; generic message throughout | `session.test.ts` |
-| AC-17 | Inspect frontend bundle and network responses for secrets / unmasked data | None found | `bundle-leak.test.ts` + manual |
+| AC-17 | Inspect client bundle, RSC payloads and network responses for secrets / unmasked data | None found | `bundle-leak.test.ts` + manual |
 | AC-18 | Stored XSS in `reason` / notes | Rendered as text; CSP blocks inline script | Playwright `xss.spec.ts` |
 | AC-19 | Commit a fake AWS key in a PR | CI fails (gitleaks) | CI evidence |
 | AC-20 | Add a dependency with a known critical CVE | CI fails | CI evidence |
@@ -52,7 +50,7 @@ A control is **accepted** only when the attack fails *and* the expected audit ev
 Scenario: AC-01 Customer cannot read another customer's case
   Given Customer A is logged in
   And Customer B owns case "case-B-1"
-  When Customer A sends GET /cases/case-B-1
+  When Customer A sends GET /api/cases/case-B-1
   Then the response status is 404
   And the response body does not contain any field of case-B-1
   And an audit event ACCESS_DENIED exists with actor A and resource case-B-1

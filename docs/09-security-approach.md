@@ -1,7 +1,5 @@
 # 09 — Security Approach (Technical Specification)
 
-**Author:** Principal Engineer · **Implemented by:** Backend Engineer (unless noted)
-
 ## 1. Error contract
 
 ```json
@@ -30,7 +28,7 @@
 | Cookie | `sf_session`; HttpOnly; Secure (all non-local envs); SameSite=Lax; Path=/ |
 | Lifetime | Idle timeout 30 min; absolute 8 h |
 | Invalidation | On logout; **all** sessions on role change, deactivation or password change |
-| CSRF | SameSite=Lax + `Origin` must match `CORS_ORIGINS` on POST/PATCH/PUT/DELETE |
+| CSRF | SameSite=Lax + `Origin` must equal `APP_ORIGIN` on POST/PATCH/PUT/DELETE (checked in `withApi()`); no Server Actions in Week 1 |
 | Passwords | Argon2id (OWASP minimum: m = 19 MiB, t = 2, p = 1); length 12–128; reject common passwords |
 | Login responses | One generic message for any failure; similar timing for unknown email |
 | Registration | No user enumeration (generic response if email already exists) |
@@ -41,7 +39,7 @@
 - Fresh 12-byte random IV per value; stored as `v1:<iv>:<ciphertext>:<tag>` (base64 parts) so keys can rotate by version.
 - AAD = case ID → a ciphertext copied to another row fails to decrypt.
 - `nationalIdLast4` stored separately, so masked views never decrypt.
-- Decryption only inside `crypto/field-crypto.ts`, called only by the reveal service.
+- Decryption only inside `src/server/crypto/field-crypto.ts`, called only by the reveal service.
 
 Decision record: [ADR-004](adr/ADR-004-field-encryption.md)
 
@@ -49,10 +47,10 @@ Decision record: [ADR-004](adr/ADR-004-field-encryption.md)
 
 | Endpoint | Limit | Key |
 |---|---|---|
-| `POST /auth/login` | 5 / min and 20 / hour | IP + email, and IP |
-| `POST /auth/register` | 5 / hour | IP |
-| `POST /cases/:id/reveal` | 10 / hour | User |
-| `GET /documents/:id/download-url` | 30 / min | User |
+| `POST /api/auth/login` | 5 / min and 20 / hour | IP + email, and IP |
+| `POST /api/auth/register` | 5 / hour | IP |
+| `POST /api/cases/:id/reveal` | 10 / hour | User |
+| `GET /api/documents/:id/download-url` | 30 / min | User |
 | All other authenticated routes | 300 / min | User |
 
 ## 5. File upload and download
@@ -66,7 +64,7 @@ Decision record: [ADR-004](adr/ADR-004-field-encryption.md)
 | 5. Store | Key `cases/{caseId}/{uuid}`; private bucket; SHA-256 recorded; strip EXIF (stretch) |
 | 6. Scan | `ScannerPort` interface; PENDING → CLEAN before download allowed (stub in Week 1) |
 | 7. Download | Authz → signed URL ≤ 60 s with `Content-Disposition: attachment` → audit |
-| 8. Never | Public bucket, listing, serving uploads from the API/web origin, inline rendering of untrusted HTML/SVG |
+| 8. Never | Public bucket, listing, serving uploads from the app origin, inline rendering of untrusted HTML/SVG |
 
 Decision record: [ADR-003](adr/ADR-003-file-storage.md) · Checklist: [checklists/file-upload.md](checklists/file-upload.md)
 
@@ -117,16 +115,19 @@ Checklist: [checklists/logging.md](checklists/logging.md)
 | `FIELD_ENCRYPTION_KEY` / `_VERSION` | Secret | 32 bytes base64; different per environment; never in DB |
 | `S3_ENDPOINT` / `S3_BUCKET` | Config | Bucket must be private |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Secret | Scoped to one bucket: put/get only |
-| `CORS_ORIGINS` | Config | Exact origins; no wildcard with credentials |
+| `APP_ORIGIN` | Config | Exact public origin used for the Origin check (UI and API are same-origin, so no CORS) |
 | `COOKIE_SECURE` | Config | `true` in every non-local env |
 | `NODE_ENV`, `PORT`, `LOG_LEVEL` | Config | Production refuses `LOG_LEVEL=debug` |
-| `NEXT_PUBLIC_API_URL` | Public | Only `NEXT_PUBLIC_*` reaches the browser |
+| `NEXT_PUBLIC_*` | Public | None needed in Week 1; anything with this prefix is shipped to the browser |
 
-**Boot rule:** `env.schema.ts` validates every variable; outside local dev the app **exits** if any secret is missing, too short, or equals a value from `.env.example`.
+**Boot rule:** `src/server/config/env.ts` validates every variable; outside local dev the app **exits** if any secret is missing, too short, or equals a value from `.env.example`.
 
 Rotation: [checklists/secret-rotation.md](checklists/secret-rotation.md)
 
 ## 9. Security headers
+
+Set in `src/middleware.ts` (CSP with a per-request nonce) and `next.config` headers.
+
 
 `Content-Security-Policy` (no inline script, `frame-ancestors 'none'`), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` on any response containing PII.
 

@@ -1,6 +1,6 @@
 # Learning Notes
 
-Each team member keeps one file: `product-lead.md`, `principal-engineer.md`, `backend-engineer.md`, `frontend-engineer.md`, `qa-lead.md`. Copy the template below.
+Each team member keeps one file named `<your-name>.md`. Copy the template below.
 
 ```markdown
 # Learning Notes — <name>
@@ -24,7 +24,7 @@ Each team member keeps one file: `product-lead.md`, `principal-engineer.md`, `ba
 
 ## A mistake I would have made before this week
 
-## One checklist item I propose for the DevStitch reference
+## One checklist item I propose for DevStitch reference
 
 ## Useful links / resources
 

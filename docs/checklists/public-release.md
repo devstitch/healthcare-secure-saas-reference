@@ -1,6 +1,6 @@
 # Checklist — Making the Repository Public
 
-**Sign-off required:** Principal Engineer (technical) and Product Lead (business). QA Lead confirms no open Critical/High findings.
+**Sign-off required:** architecture reviewer (technical) and product owner (business). QA confirms no open Critical/High findings.
 
 ## Content
 - [ ] Only synthetic data anywhere: code, fixtures, seed, screenshots, docs, test logs
@@ -29,6 +29,6 @@
 
 | Name | Date | Signature |
 |---|---|---|
-| Principal Engineer | | |
-| Product Lead | | |
-| QA Lead (no open Critical/High) | | |
+| Architecture reviewer | | |
+| Product owner | | |
+| QA (no open Critical/High) | | |

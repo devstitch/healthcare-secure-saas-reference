@@ -1,15 +1,15 @@
-# Security-sensitive areas require review by the Principal Product Engineer.
-# Replace the handles below with the team's GitHub usernames.
+# Security-sensitive areas require review by the architecture reviewers.
+# Replace the team handles below with your GitHub organization teams or usernames.
 
-/packages/policy/            @asad-github-username
-/packages/schemas/           @asad-github-username @junaid-github-username
-/apps/api/src/auth/          @asad-github-username
-/apps/api/src/crypto/        @asad-github-username
-/apps/api/src/audit/         @asad-github-username
-/apps/api/src/documents/     @asad-github-username @junaid-github-username
-/apps/web/                   @hassan-github-username
-/tests/security/             @asad-ul-haq-github-username
-/.github/workflows/          @asad-github-username @junaid-github-username
-/docs/00-product-context.md       @saboor-github-username
-/docs/01-data-classification.md  @saboor-github-username
-/docs/02-responsibility-matrix.md @saboor-github-username
+/src/server/policy/          @your-org/architecture-reviewers
+/src/server/auth/            @your-org/architecture-reviewers
+/src/server/crypto/          @your-org/architecture-reviewers
+/src/server/http/            @your-org/architecture-reviewers
+/src/server/audit/           @your-org/architecture-reviewers
+/src/server/storage/         @your-org/architecture-reviewers
+/src/middleware.ts           @your-org/architecture-reviewers
+/src/shared/schemas/         @your-org/architecture-reviewers
+/prisma/                     @your-org/architecture-reviewers
+/.github/workflows/          @your-org/architecture-reviewers
+/tests/security/             @your-org/qa
+/docs/                       @your-org/architecture-reviewers

@@ -2,7 +2,6 @@
 
 - Status: Accepted
 - Date: Week 1, Monday
-- Deciders: Principal Engineer, Backend Engineer
 
 ## Context
 
@@ -10,7 +9,7 @@ The most common serious vulnerability in SaaS products is broken access control 
 
 ## Decision
 
-- All authorization decisions go through one pure function `can(user, action, resource, ctx)` in `packages/policy`.
+- All authorization decisions go through one pure function `can(user, action, resource, ctx)` in `src/server/policy`.
 - RBAC defines what a role may do; ABAC attributes (owner, assignee, status, active break-glass) decide whether it applies to this resource.
 - Single resources are loaded with `loadAuthorizedCase()`; lists use scoped queries.
 - Invisible resources return 404; visible-but-forbidden actions return 403; all denials are audited.
@@ -27,6 +26,6 @@ The most common serious vulnerability in SaaS products is broken access control 
 
 ## Security consequences
 
-- One place to review; CODEOWNERS on `packages/policy`.
+- One place to review; CODEOWNERS on `src/server/policy`.
 - Unit tests for every role × action; AC-01..AC-09 test the integrated behaviour.
 - Risk: a route that forgets to call the policy. Mitigation: R3, PR checklist, attack tests per endpoint (R11).

@@ -1,7 +1,5 @@
 # 00 — Product Context
 
-**Owner:** Product Lead · **Reviewer:** Principal Engineer · **Status:** Draft for Week 1
-
 ## What we are building
 
 **SecureFlow** is a client onboarding and document intake portal.
@@ -53,7 +51,7 @@ Payments · real email delivery (stubbed outbox) · MFA / SSO · mobile app · A
 
 No real client names, real people's data or real documents in this repository — ever. Seed data is generated with Faker using obviously fake ID formats.
 
-## Open questions for this doc (Product Lead)
+## Open questions
 
 - [ ] Which industry variant do we use in the demo narrative (Healthcare, FinTech or neutral)?
 - [ ] What is the retention period after a case is closed?

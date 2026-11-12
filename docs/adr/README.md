@@ -16,7 +16,6 @@ An ADR captures one significant decision: the context, the choice, the alternati
 
 - Status: Proposed | Accepted | Superseded by ADR-00Y
 - Date: YYYY-MM-DD
-- Deciders: <names>
 
 ## Context
 What problem are we solving? What constraints apply (security, time, skills)?

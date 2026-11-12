@@ -2,7 +2,6 @@
 
 - Status: Accepted
 - Date: Week 1, Wednesday
-- Deciders: Principal Engineer, Backend Engineer, Frontend Engineer
 
 ## Context
 
@@ -11,15 +10,15 @@ Customers upload sensitive documents (IDs, bank statements, medical reports). Fi
 ## Decision
 
 - Store files in a **private** S3-compatible bucket (MinIO locally) under random keys `cases/{caseId}/{uuid}`.
-- Upload goes through the API, which checks authorization, size, count, extension and magic bytes, sanitises the name and records SHA-256.
-- Download: the API checks authorization, then returns a signed URL valid ≤ 60 s with `Content-Disposition: attachment`; the browser fetches directly from storage.
+- Upload goes through a Route Handler (`/api/cases/:id/documents`), which checks authorization, size, count, extension and magic bytes, sanitises the name and records SHA-256.
+- Download: the server checks authorization, then returns a signed URL valid ≤ 60 s with `Content-Disposition: attachment`; the browser fetches directly from storage.
 - A `ScannerPort` interface gates downloads on `scanStatus = CLEAN` (stub in Week 1, ClamAV in Week 2).
 
 ## Alternatives considered
 
 | Option | Pros | Cons |
 |---|---|---|
-| Stream files through the API | Full control, no URLs | API load; risk of serving untrusted content from our origin |
+| Stream files through the app | Full control, no URLs | Server load; risk of serving untrusted content from our origin |
 | Store files in the database | Simple backup | Bloats DB; poor fit for large binaries |
 | Long-lived or public URLs | Simple | Leaked URL = permanent data leak |
 

@@ -27,5 +27,5 @@ Use when a secret is committed, logged, pasted in chat/tickets, or suspected com
 
 | Situation | Notify |
 |---|---|
-| Any exposure | Principal Engineer (technical owner), Backend Engineer |
-| Production / client data possibly affected | Product Lead → client per [02 responsibility matrix](../02-responsibility-matrix.md) |
+| Any exposure | Architecture reviewer, server workstream |
+| Production / client data possibly affected | Product owner → client per [02 responsibility matrix](../02-responsibility-matrix.md) |

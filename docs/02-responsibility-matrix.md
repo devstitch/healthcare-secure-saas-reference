@@ -1,7 +1,5 @@
 # 02 — Responsibility Matrix (Client / DevStitch / Vendor)
 
-**Owner:** Product Lead · **Reviewer:** Principal Engineer
-
 In real engagements, many security failures happen in the gaps between parties ("we thought you were doing that"). This matrix makes each responsibility explicit.
 
 | Area | Client | DevStitch | Vendor (cloud, storage, email, AI) |
@@ -28,5 +26,5 @@ In real engagements, many security failures happen in the gaps between parties (
 ## How this applies to SecureFlow
 
 - DevStitch builds and tests the access controls (docs 06, 07).
-- The "client" is simulated by Product Lead for approval decisions.
+- The "client" is simulated by the product owner for approval decisions.
 - MinIO / S3 is the storage vendor; in Week 2 an AI vendor is added and must appear in this table before any data is sent to it.

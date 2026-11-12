@@ -5,7 +5,7 @@ Use on every PR. Copy into the PR description (the PR template already includes 
 ## Access control
 - [ ] Every new/changed route is in [10-api-contract.md](../10-api-contract.md)
 - [ ] Route goes through `loadAuthorizedCase()` or a scoped list query
-- [ ] Owner/actor/role come from `req.user`, not the request
+- [ ] Owner/actor/role come from the server session, not the request
 - [ ] 404 for invisible, 403 for forbidden; `ACCESS_DENIED` audited
 - [ ] Tried: can another customer / an unassigned team member reach this by changing an ID?
 
@@ -21,7 +21,7 @@ Use on every PR. Copy into the PR description (the PR template already includes 
 
 ## Secrets and config
 - [ ] No secret literals in code, tests or fixtures
-- [ ] New env vars added to `env.schema.ts` and `.env.example` (placeholder values only)
+- [ ] New env vars added to `src/server/config/env.ts` and `.env.example` (placeholder values only)
 
 ## Dependencies
 - [ ] New dependency justified, maintained, no known high/critical CVEs
