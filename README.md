@@ -60,15 +60,7 @@ docs/               Architecture, security specification, plans, ADRs, checklist
 
 Start with the docs index: **[docs/README.md](docs/README.md)**
 
-## Team
 
-| Person | Role |
-|---|---|
-| Saboor | Founder & Head of Delivery |
-| Asad | Principal Product Engineer — architecture & final technical review |
-| Junaid | Senior Full-Stack Product Engineer — backend & CI |
-| Hassan | Frontend Product Engineer / UI/UX |
-| Asad-ul-Haq | Product Delivery Manager & QA Lead |
 
 ## Security
 
