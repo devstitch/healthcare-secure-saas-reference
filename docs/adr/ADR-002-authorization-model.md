@@ -1,6 +1,6 @@
 # ADR-002: Central policy module with RBAC + ABAC
 
-- Status: Accepted
+- Status: Accepted — amended by [ADR-005](ADR-005-nextjs-fullstack-supabase.md) once approved (RLS becomes required, not optional)
 - Date: Week 1, Monday
 - Deciders: Principal Engineer, Backend Engineer
 

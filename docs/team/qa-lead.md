@@ -11,7 +11,7 @@ Prove the controls work by trying hard to break them, and turn every attack into
 ## What I will do
 
 - Write the security acceptance criteria ([07](../07-security-acceptance-criteria.md)) from the architecture and threat model.
-- Build the automated attack suite in `tests/security/` (AC-01..AC-22).
+- Build the automated attack suite in `tests/security/` (AC-01..AC-24), including direct calls to Supabase REST/Storage/Auth with a user's own token (AC-23).
 - Run manual adversarial testing and record evidence.
 - Track findings to closure and lead the live "break it" demo segment.
 - Keep the delivery board honest: a control is done only when its attack test is green in CI.
@@ -59,6 +59,6 @@ Prove the controls work by trying hard to break them, and turn every attack into
 
 ## Done when
 
-- [ ] AC-01..AC-22 are automated and green in CI.
+- [ ] AC-01..AC-24 are automated and green in CI.
 - [ ] Test log with evidence is in the repo; every finding closed or explicitly accepted by Principal Engineer.
 - [ ] The demo attack script runs without surprises.

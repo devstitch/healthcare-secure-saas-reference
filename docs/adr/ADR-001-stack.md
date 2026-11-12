@@ -1,6 +1,6 @@
 # ADR-001: Technology stack
 
-- Status: Accepted
+- Status: Accepted — superseded by [ADR-005](ADR-005-nextjs-fullstack-supabase.md) once approved
 - Date: Week 1, Monday
 - Deciders: Principal Engineer (with Backend Engineer, Frontend Engineer)
 

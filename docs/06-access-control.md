@@ -10,8 +10,8 @@ SecureFlow combines **RBAC** (what a role may do) with **ABAC** (whether it appl
 |---|---|---|
 | Question | Who are you? | May you do *this* to *this thing*? |
 | When | Login, then on every request via session | On **every** request, after AuthN |
-| Input | Credentials, session cookie | Trusted `req.user` + resource **loaded from the DB** |
-| Output | `req.user` | Allow, or 404 / 403 |
+| Input | Credentials, Supabase session cookies | Trusted `user` (from `defineRoute()`) + resource **loaded from the DB** |
+| Output | `user` = verified `getUser()` + `profiles` (role, is_active) | Allow, or 404 / 403 |
 | Never | Trust a user ID sent by the client | Trust a role, owner or ID sent by the client |
 
 > Hiding a button in the UI is a usability feature, **not** a security control.
@@ -83,9 +83,11 @@ Every case response includes `allowedActions` computed by this same function, so
 ## 5. Implementation pattern Backend Engineer must use
 
 ```ts
-// apps/api/src/policy/authorize.ts
-export async function loadAuthorizedCase(user: User, action: Action, caseId: string) {
-  const c = await caseRepo.findById(caseId);
+// apps/web/src/server/policy/authorize.ts
+import "server-only";
+
+export async function loadAuthorizedCase(user: User, action: Action, caseId: string | null) {
+  const c = caseId ? await caseRepo.findVisibleById(caseId) : null;  // user client: RLS → null if invisible
   const ctx = await breakGlassRepo.activeFor(user, caseId);
 
   if (!c || !can(user, "case:read", c, ctx)) {          // invisible → 404
@@ -99,20 +101,26 @@ export async function loadAuthorizedCase(user: User, action: Action, caseId: str
   return { case: c, ctx };
 }
 
-// Lists are never "load all, then filter" — the query itself is scoped:
-export function listCasesFor(user: User, page: Page) {
-  const where =
-      user.role === "CUSTOMER" ? { ownerId: user.id }
-    : user.role === "TEAM"     ? { assignedToId: user.id }
-    : {};                                                // ADMIN: all, masked view
-  return prisma.case.findMany({ where, take: Math.min(page.size, 50), skip: page.offset });
+// Lists are never "load all, then filter" — the query itself is scoped (and RLS scopes it again):
+export function listCasesFor(db: UserClient, user: User, page: Page) {
+  const size = Math.min(page.size, 50);
+  let q = db.from("cases").select(CASE_LIST_COLUMNS).range(page.offset, page.offset + size - 1);
+  if (user.role === "CUSTOMER") q = q.eq("owner_id", user.id);
+  if (user.role === "TEAM")     q = q.eq("assigned_to_id", user.id);
+  return q;                                              // ADMIN: all, masked view
 }
 
-// Every handler follows the same shape:
-const { case: c, ctx } = await loadAuthorizedCase(req.user, "document:download", caseId);
-const out = await documentService.issueDownloadUrl(req.user, c, docId);
-return toDownloadUrlDto(out);
+// Every route handler follows the same shape (user comes from defineRoute, never from the request):
+export const GET = defineRoute({ params: DocumentParams, rateLimit: "download" },
+  async ({ user, params }) => {
+    const caseId = await documentRepo.findVisibleCaseId(params.id);   // RLS: null if invisible
+    const { case: c, ctx } = await loadAuthorizedCase(user, "document:download", caseId);
+    const out = await documentService.issueDownloadUrl(user, c, params.id, ctx);
+    return toDownloadUrlDto(out);
+  });
 ```
+
+Sensitive columns (`date_of_birth`, `phone`, `address`, `reason`, `national_id_enc`) are **not** granted to `authenticated`. After `loadAuthorizedCase()` succeeds, the case repository reads them by ID with the service client and the DTO mapper masks them per role.
 
 ## 6. Rules that prevent common bypasses
 
@@ -139,22 +147,50 @@ return toDownloadUrlDto(out);
 
 Implement as three DTO mappers: `toCustomerView`, `toTeamView`, `toAdminView(c, ctx)`.
 
-## 8. Database privileges and Row-Level Security
+## 8. Database privileges and Row-Level Security (Supabase)
+
+Postgres roles: migrations run as `postgres` via the Supabase CLI; route handlers use `authenticated` (user client, RLS applies) and `service_role` (service client, server-only). `anon` gets nothing.
+
+Because any user can copy their own access token and call Supabase REST directly, **RLS and column grants are required controls, not a stretch goal** (AC-23).
 
 ```sql
--- Two DB users: migrations run as sf_migrator, the app runs as sf_app.
-GRANT SELECT, INSERT, UPDATE, DELETE
-  ON users, sessions, cases, case_notes, documents, break_glass_grants TO sf_app;
-GRANT SELECT, INSERT ON audit_events, status_changes TO sf_app;     -- append-only
-REVOKE UPDATE, DELETE, TRUNCATE ON audit_events, status_changes FROM sf_app;
+-- 1. Deny by default: remove Supabase's default grants, then grant narrowly.
+REVOKE ALL ON ALL TABLES    IN SCHEMA public FROM anon, authenticated;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM public, anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES    FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM public, anon, authenticated;
 
--- Defence in depth (Thursday stretch goal): RLS mirrors the policy module
-ALTER TABLE cases ENABLE ROW LEVEL SECURITY;
-CREATE POLICY case_visibility ON cases USING (
-     current_setting('app.role') = 'ADMIN'
-  OR owner_id       = current_setting('app.user_id')::uuid
-  OR assigned_to_id = current_setting('app.user_id')::uuid );
--- withUserContext() runs SET LOCAL app.user_id / app.role inside each transaction
+-- 2. RLS on every table (a test fails if any public table has rowsecurity = false).
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;   -- … and every other table
+
+-- 3. Helper: the caller's active profile (security definer avoids RLS recursion).
+CREATE FUNCTION private.caller_role() RETURNS public.app_role
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT p.role FROM public.profiles p WHERE p.id = auth.uid() AND p.is_active $$;
+
+-- 4. authenticated: SELECT only, only non-sensitive columns, only visible rows.
+GRANT SELECT (id, owner_id, assigned_to_id, status, full_name, national_id_last4,
+              created_at, updated_at) ON cases TO authenticated;
+CREATE POLICY case_visibility ON cases FOR SELECT TO authenticated USING (
+       private.caller_role() = 'ADMIN'
+   OR (private.caller_role() = 'CUSTOMER' AND owner_id       = auth.uid())
+   OR (private.caller_role() = 'TEAM'     AND assigned_to_id = auth.uid()) );
+-- case_notes: TEAM (assigned) / ADMIN only — never CUSTOMER
+-- documents, status_changes: same visibility as their case (storage_key not granted)
+-- profiles: own row; ADMIN all · audit_events, break_glass_grants: ADMIN only
+
+-- 5. Writes: only through RPC functions, executable only by service_role.
+--    Each function does the change AND the audit insert in one transaction.
+GRANT EXECUTE ON FUNCTION transition_case(uuid, case_status, case_status, text, uuid, text)
+  TO service_role;                                  -- same for every write RPC
+
+-- 6. Audit is append-only for everyone, including service_role.
+REVOKE UPDATE, DELETE, TRUNCATE ON audit_events, status_changes FROM service_role;
+CREATE TRIGGER audit_events_immutable BEFORE UPDATE OR DELETE ON audit_events
+  FOR EACH ROW EXECUTE FUNCTION private.reject_change();
+
+-- 7. Storage: bucket case-documents is private; NO storage.objects policies for
+--    anon/authenticated, so only the service client can upload or sign.
 ```
 
-Decision record: [ADR-002](adr/ADR-002-authorization-model.md)
+Decision records: [ADR-002](adr/ADR-002-authorization-model.md), [ADR-005](adr/ADR-005-nextjs-fullstack-supabase.md)

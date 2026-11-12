@@ -29,4 +29,5 @@ In real engagements, many security failures happen in the gaps between parties (
 
 - DevStitch builds and tests the access controls (docs 06, 07).
 - The "client" is simulated by Product Lead for approval decisions.
-- MinIO / S3 is the storage vendor; in Week 2 an AI vendor is added and must appear in this table before any data is sent to it.
+- Supabase is the database, authentication and storage vendor (ADR-005, Proposed). Locally it runs via the Supabase CLI with synthetic data only; a hosted Supabase project would need a DPA, a region decision and client approval before any real data. Supabase is responsible for the managed Postgres, Auth and Storage services; DevStitch is responsible for RLS policies, grants, bucket privacy and key handling.
+- In Week 2 an AI vendor is added and must appear in this table before any data is sent to it.

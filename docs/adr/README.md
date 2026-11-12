@@ -4,10 +4,11 @@ An ADR captures one significant decision: the context, the choice, the alternati
 
 | ADR | Title | Status |
 |---|---|---|
-| [ADR-001](ADR-001-stack.md) | Technology stack | Accepted |
-| [ADR-002](ADR-002-authorization-model.md) | Central policy module with RBAC + ABAC | Accepted |
-| [ADR-003](ADR-003-file-storage.md) | Private object storage with signed URLs | Accepted |
+| [ADR-001](ADR-001-stack.md) | Technology stack | Accepted — superseded by ADR-005 on approval |
+| [ADR-002](ADR-002-authorization-model.md) | Central policy module with RBAC + ABAC | Accepted — amended by ADR-005 on approval |
+| [ADR-003](ADR-003-file-storage.md) | Private object storage with signed URLs | Accepted — amended by ADR-005 on approval |
 | [ADR-004](ADR-004-field-encryption.md) | Application-level encryption for national ID | Accepted |
+| [ADR-005](ADR-005-nextjs-fullstack-supabase.md) | Next.js full-stack (route handlers) on Supabase | Proposed |
 
 ## Template
 

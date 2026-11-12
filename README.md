@@ -17,7 +17,7 @@ A **Customer** submits personal details and sensitive documents, a **Team Member
 |---|---|---|
 | Data classification drives masking, encryption and logging | [docs/01](docs/01-data-classification.md) | AC-13, AC-22 |
 | Trust boundaries and data-flow mapping | [docs/04](docs/04-data-flow-trust-boundaries.md) | Threat model |
-| Server-side authorization (RBAC + ABAC), resource ownership | [docs/06](docs/06-access-control.md) | AC-01 – AC-09 |
+| Server-side authorization (RBAC + ABAC), resource ownership, Postgres RLS | [docs/06](docs/06-access-control.md) | AC-01 – AC-09, AC-23 |
 | Strict API validation, no mass assignment | [docs/10](docs/10-api-contract.md) | AC-05, AC-14 |
 | Private document upload / signed-URL download | [docs/09](docs/09-security-approach.md) | AC-10 – AC-12 |
 | Append-only audit log, redacted application logs | [docs/09](docs/09-security-approach.md) | AC-13, AC-22 |
@@ -36,13 +36,17 @@ Full list of acceptance criteria: [docs/07-security-acceptance-criteria.md](docs
 
 ## Quick start
 
+Requires Node.js, Docker (for the Supabase local stack) and the Supabase CLI.
+
 ```bash
-cp .env.example .env          # local values only — never commit .env
-docker compose up --build
-# web: http://localhost:3000   api: http://localhost:4000
-npm run db:seed               # synthetic users and cases
+npm install
+npx supabase start            # local Postgres, Auth, Storage, Studio (Docker)
+npx supabase db reset         # apply migrations in supabase/migrations
+cp .env.example apps/web/.env.local   # fill local keys from `npx supabase status` — never commit
+npm run db:seed               # synthetic users and cases (Faker)
+npm run dev                   # app + API: http://localhost:3000 (API under /api)
 npm test                      # unit + API tests
-npm run test:security         # attack suite AC-01..AC-22
+npm run test:security         # attack suite AC-01..AC-24
 ```
 
 Seeded demo accounts are printed by the seed script (local only).
@@ -50,13 +54,17 @@ Seeded demo accounts are printed by the seed script (local only).
 ## Repository layout
 
 ```
-apps/api            Backend API (NestJS/Express, TypeScript)
-apps/web            Frontend (Next.js)
+apps/web            Next.js full-stack app: UI + API route handlers under /api (TypeScript)
+  src/app/api       Route handlers (the API in docs/10)
+  src/server        Server-only code: auth, policy wiring, crypto, audit, Supabase clients
+supabase/           Supabase CLI config, SQL migrations (tables, RLS, grants, RPCs)
 packages/policy     Central authorization: can(user, action, resource)
 packages/schemas    Shared Zod validation schemas
-tests/security      Attack suite (AC-01..AC-22)
+tests/security      Attack suite (AC-01..AC-24)
 docs/               Architecture, security specification, plans, ADRs, checklists, learning notes
 ```
+
+Stack decision: [ADR-005](docs/adr/ADR-005-nextjs-fullstack-supabase.md) — Next.js full-stack on Supabase (Proposed).
 
 Start with the docs index: **[docs/README.md](docs/README.md)**
 

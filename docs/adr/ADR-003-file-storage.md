@@ -1,6 +1,6 @@
 # ADR-003: Private object storage with signed URLs
 
-- Status: Accepted
+- Status: Accepted — amended by [ADR-005](ADR-005-nextjs-fullstack-supabase.md) once approved (Supabase Storage replaces MinIO; controls unchanged)
 - Date: Week 1, Wednesday
 - Deciders: Principal Engineer, Backend Engineer, Frontend Engineer
 

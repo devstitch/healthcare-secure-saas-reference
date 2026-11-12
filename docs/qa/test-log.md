@@ -15,8 +15,8 @@
 - Date / tester / commit:
 - Request:
   ```http
-  GET /cases/<id> HTTP/1.1
-  Cookie: sf_session=<redacted>
+  GET /api/cases/<id> HTTP/1.1
+  Cookie: sb-<ref>-auth-token=<redacted>
   ```
 - Response (status + relevant body, redacted):
 - Expected:

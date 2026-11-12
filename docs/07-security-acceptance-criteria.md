@@ -1,5 +1,7 @@
 # 07 — Security Acceptance Criteria & QA Attack Matrix
 
+> AC-23 and AC-24 were added with [ADR-005](adr/ADR-005-nextjs-fullstack-supabase.md) (Proposed) for the Next.js + Supabase architecture — QA Lead to confirm.
+
 **Owner:** QA Lead · **Inputs:** [05 threat model](05-threat-model.md), [06 access control](06-access-control.md), [09 security approach](09-security-approach.md)
 
 Each criterion is:
@@ -31,20 +33,22 @@ A control is **accepted** only when the attack fails *and* the expected audit ev
 | AC-06 | Customer moves own case SUBMITTED → APPROVED | 403; `ACCESS_DENIED` audited | `status-abuse.test.ts` |
 | AC-07 | Team member calls the assign endpoint for themselves | 403 | `privilege-escalation.test.ts` |
 | AC-08 | Admin requests a document download URL without break-glass | 403 | `privilege-escalation.test.ts` |
-| AC-09 | Admin changes own role / tries to delete or edit an audit event | 403 / no such endpoint; DB rejects UPDATE/DELETE | `privilege-escalation.test.ts` |
+| AC-09 | Admin changes own role / tries to delete or edit an audit event | 403 / no such endpoint; DB rejects UPDATE/DELETE even with the service-role key | `privilege-escalation.test.ts` |
 | AC-10 | Reuse a signed download URL after expiry | Denied by storage | `files.test.ts` |
 | AC-11 | Upload `.exe` renamed `.pdf`; 25 MB file; 6th file; SVG with script | Rejected (415 / 413 / 409) with safe error | `upload-abuse.test.ts` |
 | AC-12 | Filename `../../etc/passwd.pdf` | Stored under random key; name sanitised | `upload-abuse.test.ts` |
 | AC-13 | Search captured logs for canary national IDs, emails, passwords, tokens, cookies | Zero matches | `log-leakage.test.ts` |
 | AC-14 | Malformed JSON, invalid UUID, forced DB error | Error contract only; no stack, SQL or paths | `error-leakage.test.ts` |
-| AC-15 | Use session cookie after logout or after expiry | 401 | `session.test.ts` |
-| AC-16 | 20 failed logins in one minute | 429 after limit; generic message throughout | `session.test.ts` |
-| AC-17 | Inspect frontend bundle and network responses for secrets / unmasked data | None found | `bundle-leak.test.ts` + manual |
+| AC-15 | Replay the Supabase auth cookies after logout or after expiry | 401 | `session.test.ts` |
+| AC-16 | 20 failed logins in one minute (via `/api/auth/login`, and directly against Supabase Auth) | 429 after limit; generic message throughout | `session.test.ts` |
+| AC-17 | Inspect frontend bundle and network responses for secrets / unmasked data (incl. Supabase secret key, `sb_secret_` / service-role JWT, Supabase URL, `SUPABASE_*` env names) | None found | `bundle-leak.test.ts` + manual |
 | AC-18 | Stored XSS in `reason` / notes | Rendered as text; CSP blocks inline script | Playwright `xss.spec.ts` |
 | AC-19 | Commit a fake AWS key in a PR | CI fails (gitleaks) | CI evidence |
 | AC-20 | Add a dependency with a known critical CVE | CI fails | CI evidence |
 | AC-21 | Deactivated user keeps using an existing session | 401 | `session.test.ts` |
 | AC-22 | Reveal national ID without a reason; then with a reason | 400; then value returned + `FIELD_REVEALED` with reason | `reveal.test.ts` |
+| AC-23 | Customer A and Team T2 take their own access token and call Supabase REST / RPC / Storage directly: read B's or unassigned cases; select `phone`, `address`, `national_id_enc`; read `case_notes`, `audit_events`, other `profiles`; insert/update/delete any row; call a write RPC; list or download from the bucket | Only rows the policy allows, only non-sensitive columns; every write, RPC call and storage call denied | `supabase-direct.test.ts` |
+| AC-24 | Structural bypasses: a `route.ts` export not built with `defineRoute()` or not in docs/10; any `"use server"`; any public table with RLS disabled; any function executable by `anon`/`authenticated` that writes; request with a forged `x-middleware-subrequest` header | Test / CI fails; forged header changes nothing (handler still returns 401) | `route-inventory.test.ts`, `db-hardening.test.ts` |
 
 ## Given / When / Then format (example)
 

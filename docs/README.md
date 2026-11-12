@@ -12,7 +12,7 @@ Everything the team learns and decides lives here, so this repository can grow i
 
 ## Part B — Architecture specification (owner: Principal Engineer)
 
-> **Docs 03–06 and 09–11 are the implementation contract.** Backend Engineer builds the API to them, Frontend Engineer builds the UI against them, QA Lead tests against them. Any deviation needs an ADR and Principal Engineer's approval.
+> **Docs 03–06 and 09–11 are the implementation contract** (stack per [ADR-005](adr/ADR-005-nextjs-fullstack-supabase.md): Next.js full-stack on Supabase — Proposed). Backend Engineer builds the API to them, Frontend Engineer builds the UI against them, QA Lead tests against them. Any deviation needs an ADR and Principal Engineer's approval.
 
 | Doc | What it answers |
 |---|---|
@@ -22,14 +22,14 @@ Everything the team learns and decides lives here, so this repository can grow i
 | [06-access-control.md](06-access-control.md) | AuthN vs AuthZ, RBAC + ABAC, policy module, masking views, DB privileges |
 | [09-security-approach.md](09-security-approach.md) | Errors, sessions, encryption, rate limits, audit, logging, secrets, files |
 | [10-api-contract.md](10-api-contract.md) | Endpoints, request schemas, state machine, data model |
-| [11-backend-implementation-rules.md](11-backend-implementation-rules.md) | Non-negotiables R1–R12 and the PR review checklist |
+| [11-backend-implementation-rules.md](11-backend-implementation-rules.md) | Non-negotiables R1–R13 and the PR review checklist |
 | [12-secure-sdlc-ci.md](12-secure-sdlc-ci.md) | CI security checks and repository process |
 
 ## Part C — Quality (owner: QA Lead)
 
 | Doc | What it answers |
 |---|---|
-| [07-security-acceptance-criteria.md](07-security-acceptance-criteria.md) | AC-01..AC-22 attack matrix |
+| [07-security-acceptance-criteria.md](07-security-acceptance-criteria.md) | AC-01..AC-24 attack matrix |
 | [08-asvs-mapping.md](08-asvs-mapping.md) | OWASP ASVS areas → controls → evidence |
 | [qa/test-log.md](qa/test-log.md) | Manual test evidence |
 

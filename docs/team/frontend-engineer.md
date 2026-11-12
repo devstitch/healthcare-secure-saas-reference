@@ -6,6 +6,8 @@
 
 Build a UI that makes the secure path the easy path: it reflects the server's permission decisions, presents sensitive data carefully, and leaks nothing about secrets or internals to the browser.
 
+**Your area (per [ADR-005](../adr/ADR-005-nextjs-fullstack-supabase.md)):** everything in `apps/web` **except** `src/app/api/**`, `src/server/**` and `src/proxy.ts` (Backend Engineer), plus the bundle-leak script and Playwright e2e tests.
+
 **Your spec:** [03 §6](../03-architecture.md#6-frontend-architecture-appsweb) · [06 §7 masking views](../06-access-control.md#7-role-specific-response-views-masking-contract) · [09 error contract](../09-security-approach.md#1-error-contract) · [10 API contract](../10-api-contract.md)
 
 ## What I will do
@@ -17,15 +19,15 @@ Build a UI that makes the secure path the easy path: it reflects the server's pe
 
 ## How I will do it (step by step)
 
-1. **API client** — one wrapper using `credentials: 'include'`; no tokens in localStorage/sessionStorage; on 401 clear all cached data and redirect to login.
-2. **Route guards from `/me`** — load the user once; gate routes by role for usability; rely on the API for enforcement.
+1. **API client** — one wrapper calling same-origin `/api/*` with `credentials: 'same-origin'`; no tokens in localStorage/sessionStorage; **never** import `@supabase/*` or anything from `src/server/**` in UI code; on 401 clear all cached data and redirect to login.
+2. **Route guards from `/api/me`** — load the user once; gate routes by role for usability (Server Components may call `getCurrentUser()` for guards only); rely on the API for enforcement. **No Server Actions** — never write `"use server"`; every mutation calls a documented `/api` route (CI rejects Server Actions).
 3. **Use `allowedActions`** — show buttons only when the API allows the action; never re-implement policy in the UI.
 4. **Masking** — display masked values as received; the reveal dialog requires a reason, shows the value for 30 seconds, then re-masks and drops it from state/cache.
 5. **Uploads** — client-side type/size checks (UX only), progress indicator, friendly errors for 413/415/409; no inline preview of untrusted files.
 6. **Downloads** — request a fresh signed URL on each click and open it immediately; never store or display the URL.
 7. **Errors** — map the error contract to friendly messages; 404 and 403 pages reveal nothing about whether a record exists; show `requestId` for support.
-8. **Hardening** — strict CSP in Next.js config; no `dangerouslySetInnerHTML` with user data; only `NEXT_PUBLIC_*` config; production source maps off; no PII in console logs or analytics.
-9. **Bundle-leak check** — with Backend Engineer, a CI script that scans the built bundle for secret-like strings and non-public env names.
+8. **Hardening** — strict CSP (nonce from `proxy.ts`); no `dangerouslySetInnerHTML` with user data; no `NEXT_PUBLIC_*` variables needed (do not add any without Principal Engineer approval); production source maps off; no PII in console logs or analytics.
+9. **Bundle-leak check** — with Backend Engineer, a CI script that scans the built client bundle for secret-like strings, Supabase key prefixes, the Supabase URL and `SUPABASE_*` env names.
 10. **Admin UX** — break-glass requires a reason and shows a visible countdown banner; audit viewer highlights break-glass and denied events.
 
 ## Screens

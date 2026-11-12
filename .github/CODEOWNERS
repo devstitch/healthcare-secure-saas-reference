@@ -1,15 +1,24 @@
 # Security-sensitive areas require review by the Principal Product Engineer.
 # Replace the handles below with the team's GitHub usernames.
+# Later rules take precedence over earlier ones, so broad paths come first.
 
-/packages/policy/            @asad-github-username
-/packages/schemas/           @asad-github-username @junaid-github-username
-/apps/api/src/auth/          @asad-github-username
-/apps/api/src/crypto/        @asad-github-username
-/apps/api/src/audit/         @asad-github-username
-/apps/api/src/documents/     @asad-github-username @junaid-github-username
-/apps/web/                   @hassan-github-username
-/tests/security/             @asad-ul-haq-github-username
-/.github/workflows/          @asad-github-username @junaid-github-username
-/docs/00-product-context.md       @saboor-github-username
-/docs/01-data-classification.md  @saboor-github-username
-/docs/02-responsibility-matrix.md @saboor-github-username
+/apps/web/                           @hassan-github-username
+/apps/web/src/app/api/               @junaid-github-username @asad-github-username
+/apps/web/src/server/                @junaid-github-username
+/apps/web/src/server/auth/           @asad-github-username
+/apps/web/src/server/crypto/         @asad-github-username
+/apps/web/src/server/audit/          @asad-github-username
+/apps/web/src/server/supabase/       @asad-github-username
+/apps/web/src/server/http/           @asad-github-username @junaid-github-username
+/apps/web/src/server/documents/      @asad-github-username @junaid-github-username
+/apps/web/src/proxy.ts               @asad-github-username @junaid-github-username
+/supabase/                           @junaid-github-username
+/supabase/migrations/                @asad-github-username @junaid-github-username
+/supabase/config.toml                @asad-github-username @junaid-github-username
+/packages/policy/                    @asad-github-username
+/packages/schemas/                   @asad-github-username @junaid-github-username
+/tests/security/                     @asad-ul-haq-github-username
+/.github/workflows/                  @asad-github-username @junaid-github-username
+/docs/00-product-context.md          @saboor-github-username
+/docs/01-data-classification.md      @saboor-github-username
+/docs/02-responsibility-matrix.md    @saboor-github-username

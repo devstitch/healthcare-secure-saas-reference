@@ -12,15 +12,17 @@ Classification drives every other control: what is masked, encrypted, logged, ex
 | **Internal** | Business data not meant for customers | Internal notes, assignment, audit events | Staff only; may be logged by ID |
 | **PII** | Identifies a person | Name, email, phone, address, DOB | Authorised roles only; never in app logs; masked in lists |
 | **Sensitive / Regulated** | High harm if exposed | National ID / account number, uploaded ID, bank or medical documents | Encrypted or private storage; masked by default; reveal and download audited; never logged; never bulk-exported |
-| **Secret** | Credentials | DB password, encryption key, storage keys, session tokens | Only in secret store / env; never in code, logs, client bundle or tickets; rotate on exposure |
+| **Secret** | Credentials | DB password, encryption key, Supabase secret key, session tokens | Only in secret store / env; never in code, logs, client bundle or tickets; rotate on exposure |
 
 ## Field register
 
 | Entity.field | Class | Stored as | Visible to | In logs? |
 |---|---|---|---|---|
-| `user.email` | PII | Plain, unique, lower-cased | Self, Admin | User ID only |
-| `user.passwordHash` | Secret | Argon2id hash | Never returned | Never |
-| `session.tokenHash` | Secret | SHA-256 of token | Never returned | Never |
+| `profile.email` (copy of `auth.users.email`) | PII | Plain, unique, lower-cased | Self, Admin | User ID only |
+| `profile.role`, `profile.isActive` | Internal | Plain | Self, Admin | Yes (role) |
+| `auth.users` password hash | Secret | bcrypt hash, managed by Supabase Auth (`auth` schema) | Never returned; app never reads it | Never |
+| Supabase session (access JWT + refresh token) | Secret | HttpOnly cookies; refresh tokens managed by Supabase Auth | Never returned in a body; not readable by JavaScript | Never |
+| Supabase secret (service-role) key | Secret | Server env only | Never | Never |
 | `case.fullName` | PII | Plain | Owner, assignee, admin | Never |
 | `case.dateOfBirth` | PII | Date | Owner, assignee; admin year only | Never |
 | `case.phone` | PII | Plain | Owner; others masked | Never |
@@ -30,7 +32,7 @@ Classification drives every other control: what is masked, encrypted, logged, ex
 | `case.reason` | PII (free text) | Plain | Owner, assignee, admin | Never |
 | `caseNote.body` | Internal | Plain | Team, Admin | Never (content) |
 | `document.storageKey` | Internal | Random UUID path | Server only | Doc ID only |
-| `document.file` (object) | Sensitive | Private bucket | Signed URL after authz | Never |
+| `document.file` (object) | Sensitive | Private Supabase Storage bucket | Signed URL after authz | Never |
 | `document.originalNameSanitised` | PII (may leak) | Sanitised string | Owner, assignee | Never |
 | `auditEvent.*` | Internal | Append-only table | Admin | N/A |
 | Signed download URL | Secret (short-lived) | Not stored | Requesting user only | Never |
@@ -41,7 +43,7 @@ Classification drives every other control: what is masked, encrypted, logged, ex
 |---|---|---|
 | Closed case PII + documents | 90 days after CLOSED (demo value) | Delete DB rows **and** bucket objects in one job |
 | Audit events | 1 year | Archived, not edited |
-| Sessions | Until expiry + 7 days | Scheduled cleanup |
+| Sessions | Until expiry (Supabase Auth: 8 h timebox) + 7 days | Supabase Auth cleanup; revoked on logout, role change, deactivation |
 | Application logs | 14 days | Log store retention |
 
 ## Sensitive-data questions (Product Lead to answer)
@@ -57,4 +59,5 @@ Classification drives every other control: what is masked, encrypted, logged, ex
 | Date | Decision | By |
 |---|---|---|
 | Week 1 Mon | National ID stored encrypted + last-4 column | Product Lead, Principal Engineer |
+| 2026-11-12 | Identity moves to Supabase Auth (ADR-005, Proposed): `user.passwordHash` and `session.tokenHash` replaced by Supabase-managed secrets; `users` becomes `profiles` — Product Lead to confirm | Principal Engineer (pending) |
 | | | |

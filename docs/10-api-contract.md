@@ -6,6 +6,8 @@ Every endpoint here needs: a schema in `packages/schemas`, a policy action, an a
 
 ## 1. Endpoints
 
+All paths below are **relative to `/api`** — they are Next.js route handlers in `apps/web/src/app/api/**/route.ts`, served from the same origin as the UI (e.g. `GET /cases/:id` is `GET /api/cases/:id` in `app/api/cases/[id]/route.ts`). Every export is built with `defineRoute()` ([03 §5](03-architecture.md#5-request-pipeline-order-is-mandatory)). Server Actions are not part of the API and are not used.
+
 | Method & path | Purpose | Authorization | Audit |
 |---|---|---|---|
 | `POST /auth/register` | Create customer account | Public, rate-limited | `USER_REGISTERED` |
@@ -44,7 +46,7 @@ Reveal      = { field: enum("nationalId","address","phone"), reason: str(10..300
 Assign      = { assigneeId: uuid }          // must be an active TEAM user
 BreakGlass  = { caseId: uuid, reason: str(20..500) }
 UpdateUser  = { role?: enum(Role), isActive?: bool }        // target != self
-Login       = { email: email(..254), password: str(12..128) }
+Login       = { email: email(..254), password: str(12..72), ≤ 72 bytes UTF-8 }   // bcrypt limit (Supabase Auth)
 Register    = Login
 Pagination  = { page: int ≥ 1, size: int 1..50 }
 Path params = uuid only
@@ -70,7 +72,7 @@ Path params = uuid only
 { "field": "nationalId", "value": "AB-1234-4417" }   // Cache-Control: no-store
 
 // GET /documents/:id/download-url → 200
-{ "url": "https://storage…?X-Amz-Expires=60…", "expiresInSeconds": 60 }
+{ "url": "https://<project>.supabase.co/storage/v1/object/sign/case-documents/cases/…?token=…&download=", "expiresInSeconds": 60 }
 ```
 
 ## 4. Status state machine
@@ -103,71 +105,98 @@ Implement as a **pure function** over a transition table (`cases/state-machine.t
 
 ## 5. Data model
 
-```prisma
-model User {
-  id           String   @id @default(uuid())
-  email        String   @unique            // PII, lower-cased
-  passwordHash String                      // Secret (Argon2id)
-  role         Role                        // CUSTOMER | TEAM | ADMIN
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  lastLoginAt  DateTime?
-}
+Defined as SQL migrations in `supabase/migrations/` (snake_case columns; DTOs map to camelCase). TypeScript types are generated with `supabase gen types typescript`. RLS, column grants and RPC functions for these tables are specified in [06 §8](06-access-control.md#8-database-privileges-and-row-level-security-supabase).
 
-model Session {
-  id        String   @id @default(uuid())
-  userId    String
-  tokenHash String   @unique               // SHA-256(token)
-  expiresAt DateTime
-  lastSeenAt DateTime
-  ip        String?
-  userAgent String?
-}
+Identity is managed by **Supabase Auth** in the `auth` schema (`auth.users` holds email and the bcrypt password hash; `auth.sessions` / refresh tokens hold sessions). The app never reads or writes those secrets; it links to them through `profiles`.
 
-model Case {
-  id              String   @id @default(uuid())
-  ownerId         String
-  assignedToId    String?
-  status          Status   @default(DRAFT)
-  fullName        String                   // PII
-  dateOfBirth     DateTime                 // PII
-  phone           String                   // PII
-  address         Json                     // PII
-  nationalIdEnc   String                   // Sensitive: v1:iv:ct:tag
-  nationalIdLast4 String
-  reason          String                   // PII (free text)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-}
+```sql
+CREATE TYPE app_role     AS ENUM ('CUSTOMER', 'TEAM', 'ADMIN');
+CREATE TYPE case_status  AS ENUM ('DRAFT', 'SUBMITTED', 'IN_REVIEW', 'INFO_REQUESTED',
+                                  'APPROVED', 'REJECTED', 'CLOSED');
+CREATE TYPE scan_status  AS ENUM ('PENDING', 'CLEAN', 'INFECTED');
+CREATE TYPE outcome      AS ENUM ('ALLOW', 'DENY');
+CREATE TYPE audit_action AS ENUM (/* closed catalogue from docs/09 §6 */);
 
-model CaseNote       { id String @id @default(uuid()) caseId String authorId String body String createdAt DateTime @default(now()) }
-model StatusChange   { id String @id @default(uuid()) caseId String from Status to Status actorId String reason String? createdAt DateTime @default(now()) }
-model BreakGlassGrant{ id String @id @default(uuid()) caseId String adminId String reason String expiresAt DateTime createdAt DateTime @default(now()) }
+CREATE TABLE profiles (                       -- created by trigger on auth.users insert
+  id            uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE RESTRICT,
+  email         text NOT NULL UNIQUE,         -- PII, lower-cased (copied from auth.users)
+  role          app_role NOT NULL DEFAULT 'CUSTOMER',   -- never from user_metadata
+  is_active     boolean  NOT NULL DEFAULT true,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  last_login_at timestamptz
+);
 
-model Document {
-  id                    String   @id @default(uuid())
-  caseId                String
-  uploaderId            String
-  storageKey            String   @unique  // cases/{caseId}/{uuid}
-  mimeType              String
-  sizeBytes             Int
-  sha256                String
-  originalNameSanitised String
-  scanStatus            ScanStatus @default(PENDING)
-  createdAt             DateTime @default(now())
-}
+CREATE TABLE cases (
+  id                uuid PRIMARY KEY,         -- generated by the server (AAD for encryption)
+  owner_id          uuid NOT NULL REFERENCES profiles(id),
+  assigned_to_id    uuid REFERENCES profiles(id),
+  status            case_status NOT NULL DEFAULT 'DRAFT',
+  full_name         text  NOT NULL,           -- PII
+  date_of_birth     date  NOT NULL,           -- PII
+  phone             text  NOT NULL,           -- PII
+  address           jsonb NOT NULL,           -- PII
+  national_id_enc   text  NOT NULL,           -- Sensitive: v1:iv:ct:tag
+  national_id_last4 text  NOT NULL,
+  reason            text  NOT NULL,           -- PII (free text)
+  created_at        timestamptz NOT NULL DEFAULT now(),
+  updated_at        timestamptz NOT NULL DEFAULT now()
+);
 
-model AuditEvent {                          // append-only
-  id           String   @id @default(uuid())
-  at           DateTime @default(now())
-  actorId      String?
-  actorRole    Role?
-  action       AuditAction
-  resourceType String
-  resourceId   String?
-  outcome      Outcome                     // ALLOW | DENY
-  reason       String?
-  ip           String?
-  requestId    String
-}
+CREATE TABLE case_notes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid NOT NULL REFERENCES cases(id),
+  author_id uuid NOT NULL REFERENCES profiles(id), body text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now() );
+
+CREATE TABLE status_changes (                 -- append-only
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid NOT NULL REFERENCES cases(id),
+  "from" case_status NOT NULL, "to" case_status NOT NULL,
+  actor_id uuid NOT NULL REFERENCES profiles(id), reason text,
+  created_at timestamptz NOT NULL DEFAULT now() );
+
+CREATE TABLE break_glass_grants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid NOT NULL REFERENCES cases(id),
+  admin_id uuid NOT NULL REFERENCES profiles(id), reason text NOT NULL,
+  expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now() );
+
+CREATE TABLE documents (
+  id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  case_id                 uuid NOT NULL REFERENCES cases(id),
+  uploader_id             uuid NOT NULL REFERENCES profiles(id),
+  storage_key             text NOT NULL UNIQUE,   -- cases/{caseId}/{uuid} in bucket case-documents
+  mime_type               text NOT NULL,
+  size_bytes              integer NOT NULL,
+  sha256                  text NOT NULL,
+  original_name_sanitised text NOT NULL,
+  scan_status             scan_status NOT NULL DEFAULT 'PENDING',
+  created_at              timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE audit_events (                   -- append-only
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  at            timestamptz NOT NULL DEFAULT now(),
+  actor_id      uuid,
+  actor_role    app_role,
+  action        audit_action NOT NULL,
+  resource_type text NOT NULL,
+  resource_id   uuid,
+  outcome       outcome NOT NULL,
+  reason        text,
+  ip            inet,
+  request_id    uuid NOT NULL
+);
 ```
+
+### Write RPCs
+
+Every state-changing endpoint calls exactly one Postgres function that performs the change **and** inserts its audit event in one transaction. All are `EXECUTE`-granted to `service_role` only; the actor is passed in by the server from `user` (there is no `auth.uid()` under the service role). Status-changing functions take the expected current status and fail (→ 409) if it changed concurrently.
+
+| Function | Used by |
+|---|---|
+| `create_case`, `update_case` | `POST /cases`, `PATCH /cases/:id` |
+| `transition_case` | `POST /cases/:id/transitions` |
+| `add_case_note` | `POST /cases/:id/notes` |
+| `record_document` | `POST /cases/:id/documents` |
+| `assign_case` | `POST /admin/cases/:id/assign` |
+| `start_break_glass` | `POST /admin/break-glass` |
+| `update_user` (also revokes the user's sessions) | `PATCH /admin/users/:id` |
+| `write_audit` | Denials, logins/logouts, registration, `FIELD_REVEALED`, `DOCUMENT_DOWNLOAD_URL_ISSUED`, `DOCUMENT_UPLOAD_REJECTED` |

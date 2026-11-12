@@ -5,7 +5,7 @@ Use on every PR. Copy into the PR description (the PR template already includes 
 ## Access control
 - [ ] Every new/changed route is in [10-api-contract.md](../10-api-contract.md)
 - [ ] Route goes through `loadAuthorizedCase()` or a scoped list query
-- [ ] Owner/actor/role come from `req.user`, not the request
+- [ ] Owner/actor/role come from the `defineRoute()` user (`getUser()` + `profiles`), not the request, `user_metadata` or JWT claims
 - [ ] 404 for invisible, 403 for forbidden; `ACCESS_DENIED` audited
 - [ ] Tried: can another customer / an unassigned team member reach this by changing an ID?
 

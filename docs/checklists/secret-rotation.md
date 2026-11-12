@@ -4,9 +4,9 @@ Use when a secret is committed, logged, pasted in chat/tickets, or suspected com
 
 ## Immediately (within 1 hour)
 
-1. **Revoke / rotate** the secret at its source (DB user password, storage access key, API token).
+1. **Revoke / rotate** the secret at its source (Supabase secret/service-role key, database password, Supabase access token, API token).
 2. **Deploy** the new value via the secret store / environment; restart services.
-3. **Invalidate dependents** — e.g. rotating session handling invalidates all sessions.
+3. **Invalidate dependents** — e.g. rotating the Supabase JWT signing key invalidates all sessions; revoking a leaked secret key breaks every server using it until redeployed.
 4. **Record** what, when, where it was exposed, and who was notified.
 
 ## Then

@@ -6,7 +6,7 @@
 - [ ] Extension allowlist **and** magic-byte check; client `Content-Type` ignored
 - [ ] SVG, HTML and other active content rejected (or sanitised and never rendered inline)
 - [ ] Original filename sanitised, stored separately, never used as path or key
-- [ ] Random storage key; private bucket; no list permission for the app credential
+- [ ] Random storage key; private Supabase Storage bucket; no `storage.objects` policies for `anon`/`authenticated` (only the server's service client can upload, list or sign)
 - [ ] Hash (SHA-256) recorded
 - [ ] Malware scan step (or stub) gates availability
 - [ ] Audit upload accepted / rejected with reason code only
