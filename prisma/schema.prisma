@@ -1,0 +1,186 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  TEAM
+  ADMIN
+}
+
+enum Status {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  INFO_REQUESTED
+  APPROVED
+  REJECTED
+  CLOSED
+}
+
+enum ScanStatus {
+  PENDING
+  CLEAN
+  INFECTED
+}
+
+enum Outcome {
+  ALLOW
+  DENY
+}
+
+/// Closed catalogue — docs/09 §6
+enum AuditAction {
+  AUTH_LOGIN_SUCCESS
+  AUTH_LOGIN_FAILURE
+  AUTH_LOGOUT
+  USER_REGISTERED
+  CASE_CREATED
+  CASE_UPDATED
+  CASE_STATUS_CHANGED
+  CASE_ASSIGNED
+  FIELD_REVEALED
+  DOCUMENT_UPLOADED
+  DOCUMENT_UPLOAD_REJECTED
+  DOCUMENT_DOWNLOAD_URL_ISSUED
+  BREAK_GLASS_STARTED
+  BREAK_GLASS_ENDED
+  USER_ROLE_CHANGED
+  USER_DEACTIVATED
+  ACCESS_DENIED
+}
+
+model User {
+  id           String    @id @default(uuid()) /// Public
+  email        String    @unique /// PII, lower-cased
+  passwordHash String /// Secret (Argon2id)
+  role         Role /// Internal
+  isActive     Boolean   @default(true) /// Internal
+  createdAt    DateTime  @default(now()) /// Internal
+  lastLoginAt  DateTime? /// Internal
+
+  sessions          Session[]
+  ownedCases        Case[]            @relation("CaseOwner")
+  assignedCases     Case[]            @relation("CaseAssignee")
+  notes             CaseNote[]
+  statusChanges     StatusChange[]
+  breakGlassGrants  BreakGlassGrant[]
+  uploadedDocuments Document[]
+  auditEvents       AuditEvent[]
+}
+
+model Session {
+  id         String   @id @default(uuid()) /// Internal
+  userId     String /// Internal
+  tokenHash  String   @unique /// Secret (SHA-256 of token)
+  expiresAt  DateTime /// Internal
+  lastSeenAt DateTime /// Internal
+  ip         String? /// Internal
+  userAgent  String? /// Internal
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Case {
+  id              String   @id @default(uuid()) /// Public
+  ownerId         String /// Internal
+  assignedToId    String? /// Internal
+  status          Status   @default(DRAFT) /// Public
+  fullName        String /// PII
+  dateOfBirth     DateTime /// PII
+  phone           String /// PII
+  address         Json /// PII
+  nationalIdEnc   String /// Sensitive: v1:iv:ct:tag
+  nationalIdLast4 String /// PII
+  reason          String /// PII (free text)
+  createdAt       DateTime @default(now()) /// Internal
+  updatedAt       DateTime @updatedAt /// Internal
+
+  owner       User              @relation("CaseOwner", fields: [ownerId], references: [id])
+  assignee    User?             @relation("CaseAssignee", fields: [assignedToId], references: [id])
+  notes       CaseNote[]
+  statusHistory StatusChange[]
+  documents   Document[]
+  breakGlass  BreakGlassGrant[]
+
+  @@index([ownerId])
+  @@index([assignedToId])
+}
+
+model CaseNote {
+  id        String   @id @default(uuid()) /// Internal
+  caseId    String /// Internal
+  authorId  String /// Internal
+  body      String /// Internal
+  createdAt DateTime @default(now()) /// Internal
+
+  case   Case @relation(fields: [caseId], references: [id])
+  author User @relation(fields: [authorId], references: [id])
+}
+
+model StatusChange {
+  id        String   @id @default(uuid()) /// Internal
+  caseId    String /// Internal
+  from      Status /// Internal
+  to        Status /// Internal
+  actorId   String /// Internal
+  reason    String? /// Internal
+  createdAt DateTime @default(now()) /// Internal
+
+  case  Case @relation(fields: [caseId], references: [id])
+  actor User @relation(fields: [actorId], references: [id])
+}
+
+model BreakGlassGrant {
+  id        String   @id @default(uuid()) /// Internal
+  caseId    String /// Internal
+  adminId   String /// Internal
+  reason    String /// Internal
+  expiresAt DateTime /// Internal
+  createdAt DateTime @default(now()) /// Internal
+
+  case  Case @relation(fields: [caseId], references: [id])
+  admin User @relation(fields: [adminId], references: [id])
+}
+
+model Document {
+  id                    String     @id @default(uuid()) /// Public
+  caseId                String /// Internal
+  uploaderId            String /// Internal
+  storageKey            String     @unique /// Internal — cases/{caseId}/{uuid}
+  mimeType              String /// Internal
+  sizeBytes             Int /// Internal
+  sha256                String /// Internal
+  originalNameSanitised String /// PII (may leak)
+  scanStatus            ScanStatus @default(PENDING) /// Internal
+  createdAt             DateTime   @default(now()) /// Internal
+
+  case     Case @relation(fields: [caseId], references: [id])
+  uploader User @relation(fields: [uploaderId], references: [id])
+
+  @@index([caseId])
+}
+
+model AuditEvent {
+  id           String      @id @default(uuid()) /// Internal
+  at           DateTime    @default(now()) /// Internal
+  actorId      String? /// Internal
+  actorRole    Role? /// Internal
+  action       AuditAction /// Internal
+  resourceType String /// Internal
+  resourceId   String? /// Internal
+  outcome      Outcome /// Internal
+  reason       String? /// Internal
+  ip           String? /// Internal
+  requestId    String /// Internal
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([resourceType, resourceId])
+  @@index([at])
+}

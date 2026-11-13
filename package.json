@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.888.0",
+    "@prisma/client": "^6.16.1",
     "next": "^15.5.7",
     "react": "19.1.0",
     "react-dom": "19.1.0",
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
+    "@faker-js/faker": "^9.9.0",
     "@playwright/test": "^1.55.0",
     "@types/node": "^22.18.0",
     "@types/pg": "^8.15.5",
@@ -44,11 +46,20 @@
     "eslint-plugin-security": "^3.0.1",
     "pg": "^8.16.3",
     "prettier": "^3.6.2",
+    "prisma": "^6.16.1",
+    "tsx": "^4.20.5",
     "typescript": "^5.9.2",
     "vitest": "^3.2.4"
   },
+  "prisma": {
+    "seed": "npx tsx prisma/seed.ts"
+  },
   "allowScripts": {
     "esbuild@0.28.2": true,
-    "sharp@0.34.5": true
+    "sharp@0.34.5": true,
+    "@prisma/engines@6.16.1": true,
+    "@prisma/client@6.16.1": true,
+    "prisma@6.16.1": true,
+    "esbuild@0.25.12": true
   }
 }

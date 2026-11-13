@@ -1,2 +1,3 @@
 import "server-only";
-// Prisma client + withUserContext — implemented in J4.
+
+export { prisma, withUserContext } from "./prisma";

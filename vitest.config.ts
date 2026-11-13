@@ -13,6 +13,7 @@ export default defineConfig({
     fileParallelism: false,
     pool: "forks",
     poolOptions: { forks: { singleFork: true } },
+    setupFiles: ["./tests/helpers/vitest-setup.ts"],
     projects: [
       {
         extends: true,
