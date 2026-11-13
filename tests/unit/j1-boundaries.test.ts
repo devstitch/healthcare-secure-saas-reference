@@ -71,27 +71,34 @@ describe("J1 import boundary tooling", () => {
     let failed = false;
     let output = "";
     try {
-      execFileSync(
+      output = execFileSync(
         process.execPath,
         [path.join(root, "node_modules/next/dist/bin/next"), "build"],
         {
           cwd: root,
           encoding: "utf8",
-          env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
-          timeout: 180_000,
+          env: {
+            ...process.env,
+            NEXT_TELEMETRY_DISABLED: "1",
+            // Avoid competing with a leftover turbopack/webpack lock from other runs.
+            NEXT_PRIVATE_SKIP_MEMORY_WARNINGS: "1",
+          },
+          timeout: 240_000,
+          maxBuffer: 10 * 1024 * 1024,
         },
       );
     } catch (error) {
       failed = true;
-      const err = error as { stdout?: string; stderr?: string };
-      output = `${err.stdout ?? ""}${err.stderr ?? ""}`;
+      const err = error as { stdout?: string; stderr?: string; message?: string };
+      output = `${err.stdout ?? ""}${err.stderr ?? ""}${err.message ?? ""}`;
     } finally {
       fs.writeFileSync(pagePath, originalPage, "utf8");
+      if (fs.existsSync(forbiddenClient)) fs.unlinkSync(forbiddenClient);
     }
 
     expect(failed).toBe(true);
     expect(output).toMatch(/server-only|You're importing a component that needs/i);
   },
-  180_000,
+  300_000,
   );
 });

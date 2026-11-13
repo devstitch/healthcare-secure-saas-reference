@@ -8,6 +8,10 @@ export default defineConfig({
     },
   },
   test: {
+    // Keep heavy Next.js boundary checks from racing each other.
+    fileParallelism: false,
+    pool: "forks",
+    poolOptions: { forks: { singleFork: true } },
     projects: [
       {
         extends: true,

@@ -38,20 +38,40 @@ Full list of acceptance criteria: [docs/07-security-acceptance-criteria.md](docs
 
 One **Next.js (App Router) + TypeScript** application — UI and API (Route Handlers) in a single codebase — with PostgreSQL (Prisma), S3-compatible storage (MinIO locally), Zod, pino, Vitest, Playwright, Docker Compose and GitHub Actions. See [docs/03-architecture.md](docs/03-architecture.md).
 
-## Quick start
+## Quick start / Run locally
+
+Requires Node.js 22+, Docker Desktop (or another Docker Engine), and the Docker Compose plugin.
 
 ```bash
 cp .env.example .env          # local values only — never commit .env
-docker compose up -d db minio
-npm ci
-npx prisma migrate deploy
-npm run db:seed               # synthetic users and cases (demo logins printed locally)
-npm run dev                   # http://localhost:3000
+# Replace FIELD_ENCRYPTION_KEY with: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
-npm test                      # unit + integration
-npm run test:security         # attack suite AC-01..AC-22
-npm run test:e2e              # Playwright
+npm ci
+
+# Infrastructure only (Postgres + private MinIO bucket) — typical for local `next dev`
+docker compose up -d db minio minio-init
+
+# Full stack including the production Next.js image
+# docker compose up -d --build
+
+npm run dev                   # http://localhost:3000  (API under /api)
+
+# After Prisma lands (phase J4):
+# npx prisma migrate deploy
+# npm run db:seed             # synthetic users and cases (demo logins printed locally)
+
+# Integration tests (separate Postgres :5433 + MinIO :9002)
+npm run docker:test:up
+npm test
+npm run docker:test:down
+
+npm run test:security         # attack suite AC-01..AC-22 (later phases)
+npm run test:e2e              # Playwright (UI workstream)
 ```
+
+MinIO console (local): http://localhost:9001 — bucket `secureflow-documents` is private (no anonymous policy).
+
+> **Image note:** MinIO no longer publishes community images on Docker Hub (Oct 2025). Compose uses `cgr.dev/chainguard/minio` and `cgr.dev/chainguard/minio-client` (same S3 API).
 
 ## Repository layout
 

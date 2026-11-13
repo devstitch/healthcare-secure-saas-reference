@@ -14,9 +14,14 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "check:bundle": "node scripts/check-bundle.mjs",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:test:up": "docker compose -f docker-compose.test.yml up -d --wait",
+    "docker:test:down": "docker compose -f docker-compose.test.yml down -v"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.888.0",
     "next": "^15.5.7",
     "react": "19.1.0",
     "react-dom": "19.1.0",
@@ -26,8 +31,10 @@
     "@eslint/eslintrc": "^3.3.1",
     "@playwright/test": "^1.55.0",
     "@types/node": "^22.18.0",
+    "@types/pg": "^8.15.5",
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",
+    "pg": "^8.16.3",
     "@typescript-eslint/eslint-plugin": "^8.43.0",
     "@typescript-eslint/parser": "^8.43.0",
     "eslint": "^9.35.0",
