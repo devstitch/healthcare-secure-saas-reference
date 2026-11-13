@@ -14,6 +14,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "check:bundle": "node scripts/check-bundle.mjs",
+    "check:process-env": "node scripts/check-process-env.mjs",
     "format": "prettier --write .",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
@@ -25,7 +26,8 @@
     "next": "^15.5.7",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
@@ -34,13 +36,13 @@
     "@types/pg": "^8.15.5",
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",
-    "pg": "^8.16.3",
     "@typescript-eslint/eslint-plugin": "^8.43.0",
     "@typescript-eslint/parser": "^8.43.0",
     "eslint": "^9.35.0",
     "eslint-config-next": "^15.5.7",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-security": "^3.0.1",
+    "pg": "^8.16.3",
     "prettier": "^3.6.2",
     "typescript": "^5.9.2",
     "vitest": "^3.2.4"

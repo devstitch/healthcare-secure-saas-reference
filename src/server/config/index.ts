@@ -1,2 +1,11 @@
 import "server-only";
-// Validated env config — implemented in J3.
+
+export {
+  getEnv,
+  loadEnv,
+  resetEnvCache,
+  ConfigError,
+  ENV_SCHEMA_KEYS,
+  readEnvExampleKeys,
+  type Env,
+} from "./env";

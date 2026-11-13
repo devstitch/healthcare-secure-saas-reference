@@ -40,6 +40,21 @@ const config = [
     },
   },
   {
+    // R9: process.env only in the env module (and config/test tooling).
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/server/config/env.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "process",
+          property: "env",
+          message: "Read configuration only via src/server/config/env.ts (R9).",
+        },
+      ],
+    },
+  },
+  {
     // Client / UI code must never import server modules.
     files: ["src/components/**/*.{ts,tsx}", "src/client/**/*.{ts,tsx}"],
     rules: {
