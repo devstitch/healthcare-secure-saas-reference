@@ -95,6 +95,22 @@ const config = [
       ],
     },
   },
+  {
+    // J6 / R8: no console.* in server code; never pass body/req/password/token into logger calls.
+    files: ["src/server/**/*.{ts,tsx}"],
+    rules: {
+      "no-console": "error",
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.property.name=/^(info|warn|error|debug|fatal|trace|child)$/] Identifier[name=/^(body|req|password|token)$/]",
+          message:
+            "Do not pass identifiers named body, req, password, or token into logger calls (R8).",
+        },
+      ],
+    },
+  },
 ];
 
 export default config;

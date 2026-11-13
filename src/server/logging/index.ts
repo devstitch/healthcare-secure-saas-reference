@@ -1,2 +1,14 @@
 import "server-only";
-// pino logger with redaction — implemented in J6.
+
+export {
+  REDACT_PATHS,
+  createTestLogger,
+  getCapturedLogLines,
+  getLogger,
+  getProductionLoggerOptions,
+  logAccess,
+  logRequestError,
+  toLoggableError,
+  toRouteTemplate,
+  type AccessLogFields,
+} from "./logger";

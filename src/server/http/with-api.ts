@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { z } from "zod";
+import { logAccess, logRequestError, toRouteTemplate } from "@/server/logging";
 import {
   AppError,
   PayloadTooLargeError,
@@ -30,6 +31,8 @@ export type WithApiOptions<
   rateLimit?: string;
   bodyLimit?: number;
   multipart?: boolean;
+  /** Optional explicit route template; otherwise UUIDs in the path become `[id]`. */
+  route?: string;
 };
 
 export type ApiContext<
@@ -88,10 +91,18 @@ export function withApi<
     request: Request,
     routeContext: RouteContext = { params: Promise.resolve({}) },
   ): Promise<Response> => {
+    const started = Date.now();
     // 1. Request ID (set by middleware; generate if missing)
     const incomingId = request.headers.get("x-request-id");
     const requestId =
       incomingId && /^[0-9a-f-]{36}$/i.test(incomingId) ? incomingId : crypto.randomUUID();
+
+    // Assigned by auth stage (J8); typed wide so access logs can read id/role.
+    let user = null as SessionUser | null;
+    let errorCode: string | undefined;
+    let status = 500;
+
+    const route = options.route ?? toRouteTemplate(request.url);
 
     try {
       // 3. Body limit
@@ -115,8 +126,8 @@ export function withApi<
       void options.rateLimit;
 
       // 5. Authentication — stub until J8 (public when auth === false)
-      const user: SessionUser | null = null;
       const authOpt = options.auth ?? true;
+      user = null;
       if (authOpt !== false) {
         // Stub: no session yet → 401 for protected routes
         throw new UnauthenticatedError();
@@ -175,6 +186,8 @@ export function withApi<
         body,
       });
 
+      status = response.status;
+
       // Cache-Control: no-store on JSON responses
       const headers = new Headers(response.headers);
       headers.set("x-request-id", requestId);
@@ -187,11 +200,26 @@ export function withApi<
         headers,
       });
     } catch (error) {
+      logRequestError(requestId, error);
       const mapped = toErrorResponse(error, requestId);
+      status = mapped.status;
+      const errObj = mapped.body.error as { code?: string } | undefined;
+      errorCode = errObj?.code;
       const headers = new Headers(mapped.headers);
       headers.set("x-request-id", requestId);
       headers.set("Cache-Control", "no-store");
       return json(mapped.status, mapped.body, { headers });
+    } finally {
+      logAccess({
+        requestId,
+        method: request.method,
+        route,
+        status,
+        latencyMs: Date.now() - started,
+        userId: user?.id,
+        role: user?.role,
+        errorCode,
+      });
     }
   };
 }
