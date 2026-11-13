@@ -11,6 +11,8 @@ const allow = new Set([
   path.normalize("next.config.ts"),
   path.normalize("playwright.config.ts"),
   path.normalize("vitest.config.ts"),
+  // Prisma CLI seed runs outside the Next request path; reads NODE_ENV / DATABASE_* only.
+  path.normalize("prisma/seed.ts"),
 ]);
 
 const allowDirPrefixes = [

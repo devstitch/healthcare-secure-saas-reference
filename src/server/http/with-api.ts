@@ -1,0 +1,197 @@
+import "server-only";
+
+import type { z } from "zod";
+import {
+  AppError,
+  PayloadTooLargeError,
+  UnauthenticatedError,
+  ValidationFailedError,
+  toErrorResponse,
+} from "./errors";
+import { json } from "./json";
+
+export type SessionUser = {
+  id: string;
+  email: string;
+  role: "CUSTOMER" | "TEAM" | "ADMIN";
+  isActive: boolean;
+};
+
+export type WithApiOptions<
+  TParams extends z.ZodTypeAny | undefined = undefined,
+  TQuery extends z.ZodTypeAny | undefined = undefined,
+  TBody extends z.ZodTypeAny | undefined = undefined,
+> = {
+  /** false = public; true = any authenticated; roles[] = role gate (403). */
+  auth?: boolean | Array<"CUSTOMER" | "TEAM" | "ADMIN">;
+  params?: TParams;
+  query?: TQuery;
+  body?: TBody;
+  rateLimit?: string;
+  bodyLimit?: number;
+  multipart?: boolean;
+};
+
+export type ApiContext<
+  TParams extends z.ZodTypeAny | undefined,
+  TQuery extends z.ZodTypeAny | undefined,
+  TBody extends z.ZodTypeAny | undefined,
+> = {
+  request: Request;
+  requestId: string;
+  user: SessionUser | null;
+  params: TParams extends z.ZodTypeAny ? z.infer<TParams> : Record<string, string>;
+  query: TQuery extends z.ZodTypeAny ? z.infer<TQuery> : Record<string, string>;
+  body: TBody extends z.ZodTypeAny ? z.infer<TBody> : unknown;
+};
+
+/** Matches Next.js App Router Route Handler context (params is always a Promise). */
+type RouteContext = { params: Promise<Record<string, string>> };
+
+const DEFAULT_JSON_LIMIT = 100 * 1024;
+
+function zodIssues(error: z.ZodError): { path: string; issue: string }[] {
+  return error.issues.flatMap((i) => {
+    // Zod strict() reports unrecognized keys with empty path + keys[]; surface key names only (never values).
+    if (i.code === "unrecognized_keys") {
+      return i.keys.map((key) => ({ path: key, issue: "unrecognized_key" }));
+    }
+    return [
+      {
+        path: i.path.join(".") || "(root)",
+        issue: i.message,
+      },
+    ];
+  });
+}
+
+async function resolveParams(ctx: RouteContext): Promise<Record<string, string>> {
+  const raw = await ctx.params;
+  return raw ?? {};
+}
+
+/**
+ * Pipeline wrapper for every Route Handler (docs/03 §5).
+ * Stages (mandatory order):
+ * 1 request id → 3 body limit → 4 rate limit (stub J7) → 5 auth (stub J8)
+ * → 6 Origin (stub J7) → 7 validation → handler → Cache-Control → error map
+ */
+export function withApi<
+  TParams extends z.ZodTypeAny | undefined = undefined,
+  TQuery extends z.ZodTypeAny | undefined = undefined,
+  TBody extends z.ZodTypeAny | undefined = undefined,
+>(
+  options: WithApiOptions<TParams, TQuery, TBody>,
+  handler: (ctx: ApiContext<TParams, TQuery, TBody>) => Promise<Response> | Response,
+): (request: Request, context: RouteContext) => Promise<Response> {
+  return async (
+    request: Request,
+    routeContext: RouteContext = { params: Promise.resolve({}) },
+  ): Promise<Response> => {
+    // 1. Request ID (set by middleware; generate if missing)
+    const incomingId = request.headers.get("x-request-id");
+    const requestId =
+      incomingId && /^[0-9a-f-]{36}$/i.test(incomingId) ? incomingId : crypto.randomUUID();
+
+    try {
+      // 3. Body limit
+      const contentType = request.headers.get("content-type") ?? "";
+      const isMultipart = Boolean(options.multipart);
+      const limit = options.bodyLimit ?? (isMultipart ? 10 * 1024 * 1024 : DEFAULT_JSON_LIMIT);
+      const contentLength = request.headers.get("content-length");
+      if (contentLength && Number(contentLength) > limit) {
+        throw new PayloadTooLargeError();
+      }
+      if (
+        ["POST", "PUT", "PATCH"].includes(request.method) &&
+        !isMultipart &&
+        contentType &&
+        !contentType.includes("application/json")
+      ) {
+        throw new ValidationFailedError([{ path: "body", issue: "expected_json" }]);
+      }
+
+      // 4. Rate limit — stub until J7
+      void options.rateLimit;
+
+      // 5. Authentication — stub until J8 (public when auth === false)
+      const user: SessionUser | null = null;
+      const authOpt = options.auth ?? true;
+      if (authOpt !== false) {
+        // Stub: no session yet → 401 for protected routes
+        throw new UnauthenticatedError();
+      }
+
+      // 6. Origin check — stub until J7
+
+      // 7. Strict validation
+      const rawParams = await resolveParams(routeContext);
+      let params = rawParams as ApiContext<TParams, TQuery, TBody>["params"];
+      if (options.params) {
+        const parsed = options.params.safeParse(rawParams);
+        if (!parsed.success) {
+          throw new ValidationFailedError(zodIssues(parsed.error));
+        }
+        params = parsed.data as typeof params;
+      }
+
+      const url = new URL(request.url);
+      const rawQuery = Object.fromEntries(url.searchParams.entries());
+      let query = rawQuery as ApiContext<TParams, TQuery, TBody>["query"];
+      if (options.query) {
+        const parsed = options.query.safeParse(rawQuery);
+        if (!parsed.success) {
+          throw new ValidationFailedError(zodIssues(parsed.error));
+        }
+        query = parsed.data as typeof query;
+      }
+
+      let body = undefined as ApiContext<TParams, TQuery, TBody>["body"];
+      if (options.body && ["POST", "PUT", "PATCH"].includes(request.method)) {
+        let raw: unknown;
+        try {
+          const text = await request.text();
+          if (Buffer.byteLength(text, "utf8") > limit) {
+            throw new PayloadTooLargeError();
+          }
+          raw = text.length ? JSON.parse(text) : {};
+        } catch (error) {
+          if (error instanceof AppError) throw error;
+          throw new ValidationFailedError([{ path: "body", issue: "malformed_json" }]);
+        }
+        const parsed = options.body.safeParse(raw);
+        if (!parsed.success) {
+          throw new ValidationFailedError(zodIssues(parsed.error));
+        }
+        body = parsed.data as typeof body;
+      }
+
+      const response = await handler({
+        request,
+        requestId,
+        user,
+        params,
+        query,
+        body,
+      });
+
+      // Cache-Control: no-store on JSON responses
+      const headers = new Headers(response.headers);
+      headers.set("x-request-id", requestId);
+      if (!headers.has("Cache-Control")) {
+        headers.set("Cache-Control", "no-store");
+      }
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    } catch (error) {
+      const mapped = toErrorResponse(error, requestId);
+      const headers = new Headers(mapped.headers);
+      headers.set("x-request-id", requestId);
+      headers.set("Cache-Control", "no-store");
+      return json(mapped.status, mapped.body, { headers });
+    }
+  };
+}

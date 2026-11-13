@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 
 type RouteHandler = (
   request: NextRequest,
-  context?: { params: Promise<Record<string, string>> },
+  context: { params: Promise<Record<string, string>> },
 ) => Promise<Response> | Response;
 
 /**
