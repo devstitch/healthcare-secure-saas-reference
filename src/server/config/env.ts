@@ -63,6 +63,11 @@ const envSchema = z
     COOKIE_SECURE: z
       .enum(["true", "false"])
       .transform((v) => v === "true"),
+    /** When true, trust the first X-Forwarded-For hop for client IP (platform ingress only). */
+    TRUST_PROXY: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
   })
   .superRefine((data, ctx) => {
     // FIELD_ENCRYPTION_KEY must decode to exactly 32 bytes.
@@ -176,6 +181,7 @@ export const ENV_SCHEMA_KEYS = [
   "S3_ACCESS_KEY_ID",
   "S3_SECRET_ACCESS_KEY",
   "COOKIE_SECURE",
+  "TRUST_PROXY",
 ] as const;
 
 export function readEnvExampleKeys(examplePath = path.join(process.cwd(), ".env.example")): string[] {

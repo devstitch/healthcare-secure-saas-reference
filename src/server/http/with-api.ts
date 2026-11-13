@@ -1,15 +1,19 @@
 import "server-only";
 
 import type { z } from "zod";
+import { getEnv } from "@/server/config/env";
 import { logAccess, logRequestError, toRouteTemplate } from "@/server/logging";
+import { clientIp } from "./client-ip";
 import {
   AppError,
+  ForbiddenError,
   PayloadTooLargeError,
   UnauthenticatedError,
   ValidationFailedError,
   toErrorResponse,
 } from "./errors";
 import { json } from "./json";
+import { applyNamedRateLimit, isRateLimitName } from "./rate-limit";
 
 export type SessionUser = {
   id: string;
@@ -73,6 +77,12 @@ async function resolveParams(ctx: RouteContext): Promise<Record<string, string>>
   return raw ?? {};
 }
 
+/** Session resolution — stub until J8 wires cookie → SHA-256 → session → user. */
+async function resolveSessionUser(_request: Request): Promise<SessionUser | null> {
+  void _request;
+  return null;
+}
+
 /**
  * Pipeline wrapper for every Route Handler (docs/03 §5).
  * Stages (mandatory order):
@@ -122,18 +132,61 @@ export function withApi<
         throw new ValidationFailedError([{ path: "body", issue: "expected_json" }]);
       }
 
-      // 4. Rate limit — stub until J7
-      void options.rateLimit;
+      const ip = clientIp(request);
+      let rawBodyText: string | undefined;
+
+      async function readBodyText(): Promise<string> {
+        if (rawBodyText === undefined) {
+          rawBodyText = await request.text();
+          if (Buffer.byteLength(rawBodyText, "utf8") > limit) {
+            throw new PayloadTooLargeError();
+          }
+        }
+        return rawBodyText;
+      }
+
+      // 4. Rate limit — IP-keyed limiters here; user-keyed run after auth (4b)
+      const rateName =
+        options.rateLimit && isRateLimitName(options.rateLimit) ? options.rateLimit : undefined;
+      if (rateName === "login" || rateName === "register") {
+        let email = "";
+        if (rateName === "login") {
+          try {
+            const text = await readBodyText();
+            const peeked = text.length ? (JSON.parse(text) as { email?: unknown }) : {};
+            if (typeof peeked.email === "string") email = peeked.email;
+          } catch (error) {
+            if (error instanceof AppError) throw error;
+            // Malformed body still counts against IP+missing email bucket
+          }
+        }
+        applyNamedRateLimit(rateName, { ip, email });
+      }
 
       // 5. Authentication — stub until J8 (public when auth === false)
       const authOpt = options.auth ?? true;
-      user = null;
+      user = await resolveSessionUser(request);
       if (authOpt !== false) {
-        // Stub: no session yet → 401 for protected routes
-        throw new UnauthenticatedError();
+        if (!user || !user.isActive) {
+          throw new UnauthenticatedError();
+        }
+        if (Array.isArray(authOpt) && !authOpt.includes(user.role)) {
+          throw new ForbiddenError();
+        }
       }
 
-      // 6. Origin check — stub until J7
+      // 4b. User-keyed rate limits (after identity is known)
+      if (rateName === "reveal" || rateName === "downloadUrl" || rateName === "default") {
+        applyNamedRateLimit(rateName, { ip, userId: user?.id ?? "anonymous" });
+      }
+
+      // 6. Origin check — state-changing methods only
+      if (["POST", "PATCH", "PUT", "DELETE"].includes(request.method)) {
+        const origin = request.headers.get("origin");
+        if (!origin || origin !== getEnv().APP_ORIGIN) {
+          throw new ForbiddenError();
+        }
+      }
 
       // 7. Strict validation
       const rawParams = await resolveParams(routeContext);
@@ -161,10 +214,7 @@ export function withApi<
       if (options.body && ["POST", "PUT", "PATCH"].includes(request.method)) {
         let raw: unknown;
         try {
-          const text = await request.text();
-          if (Buffer.byteLength(text, "utf8") > limit) {
-            throw new PayloadTooLargeError();
-          }
+          const text = await readBodyText();
           raw = text.length ? JSON.parse(text) : {};
         } catch (error) {
           if (error instanceof AppError) throw error;

@@ -76,7 +76,7 @@ describe("J6 logging & redaction", () => {
     await callRoute(POST, {
       method: "POST",
       url: "http://localhost:3000/api/cases",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", origin: "http://localhost:3000" },
       body: JSON.stringify({ name: "ok", nationalId: canary }),
     });
     expect(JSON.stringify(lines)).not.toContain(canary);

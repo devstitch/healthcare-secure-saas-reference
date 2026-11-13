@@ -18,6 +18,7 @@ export function applyTestEnv(): void {
     S3_ACCESS_KEY_ID: "test-access-key",
     S3_SECRET_ACCESS_KEY: "test-secret-key-min16",
     COOKIE_SECURE: "false",
+    TRUST_PROXY: "false",
   };
   for (const [k, v] of Object.entries(defaults)) {
     if (!process.env[k]) process.env[k] = v;

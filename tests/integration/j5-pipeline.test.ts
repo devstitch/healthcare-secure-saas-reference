@@ -45,6 +45,7 @@ describe("J5 withApi pipeline", () => {
       url: "http://localhost:3000/api/test",
       headers: {
         "content-type": "application/json",
+        origin: "http://localhost:3000",
         "content-length": String(Buffer.byteLength(JSON.stringify({ data: big }), "utf8")),
       },
       body: JSON.stringify({ data: big }),
@@ -59,7 +60,7 @@ describe("J5 withApi pipeline", () => {
     const POST = withApi({ auth: false, body: Body }, async () => json(200, { ok: true }));
     const res = await callRoute(POST, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", origin: "http://localhost:3000" },
       body: "{not-json",
     });
     expect(res.status).toBe(400);
@@ -74,7 +75,7 @@ describe("J5 withApi pipeline", () => {
     const secret = "SHOULD_NOT_LEAK_VALUE";
     const res = await callRoute(POST, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", origin: "http://localhost:3000" },
       body: JSON.stringify({ name: "ok", role: secret }),
     });
     expect(res.status).toBe(400);
