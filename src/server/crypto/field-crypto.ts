@@ -3,7 +3,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { getEnv } from "@/server/config/env";
 
-type Keyring = Record<string, Buffer>;
+type Keyring = Map<string, Buffer>;
 
 function loadKeyring(): Keyring {
   const env = getEnv();
@@ -12,18 +12,22 @@ function loadKeyring(): Keyring {
     throw new Error("FIELD_ENCRYPTION_KEY must decode to 32 bytes");
   }
   // Current version always present; older versions can be injected in tests via setKeyringForTests.
-  return { [env.FIELD_ENCRYPTION_KEY_VERSION]: current, ...testExtraKeys };
+  const ring: Keyring = new Map([[env.FIELD_ENCRYPTION_KEY_VERSION, current]]);
+  for (const [version, key] of testExtraKeys) {
+    ring.set(version, key);
+  }
+  return ring;
 }
 
-let testExtraKeys: Keyring = {};
+let testExtraKeys: Keyring = new Map();
 
 /** Test-only: add older key versions (e.g. v1 after current becomes v2). */
-export function setKeyringForTests(extra: Keyring): void {
-  testExtraKeys = extra;
+export function setKeyringForTests(extra: Record<string, Buffer> | Keyring): void {
+  testExtraKeys = extra instanceof Map ? new Map(extra) : new Map(Object.entries(extra));
 }
 
 export function resetKeyringForTests(): void {
-  testExtraKeys = {};
+  testExtraKeys = new Map();
 }
 
 export function last4(value: string): string {
@@ -38,8 +42,7 @@ export function last4(value: string): string {
 export function encrypt(plain: string, caseId: string): string {
   const env = getEnv();
   const version = env.FIELD_ENCRYPTION_KEY_VERSION;
-  const keyring = loadKeyring();
-  const key = keyring[version];
+  const key = loadKeyring().get(version);
   if (!key) throw new Error("encryption key missing");
 
   const iv = randomBytes(12);
@@ -54,8 +57,7 @@ export function decrypt(value: string, caseId: string): string {
   const parts = value.split(":");
   if (parts.length !== 4) throw new Error("invalid_ciphertext");
   const [version, ivB64, ctB64, tagB64] = parts;
-  const keyring = loadKeyring();
-  const key = keyring[version!];
+  const key = loadKeyring().get(version!);
   if (!key) throw new Error("unknown_key_version");
 
   const iv = Buffer.from(ivB64!, "base64");
@@ -64,6 +66,5 @@ export function decrypt(value: string, caseId: string): string {
   const decipher = createDecipheriv("aes-256-gcm", key, iv);
   decipher.setAAD(Buffer.from(caseId, "utf8"));
   decipher.setAuthTag(tag);
-  const plain = Buffer.concat([decipher.update(ct), decipher.final()]);
-  return plain.toString("utf8");
+  return Buffer.concat([decipher.update(ct), decipher.final()]).toString("utf8");
 }

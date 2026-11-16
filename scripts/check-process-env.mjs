@@ -8,6 +8,8 @@ import path from "node:path";
 const root = process.cwd();
 const allow = new Set([
   path.normalize("src/server/config/env.ts"),
+  // H2 / UI: only public NEXT_PUBLIC_* reads (validated in this module).
+  path.normalize("src/client/config.ts"),
   path.normalize("next.config.ts"),
   path.normalize("playwright.config.ts"),
   path.normalize("vitest.config.ts"),

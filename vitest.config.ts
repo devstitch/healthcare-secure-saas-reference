@@ -2,6 +2,9 @@ import path from "node:path";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  esbuild: {
+    jsx: "automatic",
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
@@ -27,6 +30,16 @@ export default defineConfig({
           name: "unit",
           include: ["tests/unit/**/*.test.ts"],
           environment: "node",
+        },
+      },
+      {
+        // Frontend/UI workstream only — not part of default `npm test` (server unit+integration).
+        extends: true,
+        test: {
+          name: "web",
+          include: ["tests/web/**/*.test.ts", "tests/web/**/*.test.tsx"],
+          environment: "jsdom",
+          setupFiles: ["./tests/helpers/vitest-web-setup.ts"],
         },
       },
       {

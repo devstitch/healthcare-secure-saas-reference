@@ -5,25 +5,39 @@ import { UnsupportedMediaError, PayloadTooLargeError, ValidationFailedError } fr
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
-const MAGIC: Record<string, { mime: string; check: (b: Buffer) => boolean }> = {
-  pdf: {
-    mime: "application/pdf",
-    check: (b) => b.subarray(0, 5).toString("utf8") === "%PDF-",
-  },
-  jpg: {
-    mime: "image/jpeg",
-    check: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
-  },
-  jpeg: {
-    mime: "image/jpeg",
-    check: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
-  },
-  png: {
-    mime: "image/png",
-    check: (b) =>
-      b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
-  },
-};
+type MagicRule = { mime: string; check: (b: Buffer) => boolean };
+
+const MAGIC = new Map<string, MagicRule>([
+  [
+    "pdf",
+    {
+      mime: "application/pdf",
+      check: (b) => b.subarray(0, 5).toString("utf8") === "%PDF-",
+    },
+  ],
+  [
+    "jpg",
+    {
+      mime: "image/jpeg",
+      check: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+    },
+  ],
+  [
+    "jpeg",
+    {
+      mime: "image/jpeg",
+      check: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+    },
+  ],
+  [
+    "png",
+    {
+      mime: "image/png",
+      check: (b) =>
+        b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
+    },
+  ],
+]);
 
 export function sanitiseFilename(name: string): string {
   const base = name.replace(/\\/g, "/").split("/").pop() ?? "file";
@@ -40,7 +54,7 @@ export function inspectFile(file: {
   }
   const sanitised = sanitiseFilename(file.name);
   const ext = (sanitised.split(".").pop() ?? "").toLowerCase();
-  const rule = MAGIC[ext];
+  const rule = MAGIC.get(ext);
   if (!rule) {
     throw new UnsupportedMediaError();
   }

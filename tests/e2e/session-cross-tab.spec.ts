@@ -1,0 +1,38 @@
+import { expect, test } from "@playwright/test";
+
+test("H5-T6 logout in tab A triggers logout in tab B (Playwright two pages)", async ({
+  browser,
+}) => {
+  const context = await browser.newContext();
+
+  await context.route("**/api/me", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: "u1",
+        email: "customer.a@example.test",
+        role: "CUSTOMER",
+      }),
+    });
+  });
+  await context.route("**/api/auth/logout", async (route) => {
+    await route.fulfill({ status: 204, body: "" });
+  });
+
+  const pageA = await context.newPage();
+  const pageB = await context.newPage();
+
+  await pageA.goto("/cases");
+  await pageB.goto("/cases");
+
+  await expect(pageA.getByRole("heading", { name: "My cases" })).toBeVisible();
+  await expect(pageB.getByRole("heading", { name: "My cases" })).toBeVisible();
+
+  await pageA.getByRole("button", { name: "Sign out" }).click();
+
+  await expect(pageA).toHaveURL(/\/login$/);
+  await expect(pageB).toHaveURL(/\/login$/);
+
+  await context.close();
+});

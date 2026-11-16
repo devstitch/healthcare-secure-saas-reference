@@ -199,7 +199,10 @@ export const ENV_SCHEMA_KEYS = [
 ] as const;
 
 export function readEnvExampleKeys(examplePath = path.join(process.cwd(), ".env.example")): string[] {
-  const text = fs.readFileSync(examplePath, "utf8");
+  const resolved = path.resolve(examplePath);
+  // Intentional: tests pass alternate paths; default is `<cwd>/.env.example`.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- resolved path under caller control for fixtures
+  const text = fs.readFileSync(resolved, "utf8");
   return text
     .split(/\r?\n/)
     .map((line) => line.trim())

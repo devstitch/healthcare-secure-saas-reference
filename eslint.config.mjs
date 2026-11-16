@@ -23,6 +23,8 @@ const config = [
       "playwright-report/**",
       "test-results/**",
       "next-env.d.ts",
+      // Fixture: deliberately contains forbidden syntax; test runs eslint --no-ignore on it.
+      "tests/fixtures/dangerously-set-inner-html.tsx",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript", "prettier"),
@@ -40,16 +42,40 @@ const config = [
     },
   },
   {
-    // R9: process.env only in the env module (and config/test tooling).
+    // R9: process.env only in server env module + UI public config (H2).
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/server/config/env.ts"],
+    ignores: ["src/server/config/env.ts", "src/client/config.ts"],
     rules: {
       "no-restricted-properties": [
         "error",
         {
           object: "process",
           property: "env",
-          message: "Read configuration only via src/server/config/env.ts (R9).",
+          message:
+            "Read server config via src/server/config/env.ts; UI public env only via src/client/config.ts (R9/H2).",
+        },
+      ],
+    },
+  },
+  {
+    // UI-only (AC-18 / H1). Do not apply to src/server or Route Handlers — those keep R8 rules.
+    files: [
+      "src/app/**/*.{jsx,tsx}",
+      "src/components/**/*.{jsx,tsx}",
+      "src/client/**/*.{jsx,tsx}",
+      "src/mocks/**/*.{jsx,tsx}",
+      "tests/web/**/*.{jsx,tsx}",
+      "tests/fixtures/**/*.{jsx,tsx}",
+      "tests/e2e/**/*.{jsx,tsx}",
+    ],
+    ignores: ["src/app/api/**/*.{jsx,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message:
+            "dangerouslySetInnerHTML is forbidden; render user content as text (AC-18).",
         },
       ],
     },

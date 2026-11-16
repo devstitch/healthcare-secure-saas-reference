@@ -11,17 +11,17 @@ export type ErrorCode =
   | "RATE_LIMITED"
   | "INTERNAL";
 
-const HTTP_BY_CODE: Record<ErrorCode, number> = {
-  VALIDATION_FAILED: 400,
-  UNAUTHENTICATED: 401,
-  FORBIDDEN: 403,
-  NOT_FOUND: 404,
-  INVALID_TRANSITION: 409,
-  PAYLOAD_TOO_LARGE: 413,
-  UNSUPPORTED_MEDIA: 415,
-  RATE_LIMITED: 429,
-  INTERNAL: 500,
-};
+const HTTP_STATUS = new Map<ErrorCode, number>([
+  ["VALIDATION_FAILED", 400],
+  ["UNAUTHENTICATED", 401],
+  ["FORBIDDEN", 403],
+  ["NOT_FOUND", 404],
+  ["INVALID_TRANSITION", 409],
+  ["PAYLOAD_TOO_LARGE", 413],
+  ["UNSUPPORTED_MEDIA", 415],
+  ["RATE_LIMITED", 429],
+  ["INTERNAL", 500],
+]);
 
 export type ValidationFieldIssue = { path: string; issue: string };
 
@@ -39,7 +39,8 @@ export class AppError extends Error {
     super(message);
     this.name = "AppError";
     this.code = code;
-    this.httpStatus = HTTP_BY_CODE[code];
+    // ErrorCode is a closed union; Map avoids object-injection lint on dynamic index.
+    this.httpStatus = HTTP_STATUS.get(code) ?? 500;
     this.fields = options?.fields;
     this.retryAfterSeconds = options?.retryAfterSeconds;
   }
