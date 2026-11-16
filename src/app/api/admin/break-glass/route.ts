@@ -8,7 +8,9 @@ export const runtime = "nodejs";
 
 export const POST = withApi(
   {
-    auth: ["ADMIN"],
+    // Any signed-in user reaches the service, so a non-admin attempt is audited by
+    // can("breakglass:start") instead of being refused silently by the role gate.
+    auth: true,
     body: BreakGlass,
     rateLimit: "default",
     route: "/api/admin/break-glass",
