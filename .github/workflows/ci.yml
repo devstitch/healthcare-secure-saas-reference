@@ -17,13 +17,39 @@ jobs:
         with:
           fetch-depth: 0
       # Org repos require a paid GITLEAKS_LICENSE for gitleaks-action; run the OSS CLI instead (AC-19).
-      # --no-git: scan the checked-out tree only (avoids other remote tips + already-fixed history noise).
-      - name: Gitleaks
+      # The tarball is verified against a pinned SHA-256 before it is unpacked or run.
+      - name: Install gitleaks (checksum-verified)
+        env:
+          GITLEAKS_VERSION: 8.24.3
+          GITLEAKS_SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
         run: |
-          VERSION=8.24.3
-          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" \
-            | tar -xz gitleaks
-          ./gitleaks detect --source . --no-git --verbose --redact --exit-code 1
+          TARBALL="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSLf -o "$TARBALL" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${TARBALL}"
+          echo "${GITLEAKS_SHA256}  ${TARBALL}" | sha256sum --check --strict
+          tar -xzf "$TARBALL" gitleaks
+          ./gitleaks version
+
+      # Scan every commit the PR adds (or the pushed range on main), not just the final tree,
+      # so a secret added then deleted inside the PR still fails. Config: .gitleaks.toml
+      # (default rules + canary); reviewed exceptions: .gitleaksignore (fingerprints only).
+      - name: Gitleaks (commit range)
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            RANGE="${PR_BASE}..${PR_HEAD}"
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            RANGE="${PUSH_BEFORE}..${PUSH_AFTER}"
+          else
+            RANGE="${PUSH_AFTER}"  # first push of a branch: full history reachable from it
+          fi
+          echo "Scanning commit range: ${RANGE}"
+          ./gitleaks git . --log-opts="${RANGE}" --verbose --redact --exit-code 1
 
   test:
     runs-on: ubuntu-latest

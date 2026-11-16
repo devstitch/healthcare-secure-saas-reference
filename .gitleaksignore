@@ -1,0 +1,6 @@
+# Each entry needs a reason. Fingerprint format: <commit>:<file>:<rule-id>:<line>
+#
+# 3e375a0 recorded the synthetic AC-19 canary (sf-canary-secret, not a real credential) in the
+# evidence doc; 4e182d1 removed it from the file. Ignored by exact fingerprint only, so any new
+# canary or real secret in the same file still fails.
+3e375a030337bd4a31802c3e116f70746efc77f9:docs/qa/ci-evidence.md:sf-canary-secret:12

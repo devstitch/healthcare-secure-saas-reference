@@ -1,5 +1,10 @@
-# SecureFlow AC-19 evidence: custom canary so planted secrets are not AWS *EXAMPLE allowlists.
+# SecureFlow gitleaks config (AC-19).
+# [extend] useDefault keeps the full upstream ruleset (AWS, GitHub PAT, private keys, ...);
+# the custom rule below adds a synthetic canary used only for the AC-19 red-run evidence.
 title = "secureflow"
+
+[extend]
+useDefault = true
 
 [[rules]]
 id = "sf-canary-secret"
