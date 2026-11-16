@@ -163,6 +163,14 @@ export function resetEnvCache(): void {
   cached = undefined;
 }
 
+/**
+ * Optional defence-in-depth RLS session vars (docs/06 §8).
+ * Read live from process.env so tests can toggle without resetting the env cache.
+ */
+export function isRlsEnabled(): boolean {
+  return process.env.RLS_ENABLED === "true";
+}
+
 /** Keys declared by the Zod schema — used by sync tests. */
 export const ENV_SCHEMA_KEYS = [
   "NODE_ENV",

@@ -15,6 +15,7 @@
     "db:seed": "prisma db seed",
     "check:bundle": "node scripts/check-bundle.mjs",
     "check:process-env": "node scripts/check-process-env.mjs",
+    "check:workflows": "node scripts/check-workflow-pins.mjs",
     "format": "prettier --write .",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",

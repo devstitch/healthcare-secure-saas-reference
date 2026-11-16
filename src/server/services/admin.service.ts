@@ -5,7 +5,6 @@ import { invalidateAllSessions } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma";
 import {
   ForbiddenError,
-  InvalidTransitionError,
   NotFoundError,
   ValidationFailedError,
 } from "@/server/http/errors";
