@@ -43,29 +43,43 @@ One **Next.js (App Router) + TypeScript** application — UI and API (Route Hand
 Requires Node.js 22+, Docker Desktop (or another Docker Engine), and the Docker Compose plugin.
 
 ```bash
-cp .env.example .env          # local values only — never commit .env
-# Replace FIELD_ENCRYPTION_KEY with: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+# 1. Configuration (local values only — never commit .env)
+cp .env.example .env
+#    Replace FIELD_ENCRYPTION_KEY with the output of:
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+#    The passwords in DATABASE_URL / DATABASE_MIGRATOR_URL must match SF_APP_PASSWORD /
+#    SF_MIGRATOR_PASSWORD — the Postgres init script creates both roles from them on first start.
 
+# 2. Dependencies (also generates the Prisma client)
 npm ci
 
-# Infrastructure only (Postgres + private MinIO bucket) — typical for local `next dev`
-docker compose up -d db minio minio-init
+# 3. Infrastructure: Postgres (roles sf_app + sf_migrator) and a private MinIO bucket
+docker compose up -d --wait db minio
+docker compose up minio-init  # one-shot: creates the bucket, makes it private, then exits
 
-# Full stack including the production Next.js image
-# docker compose up -d --build
+# 4. Schema and synthetic data — both run as sf_migrator (sf_app cannot create tables)
+npm run db:migrate            # prisma migrate deploy with DATABASE_MIGRATOR_URL
+npm run db:seed               # synthetic users and cases; demo logins are printed once
 
+# 5. Run
 npm run dev                   # http://localhost:3000  (API under /api)
+```
 
-# After Prisma lands (phase J4):
-# npx prisma migrate deploy
-# npm run db:seed             # synthetic users and cases (demo logins printed locally)
+Full stack with the production image instead of `next dev`: run steps 1–4, then
+`docker compose up -d --build`.
 
-# Integration tests (separate Postgres :5433 + MinIO :9002)
-npm run docker:test:up
-npm test
+If Postgres was first started with different passwords, the roles already exist with the old
+ones: `docker compose down -v` (deletes local data) and start again from step 3.
+
+### Tests
+
+```bash
+npm run docker:test:up        # separate Postgres :5433 + MinIO :9002
+DATABASE_MIGRATOR_URL=postgresql://sf_migrator:test-migrator@127.0.0.1:5433/secureflow_test npm run db:migrate
+npm test                      # unit + integration
+npm run test:security         # attack suite (AC-01..AC-16, AC-21, AC-22)
 npm run docker:test:down
 
-npm run test:security         # attack suite AC-01..AC-22 (later phases)
 npm run test:e2e              # Playwright (UI workstream)
 ```
 

@@ -11,4 +11,5 @@ export {
   type TransitionScope,
 } from "./transitions";
 export { allowedActionsFor, type AllowedAction } from "./allowed-actions";
-export { loadAuthorizedCase, listWhereFor } from "./authorize";
+export { assertCan, denyAccess, loadAuthorizedCase, listWhereFor } from "./authorize";
+export { revealModeFor, type RevealField, type RevealMode } from "./reveal";
