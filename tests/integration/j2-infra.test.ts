@@ -71,22 +71,18 @@ describe("J2 local infrastructure", () => {
     expect(dockerignore).toMatch(/^\.next$/m);
   });
 
-  it(
+  // The image is built in the CI `container` job, which runs this test with
+  // SECUREFLOW_IMAGE=secureflow:ci. Without the env var the test is reported as *skipped*
+  // (never a silent pass); with it, a missing image or failed inspect fails the test (F-20).
+  const image = process.env.SECUREFLOW_IMAGE;
+  it.skipIf(!image)(
     "J2-T4 built image runs as non-root (record the docker inspect result)",
     () => {
-      const image = process.env.SECUREFLOW_IMAGE ?? "secureflow-app:j2";
-      let user: string;
-      try {
-        user = execFileSync(
-          "docker",
-          ["image", "inspect", image, "--format", "{{.Config.User}}"],
-          { encoding: "utf8" },
-        ).trim();
-      } catch {
-        // Image is built in the CI `container` job (secureflow:ci), not this job.
-        console.info(`J2-T4 skipped — image ${image} not present on this runner`);
-        return;
-      }
+      const user = execFileSync(
+        "docker",
+        ["image", "inspect", image!, "--format", "{{.Config.User}}"],
+        { encoding: "utf8" },
+      ).trim();
 
       // Recorded for the phase report / PR evidence.
       console.info(`J2-T4 docker inspect Config.User=${user}`);

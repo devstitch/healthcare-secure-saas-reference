@@ -191,6 +191,34 @@ jobs:
       - name: Build image
         run: docker build -t secureflow:ci .
 
+      - name: Setup Node
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # F-20: J2-T4 runs here against the image built above. It must actually run and pass;
+      # a skip (e.g. renamed test or missing env) fails this step too.
+      - name: J2-T4 image runs as non-root
+        env:
+          SECUREFLOW_IMAGE: secureflow:ci
+        run: |
+          npx vitest run --project integration tests/integration/j2-infra.test.ts \
+            -t "J2-T4" --reporter=default --reporter=json --outputFile=j2-t4.json
+          node -e '
+            const r = require("./j2-t4.json");
+            const t = r.testResults.flatMap((f) => f.assertionResults)
+              .filter((a) => a.title.startsWith("J2-T4"));
+            if (t.length !== 1 || t[0].status !== "passed") {
+              console.error("J2-T4 did not run and pass:", JSON.stringify(t.map((a) => a.status)));
+              process.exit(1);
+            }
+            console.log("J2-T4 passed against secureflow:ci");
+          '
+
       - name: Trivy CRITICAL
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
