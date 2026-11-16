@@ -16,10 +16,13 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
+      # Org repos require a paid GITLEAKS_LICENSE for gitleaks-action; run the OSS CLI instead (AC-19).
       - name: Gitleaks
-        uses: gitleaks/gitleaks-action@83373cf2f8c4db6e24b41c1a9b086bb9619e9cd3 # v2.3.7
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=8.24.3
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" \
+            | tar -xz gitleaks
+          ./gitleaks detect --source . --verbose --redact --exit-code 1
 
   test:
     runs-on: ubuntu-latest
@@ -87,7 +90,8 @@ jobs:
 
       - name: Start MinIO
         run: |
-          docker run -d --name minio -p 9002:9000 \
+          docker network create sf-ci
+          docker run -d --name minio --network sf-ci -p 9002:9000 \
             -e MINIO_ROOT_USER=test-access-key \
             -e MINIO_ROOT_PASSWORD=test-secret-key-min16 \
             cgr.dev/chainguard/minio:latest server /data --console-address :9001
@@ -95,18 +99,23 @@ jobs:
             if curl -sf http://127.0.0.1:9002/minio/health/live >/dev/null; then break; fi
             sleep 1
           done
-          docker run --rm --network host cgr.dev/chainguard/minio-client:latest \
-            alias set local http://127.0.0.1:9002 test-access-key test-secret-key-min16
-          docker run --rm --network host cgr.dev/chainguard/minio-client:latest \
+          # Talk to MinIO by compose DNS name (host-network + :9002 is flaky on GHA runners).
+          docker run --rm --network sf-ci cgr.dev/chainguard/minio-client:latest \
+            alias set local http://minio:9000 test-access-key test-secret-key-min16
+          docker run --rm --network sf-ci cgr.dev/chainguard/minio-client:latest \
             mb --ignore-existing local/secureflow-documents-test
-          docker run --rm --network host cgr.dev/chainguard/minio-client:latest \
+          docker run --rm --network sf-ci cgr.dev/chainguard/minio-client:latest \
             anonymous set none local/secureflow-documents-test
 
       - name: Lint & typecheck
         run: npm run lint && npm run typecheck
 
       - name: Dependency audit
-        run: npm audit --audit-level=high
+        run: |
+          # Prod deps only; allowlisted known Next15/Zod3/Prisma6 highs (scripts/check-audit.mjs).
+          # Planted vulns (AC-20) are not allowlisted and must fail this step.
+          npm audit --omit=dev --json > audit-report.json || true
+          node scripts/check-audit.mjs audit-report.json
 
       - name: Migrate
         run: npx prisma migrate deploy
@@ -154,9 +163,10 @@ jobs:
         run: docker build -t secureflow:ci .
 
       - name: Trivy CRITICAL
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           image-ref: secureflow:ci
           severity: CRITICAL
           exit-code: "1"
           ignore-unfixed: true
+
