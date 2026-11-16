@@ -1,6 +1,5 @@
 import "server-only";
 
-// loadAuthorizedCase / scoped lists — implemented in J11.
 export * from "./types";
 export { can } from "./can";
 export {
@@ -12,3 +11,4 @@ export {
   type TransitionScope,
 } from "./transitions";
 export { allowedActionsFor, type AllowedAction } from "./allowed-actions";
+export { loadAuthorizedCase, listWhereFor } from "./authorize";

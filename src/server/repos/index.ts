@@ -1,2 +1,4 @@
 import "server-only";
-// Database access only — implemented in J11+.
+
+export * as casesRepo from "./cases.repo";
+export * as breakGlassRepo from "./break-glass.repo";
