@@ -34,6 +34,54 @@ export async function loadAuthorizedCase(
   return { case: c, ctx };
 }
 
+/**
+ * Role-level actions with no case to load (case:create, breakglass:start, ...).
+ * A denial is written as ACCESS_DENIED before the 403, so every refusal is audited.
+ */
+export async function assertCan(
+  user: SessionUser,
+  action: Action,
+  target: { resourceType: string; resourceId?: string | null },
+  opts?: { requestId?: string; ip?: string | null },
+): Promise<void> {
+  if (can(user, action)) return;
+  await prisma.$transaction(async (tx) => {
+    await deny(
+      tx,
+      user,
+      "ACCESS_DENIED",
+      target.resourceType,
+      target.resourceId ?? null,
+      opts?.requestId ?? "unknown",
+      opts?.ip,
+      action,
+    );
+  });
+  throw new ForbiddenError();
+}
+
+/** Audited 403 for a denial decided after the case was loaded (e.g. document not CLEAN). */
+export async function denyAccess(
+  user: SessionUser,
+  target: { resourceType: string; resourceId: string },
+  reason: string,
+  opts?: { requestId?: string; ip?: string | null },
+): Promise<never> {
+  await prisma.$transaction(async (tx) => {
+    await deny(
+      tx,
+      user,
+      "ACCESS_DENIED",
+      target.resourceType,
+      target.resourceId,
+      opts?.requestId ?? "unknown",
+      opts?.ip,
+      reason,
+    );
+  });
+  throw new ForbiddenError();
+}
+
 export function listWhereFor(user: SessionUser): Record<string, string> | object {
   if (user.role === "CUSTOMER") return { ownerId: user.id };
   if (user.role === "TEAM") return { assignedToId: user.id };

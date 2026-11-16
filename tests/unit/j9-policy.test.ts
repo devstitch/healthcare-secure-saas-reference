@@ -8,6 +8,7 @@ import {
   allowedActionsFor,
   can,
   canTransition,
+  revealModeFor,
   type Action,
   type PolicyCase,
   type PolicyCtx,
@@ -316,6 +317,26 @@ describe("J9 allowedActionsFor", () => {
 
   it("J9-T7 ctx is optional and defaults to no break-glass", () => {
     expect(allowedActionsFor(actors.admin.user, caseIn("IN_REVIEW"))).toEqual(["assign"]);
+  });
+});
+
+describe("J9-T9 revealModeFor (docs/06 reveal matrix; M-08: decided by policy, not the service)", () => {
+  const c = () => caseIn("IN_REVIEW");
+  it("assignee and break-glass admin get FULL for every field", () => {
+    for (const field of ["nationalId", "phone", "address"] as const) {
+      expect(revealModeFor(actors.teamAssignee.user, c(), field, actors.teamAssignee.ctx)).toBe("FULL");
+      expect(revealModeFor(actors.adminBG.user, c(), field, actors.adminBG.ctx)).toBe("FULL");
+    }
+  });
+  it("owner gets LAST4 for nationalId only; other fields DENY", () => {
+    expect(revealModeFor(actors.customerOwner.user, c(), "nationalId", actors.customerOwner.ctx)).toBe("LAST4");
+    expect(revealModeFor(actors.customerOwner.user, c(), "phone")).toBe("DENY");
+    expect(revealModeFor(actors.customerOwner.user, c(), "address")).toBe("DENY");
+  });
+  it("admin without break-glass, other customer and unassigned team are DENY", () => {
+    for (const key of ["admin", "customerOther", "teamOther"] as const) {
+      expect(revealModeFor(actors[key].user, c(), "nationalId", actors[key].ctx)).toBe("DENY");
+    }
   });
 });
 
