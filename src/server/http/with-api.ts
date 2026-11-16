@@ -14,6 +14,7 @@ import {
 } from "./errors";
 import { json } from "./json";
 import { applyNamedRateLimit, isRateLimitName } from "./rate-limit";
+import { resolveUserFromRequest } from "@/server/auth/resolve-user";
 
 export type SessionUser = {
   id: string;
@@ -75,12 +76,6 @@ function zodIssues(error: z.ZodError): { path: string; issue: string }[] {
 async function resolveParams(ctx: RouteContext): Promise<Record<string, string>> {
   const raw = await ctx.params;
   return raw ?? {};
-}
-
-/** Session resolution — stub until J8 wires cookie → SHA-256 → session → user. */
-async function resolveSessionUser(_request: Request): Promise<SessionUser | null> {
-  void _request;
-  return null;
 }
 
 /**
@@ -165,7 +160,7 @@ export function withApi<
 
       // 5. Authentication — stub until J8 (public when auth === false)
       const authOpt = options.auth ?? true;
-      user = await resolveSessionUser(request);
+      user = await resolveUserFromRequest(request);
       if (authOpt !== false) {
         if (!user || !user.isActive) {
           throw new UnauthenticatedError();

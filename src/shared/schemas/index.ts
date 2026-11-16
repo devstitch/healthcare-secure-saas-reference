@@ -1,1 +1,1 @@
-// Shared Zod schemas — implemented in J10.
+export { Login, Register, type LoginInput, type RegisterInput } from "./auth";
