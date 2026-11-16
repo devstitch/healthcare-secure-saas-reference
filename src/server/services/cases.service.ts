@@ -4,9 +4,9 @@ import { write } from "@/server/audit/audit";
 import { encrypt, last4 } from "@/server/crypto";
 import { prisma } from "@/server/db/prisma";
 import { toCaseViewFor } from "@/server/dto/case-views";
-import { ForbiddenError, NotFoundError, ValidationFailedError } from "@/server/http/errors";
+import { NotFoundError, ValidationFailedError } from "@/server/http/errors";
 import type { SessionUser } from "@/server/http/with-api";
-import { listWhereFor, loadAuthorizedCase } from "@/server/policy/authorize";
+import { assertCan, listWhereFor, loadAuthorizedCase } from "@/server/policy/authorize";
 import * as casesRepo from "@/server/repos/cases.repo";
 import type { CreateCaseInput, PaginationInput, UpdateCaseInput } from "@/shared/schemas";
 import { randomUUID } from "node:crypto";
@@ -45,7 +45,7 @@ export async function createCase(
   body: CreateCaseInput,
   opts: { requestId: string; ip?: string | null },
 ) {
-  if (user.role !== "CUSTOMER") throw new ForbiddenError();
+  await assertCan(user, "case:create", { resourceType: "case" }, opts);
   const caseId = randomUUID();
   const nationalIdEnc = encrypt(body.nationalId, caseId);
   const nationalIdLast4 = last4(body.nationalId);

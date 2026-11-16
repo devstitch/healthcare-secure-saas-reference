@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CreateCase, Pagination } from "@/shared/schemas";
 import { clientIp } from "@/server/http/client-ip";
-import { ForbiddenError, ValidationFailedError } from "@/server/http/errors";
+import { ValidationFailedError } from "@/server/http/errors";
 import { json } from "@/server/http/json";
 import { withApi } from "@/server/http/with-api";
 import * as casesService from "@/server/services/cases.service";
@@ -39,7 +39,6 @@ export const POST = withApi(
     route: "/api/cases",
   },
   async ({ user, body, requestId, request }) => {
-    if (user!.role !== "CUSTOMER") throw new ForbiddenError();
     const view = await casesService.createCase(user!, body, {
       requestId,
       ip: clientIp(request),
