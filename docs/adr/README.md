@@ -8,6 +8,7 @@ An ADR captures one significant decision: the context, the choice, the alternati
 | [ADR-002](ADR-002-authorization-model.md) | Central policy module with RBAC + ABAC | Accepted |
 | [ADR-003](ADR-003-file-storage.md) | Private object storage with signed URLs | Accepted |
 | [ADR-004](ADR-004-field-encryption.md) | Application-level encryption for national ID | Accepted |
+| [ADR-005](ADR-005-case-rls-opt-in.md) | Case RLS is opt-in defence-in-depth (Week 1) | Proposed |
 
 ## Template
 
