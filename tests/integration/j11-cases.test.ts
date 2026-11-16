@@ -50,6 +50,7 @@ describe("J11 cases API", () => {
     await prisma.caseNote.deleteMany();
     await prisma.statusChange.deleteMany();
     await prisma.breakGlassGrant.deleteMany();
+    await prisma.session.deleteMany();
     await prisma.case.deleteMany();
   });
 

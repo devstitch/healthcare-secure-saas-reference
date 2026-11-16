@@ -48,6 +48,10 @@ describe("J12 documents", () => {
     resetRateLimits();
     await prisma.auditEvent.deleteMany();
     await prisma.document.deleteMany();
+    await prisma.statusChange.deleteMany();
+    await prisma.caseNote.deleteMany();
+    await prisma.breakGlassGrant.deleteMany();
+    await prisma.session.deleteMany();
     await prisma.case.deleteMany();
   });
 
