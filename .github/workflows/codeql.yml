@@ -29,8 +29,23 @@ jobs:
       - name: Autobuild
         uses: github/codeql-action/autobuild@b56ba49b26e50535fa1e7f7db0f4f7b4bf65d80d # v3.28.10
 
-      # Repo may not have code-scanning write (GHAS); still run SAST and fail closed on query errors.
+      # Private repo without GHAS cannot upload to code scanning, so results are written to SARIF,
+      # gated here (F-19) and kept as a workflow artifact for review.
       - name: Analyze
         uses: github/codeql-action/analyze@b56ba49b26e50535fa1e7f7db0f4f7b4bf65d80d # v3.28.10
         with:
           upload: never
+          output: codeql-sarif
+
+      - name: Upload SARIF artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: codeql-sarif
+          path: codeql-sarif
+          if-no-files-found: error
+          retention-days: 30
+
+      # Fail on any result whose rule has security-severity >= 7.0 (high / critical).
+      - name: Fail on high-severity findings
+        run: node scripts/check-sarif.mjs codeql-sarif
