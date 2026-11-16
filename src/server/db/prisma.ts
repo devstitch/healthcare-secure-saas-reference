@@ -7,7 +7,7 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 export { isRlsEnabled };
 
-/** @deprecated use isRlsEnabled() — evaluated at import; prefer the function. */
+/** @deprecated use isRlsEnabled() — prefer the function (live env read). */
 export const RLS_ENABLED = false;
 
 function createClient(): PrismaClient {
