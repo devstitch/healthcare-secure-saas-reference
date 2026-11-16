@@ -325,4 +325,37 @@ describe("J12 documents", () => {
     expect(JSON.stringify(lines)).not.toContain(url);
     restore();
   });
+
+  it("J12-T13 (M-08) non-CLEAN download → 403 with ACCESS_DENIED audited, no URL issued", async () => {
+    const c = await draftCase(customerA.id, teamT1.id);
+    const doc = await prisma.document.create({
+      data: {
+        caseId: c.id,
+        uploaderId: customerA.id,
+        storageKey: `cases/${c.id}/${crypto.randomUUID()}`,
+        mimeType: "application/pdf",
+        sizeBytes: 10,
+        sha256: "c".repeat(64),
+        originalNameSanitised: "infected.pdf",
+        scanStatus: "INFECTED",
+      },
+    });
+    const t1 = await loginAs(teamT1.email);
+    const res = await callRoute(downloadUrl, {
+      url: `http://localhost:3000/api/documents/${doc.id}/download-url`,
+      headers: { cookie: t1.cookie },
+      params: { id: doc.id },
+    });
+    expect(res.status).toBe(403);
+    expect(await res.text()).not.toMatch(/X-Amz/);
+    const denied = await prisma.auditEvent.findMany({
+      where: { action: "ACCESS_DENIED", resourceType: "document", resourceId: doc.id },
+    });
+    expect(denied).toHaveLength(1);
+    expect(denied[0]!.actorId).toBe(teamT1.id);
+    expect(denied[0]!.reason).toBe("scan_status:INFECTED");
+    expect(
+      await prisma.auditEvent.count({ where: { action: "DOCUMENT_DOWNLOAD_URL_ISSUED", resourceId: doc.id } }),
+    ).toBe(0);
+  });
 });

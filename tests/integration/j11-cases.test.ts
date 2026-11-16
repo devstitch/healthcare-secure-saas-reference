@@ -306,4 +306,21 @@ describe("J11 cases API", () => {
     });
     expect(res.status).toBe(400);
   });
+
+  it("J11-T16 (M-04) non-customer create → 403 via can(\"case:create\") and ACCESS_DENIED audited", async () => {
+    const { cookie } = await loginAs(teamT1.email);
+    const res = await callRoute(createPost, {
+      method: "POST",
+      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify(validBody),
+    });
+    expect(res.status).toBe(403);
+    expect(await prisma.case.count({ where: { ownerId: teamT1.id } })).toBe(0);
+    const denied = await prisma.auditEvent.findMany({
+      where: { action: "ACCESS_DENIED", actorId: teamT1.id, reason: "case:create" },
+    });
+    expect(denied).toHaveLength(1);
+    expect(denied[0]!.outcome).toBe("DENY");
+    expect(denied[0]!.resourceType).toBe("case");
+  });
 });

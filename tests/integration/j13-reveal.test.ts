@@ -299,4 +299,78 @@ describe("J13 reveal & break-glass", () => {
     });
     expect(limited.status).toBe(429);
   });
+
+  const BG_REASON = "Incident response requires full access now";
+  const startGrant = (cookie: string, caseId: string) =>
+    callRoute(breakGlassPost, {
+      method: "POST",
+      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ caseId, reason: BG_REASON }),
+    });
+
+  it("J13-T12 (M-03) non-admin break-glass → 403 via can(\"breakglass:start\"), ACCESS_DENIED audited", async () => {
+    const c = await makeCase(customerA.id, teamT1.id);
+    for (const email of [teamT1.email, customerA.email]) {
+      const { cookie } = await loginAs(email);
+      expect((await startGrant(cookie, c.id)).status).toBe(403);
+    }
+    expect(await prisma.breakGlassGrant.count()).toBe(0);
+    const denied = await prisma.auditEvent.findMany({
+      where: { action: "ACCESS_DENIED", reason: "breakglass:start", resourceId: c.id },
+    });
+    expect(denied.map((d) => d.actorId).sort()).toEqual([teamT1.id, customerA.id].sort());
+  });
+
+  it("J13-T13 (M-03) one active grant per case: a second admin gets 409", async () => {
+    const adminY = (await ensureUser(prisma, { email: "admin-y@j13.example.test", role: "ADMIN" })).user;
+    const c = await makeCase(customerA.id, teamT1.id);
+    const x = await loginAs(adminX.email);
+    const y = await loginAs(adminY.email);
+    expect((await startGrant(x.cookie, c.id)).status).toBe(201);
+    expect((await startGrant(y.cookie, c.id)).status).toBe(409);
+    expect(await prisma.breakGlassGrant.count({ where: { caseId: c.id } })).toBe(1);
+  });
+
+  it("J13-T14 (M-03) concurrent starts on one case → exactly one grant (check is inside the transaction)", async () => {
+    const adminY = (await ensureUser(prisma, { email: "admin-y@j13.example.test", role: "ADMIN" })).user;
+    const x = await loginAs(adminX.email);
+    const y = await loginAs(adminY.email);
+    for (let round = 0; round < 5; round++) {
+      const c = await makeCase(customerA.id, teamT1.id);
+      const statuses = (
+        await Promise.all([startGrant(x.cookie, c.id), startGrant(y.cookie, c.id)])
+      ).map((r) => r.status);
+      expect(statuses.sort()).toEqual([201, 409]);
+      expect(await prisma.breakGlassGrant.count({ where: { caseId: c.id } })).toBe(1);
+      expect(
+        await prisma.auditEvent.count({ where: { action: "BREAK_GLASS_STARTED", reason: BG_REASON } }),
+      ).toBe(round + 1);
+    }
+  });
+
+  it("J13-T15 (M-08) owner reveal goes through policy: nationalId → last-4; other fields → audited 403", async () => {
+    const c = await makeCase(customerA.id, teamT1.id);
+    const { cookie } = await loginAs(customerA.email);
+    const reveal = (field: string) =>
+      callRoute(revealPost, {
+        method: "POST",
+        url: `http://localhost:3000/api/cases/${c.id}/reveal`,
+        headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+        params: { id: c.id },
+        body: JSON.stringify({ field, reason: "Checking my own details" }),
+      });
+    const nid = await reveal("nationalId");
+    expect(nid.status).toBe(200);
+    expect((await nid.json()).value).toBe("4417");
+
+    const phone = await reveal("phone");
+    expect(phone.status).toBe(403);
+    expect(await phone.text()).not.toContain("+15550001111");
+    const denied = await prisma.auditEvent.findMany({
+      where: { action: "ACCESS_DENIED", actorId: customerA.id, resourceId: c.id },
+    });
+    expect(denied).toHaveLength(1);
+    expect(denied[0]!.reason).toBe("case:reveal:phone");
+    expect(await prisma.auditEvent.count({ where: { action: "FIELD_REVEALED" } })).toBe(1);
+  });
 });
