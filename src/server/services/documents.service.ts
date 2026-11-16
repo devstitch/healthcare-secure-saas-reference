@@ -4,13 +4,12 @@ import { randomUUID } from "node:crypto";
 import { write } from "@/server/audit/audit";
 import { prisma } from "@/server/db/prisma";
 import {
-  ForbiddenError,
   InvalidTransitionError,
   NotFoundError,
   UnsupportedMediaError,
 } from "@/server/http/errors";
 import type { SessionUser } from "@/server/http/with-api";
-import { loadAuthorizedCase } from "@/server/policy/authorize";
+import { denyAccess, loadAuthorizedCase } from "@/server/policy/authorize";
 import { inspectFile } from "@/server/storage/file-inspector";
 import { putObject, presignGet } from "@/server/storage/s3";
 import { scanner } from "@/server/storage/scanner";
@@ -119,11 +118,16 @@ export async function issueDownloadUrl(
   const doc = await prisma.document.findUnique({ where: { id: documentId } });
   if (!doc) throw new NotFoundError();
 
-  const { case: c } = await loadAuthorizedCase(user, "document:download", doc.caseId, opts);
+  await loadAuthorizedCase(user, "document:download", doc.caseId, opts);
   if (doc.scanStatus !== "CLEAN") {
-    throw new ForbiddenError();
+    // Fail closed on anything not scanned clean, and audit the refusal (docs/09 audit).
+    await denyAccess(
+      user,
+      { resourceType: "document", resourceId: doc.id },
+      `scan_status:${doc.scanStatus}`,
+      opts,
+    );
   }
-  void c;
 
   const url = await presignGet(doc.storageKey, 60, doc.originalNameSanitised);
 
