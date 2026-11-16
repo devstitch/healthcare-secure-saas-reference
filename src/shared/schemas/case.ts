@@ -108,3 +108,41 @@ export const UpdateUser = z
   })
   .strict();
 export type UpdateUserInput = z.infer<typeof UpdateUser>;
+
+export const NoteBody = z.object({ body: trimmed(1, 2000) }).strict();
+export type NoteBodyInput = z.infer<typeof NoteBody>;
+
+/** Closed AuditAction catalogue (prisma enum / docs/09 §6). */
+export const AuditActionEnum = z.enum([
+  "AUTH_LOGIN_SUCCESS",
+  "AUTH_LOGIN_FAILURE",
+  "AUTH_LOGOUT",
+  "USER_REGISTERED",
+  "CASE_CREATED",
+  "CASE_UPDATED",
+  "CASE_STATUS_CHANGED",
+  "CASE_ASSIGNED",
+  "FIELD_REVEALED",
+  "DOCUMENT_UPLOADED",
+  "DOCUMENT_UPLOAD_REJECTED",
+  "DOCUMENT_DOWNLOAD_URL_ISSUED",
+  "BREAK_GLASS_STARTED",
+  "BREAK_GLASS_ENDED",
+  "USER_ROLE_CHANGED",
+  "USER_DEACTIVATED",
+  "ACCESS_DENIED",
+]);
+
+export const AuditQuery = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    size: z.coerce.number().int().min(1).max(50).default(20),
+    action: AuditActionEnum.optional(),
+    actorId: z.string().uuid().optional(),
+    resourceId: z.string().uuid().optional(),
+    outcome: z.enum(["ALLOW", "DENY"]).optional(),
+    from: z.string().datetime().optional(),
+    to: z.string().datetime().optional(),
+  })
+  .strict();
+export type AuditQueryInput = z.infer<typeof AuditQuery>;

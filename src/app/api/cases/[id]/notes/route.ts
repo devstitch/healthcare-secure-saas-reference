@@ -1,14 +1,10 @@
-import { z } from "zod";
-import { IdParam } from "@/shared/schemas";
-import { trimmed } from "@/shared/schemas/common";
+import { IdParam, NoteBody } from "@/shared/schemas";
 import { clientIp } from "@/server/http/client-ip";
 import { json } from "@/server/http/json";
 import { withApi } from "@/server/http/with-api";
 import * as adminService from "@/server/services/admin.service";
 
 export const runtime = "nodejs";
-
-const NoteBody = z.object({ body: trimmed(1, 2000) }).strict();
 
 export const POST = withApi(
   {

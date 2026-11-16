@@ -26,6 +26,8 @@ function validDevEnv(overrides: Record<string, string> = {}): NodeJS.ProcessEnv 
     S3_ACCESS_KEY_ID: "change-me-access-key",
     S3_SECRET_ACCESS_KEY: "change-me-secret-key",
     COOKIE_SECURE: "false",
+    TRUST_PROXY: "false",
+    RLS_ENABLED: "false",
     ...overrides,
   };
 }

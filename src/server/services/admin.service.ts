@@ -1,6 +1,6 @@
 import "server-only";
 
-import { write } from "@/server/audit/audit";
+import { deny, write } from "@/server/audit/audit";
 import { invalidateAllSessions } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma";
 import {
@@ -9,8 +9,25 @@ import {
   ValidationFailedError,
 } from "@/server/http/errors";
 import type { SessionUser } from "@/server/http/with-api";
-import type { UpdateUserInput } from "@/shared/schemas";
+import { can } from "@/server/policy";
+import { loadAuthorizedCase } from "@/server/policy/authorize";
+import type { Action } from "@/server/policy/types";
+import type { AuditQueryInput, NoteBodyInput, UpdateUserInput } from "@/shared/schemas";
 import type { Role } from "@prisma/client";
+
+async function requireAdminAction(
+  user: SessionUser,
+  action: Action,
+  resourceType: string,
+  resourceId: string | null,
+  opts: { requestId: string; ip?: string | null },
+): Promise<void> {
+  if (can(user, action)) return;
+  await prisma.$transaction(async (tx) => {
+    await deny(tx, user, "ACCESS_DENIED", resourceType, resourceId, opts.requestId, opts.ip, action);
+  });
+  throw new ForbiddenError();
+}
 
 export async function assignCase(
   user: SessionUser,
@@ -18,6 +35,8 @@ export async function assignCase(
   assigneeId: string,
   opts: { requestId: string; ip?: string | null },
 ) {
+  await requireAdminAction(user, "case:assign", "case", caseId, opts);
+
   const c = await prisma.case.findUnique({ where: { id: caseId } });
   if (!c) throw new NotFoundError();
   const assignee = await prisma.user.findUnique({ where: { id: assigneeId } });
@@ -41,7 +60,11 @@ export async function assignCase(
   return { id: caseId, assignedToId: assigneeId };
 }
 
-export async function listUsers() {
+export async function listUsers(
+  user: SessionUser,
+  opts: { requestId: string; ip?: string | null },
+) {
+  await requireAdminAction(user, "user:manage", "user", null, opts);
   const users = await prisma.user.findMany({ orderBy: { createdAt: "desc" } });
   return users.map((u) => ({
     id: u.id,
@@ -59,7 +82,24 @@ export async function updateUser(
   body: UpdateUserInput,
   opts: { requestId: string; ip?: string | null },
 ) {
-  if (actor.id === targetId) throw new ForbiddenError();
+  await requireAdminAction(actor, "user:manage", "user", targetId, opts);
+
+  if (actor.id === targetId) {
+    await prisma.$transaction(async (tx) => {
+      await deny(
+        tx,
+        actor,
+        "ACCESS_DENIED",
+        "user",
+        targetId,
+        opts.requestId,
+        opts.ip,
+        "user:manage:self",
+      );
+    });
+    throw new ForbiddenError();
+  }
+
   const target = await prisma.user.findUnique({ where: { id: targetId } });
   if (!target) throw new NotFoundError();
 
@@ -110,18 +150,21 @@ export async function updateUser(
   };
 }
 
-export async function listAudit(filters: {
-  action?: string;
-  actorId?: string;
-  resourceId?: string;
-  outcome?: string;
-  from?: string;
-  to?: string;
-  page: number;
-  size: number;
-}) {
+export async function listAudit(
+  user: SessionUser,
+  filters: AuditQueryInput,
+  opts: { requestId: string; ip?: string | null },
+) {
+  await requireAdminAction(user, "audit:read", "audit", null, opts);
+
   const size = Math.min(filters.size, 50);
-  const where: Record<string, unknown> = {};
+  const where: {
+    action?: AuditQueryInput["action"];
+    actorId?: string;
+    resourceId?: string;
+    outcome?: AuditQueryInput["outcome"];
+    at?: { gte?: Date; lte?: Date };
+  } = {};
   if (filters.action) where.action = filters.action;
   if (filters.actorId) where.actorId = filters.actorId;
   if (filters.resourceId) where.resourceId = filters.resourceId;
@@ -159,21 +202,10 @@ export async function listAudit(filters: {
 export async function addNote(
   user: SessionUser,
   caseId: string,
-  body: string,
+  body: NoteBodyInput["body"],
   opts: { requestId: string; ip?: string | null },
 ) {
-  void opts;
-  const c = await prisma.case.findUnique({ where: { id: caseId } });
-  if (!c) throw new NotFoundError();
-  const allowed =
-    user.role === "ADMIN" || (user.role === "TEAM" && c.assignedToId === user.id);
-  if (!allowed) {
-    if (user.role === "TEAM") throw new NotFoundError();
-    throw new ForbiddenError();
-  }
-  if (body.length < 1 || body.length > 2000) {
-    throw new ValidationFailedError([{ path: "body", issue: "length" }]);
-  }
+  await loadAuthorizedCase(user, "case:note", caseId, opts);
   const note = await prisma.caseNote.create({
     data: { caseId, authorId: user.id, body },
   });

@@ -24,10 +24,29 @@ describe("J15 CI & release gates", () => {
       encoding: "utf8",
     });
     expect(out).toMatch(/ok:/);
+    // Ensure the regex actually found uses: lines (not a vacuous pass).
+    expect(out).toMatch(/ok: [1-9]\d* workflow/);
+  });
+
+  it("J15-T2b pin check fails on an unpinned fixture workflow", () => {
+    let threw = false;
+    let combined = "";
+    try {
+      execFileSync(process.execPath, ["scripts/check-workflow-pins.mjs", "tests/fixtures/workflows"], {
+        cwd: root,
+        encoding: "utf8",
+      });
+    } catch (err) {
+      threw = true;
+      const e = err as { stdout?: string; stderr?: string; status?: number };
+      combined = `${e.stdout ?? ""}${e.stderr ?? ""}`;
+      expect(e.status).not.toBe(0);
+    }
+    expect(threw).toBe(true);
+    expect(combined).toMatch(/not SHA-pinned|unpinned/i);
   });
 
   it("J15-T3 default workflow permissions are read-only (script check)", () => {
-    // Covered by the same script (fails if contents: read missing).
     execFileSync(process.execPath, ["scripts/check-workflow-pins.mjs"], {
       cwd: root,
       encoding: "utf8",
@@ -40,6 +59,7 @@ describe("J15 CI & release gates", () => {
     const doc = readFileSync(join(root, "docs/qa/ci-evidence.md"), "utf8");
     expect(doc).toMatch(/AC-19/);
     expect(doc).toMatch(/gitleaks/i);
+    expect(doc).not.toMatch(/AKIAIOSFODNN7EXAMPLE/);
   });
 
   it("J15-T5 AC-20 evidence recorded", () => {

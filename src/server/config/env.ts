@@ -68,6 +68,11 @@ const envSchema = z
       .enum(["true", "false"])
       .default("false")
       .transform((v) => v === "true"),
+    /** Opt-in Case RLS session vars (ADR-005). Default off. */
+    RLS_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
   })
   .superRefine((data, ctx) => {
     // FIELD_ENCRYPTION_KEY must decode to exactly 32 bytes.
@@ -164,8 +169,8 @@ export function resetEnvCache(): void {
 }
 
 /**
- * Optional defence-in-depth RLS session vars (docs/06 §8).
- * Read live from process.env so tests can toggle without resetting the env cache.
+ * Opt-in Case RLS (ADR-005). Read live from process.env so tests can toggle
+ * without resetting the env cache.
  */
 export function isRlsEnabled(): boolean {
   return process.env.RLS_ENABLED === "true";
@@ -190,6 +195,7 @@ export const ENV_SCHEMA_KEYS = [
   "S3_SECRET_ACCESS_KEY",
   "COOKIE_SECURE",
   "TRUST_PROXY",
+  "RLS_ENABLED",
 ] as const;
 
 export function readEnvExampleKeys(examplePath = path.join(process.cwd(), ".env.example")): string[] {

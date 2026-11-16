@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { Prisma } from "@prisma/client";
 import { GET as getOne } from "@/app/api/cases/[id]/route";
 import { POST as createPost } from "@/app/api/cases/route";
+import * as casesRepo from "@/server/repos/cases.repo";
 import { callRoute } from "../helpers/call-route";
-import { ORIGIN, loginAs, setupSecurityFixtures } from "./helpers/fixtures";
+import { ORIGIN, loginAs, makeCase, setupSecurityFixtures } from "./helpers/fixtures";
 
 const fx = setupSecurityFixtures();
 
@@ -19,7 +21,7 @@ function assertSafeError(body: unknown) {
 }
 
 describe("AC error leakage", () => {
-  it("AC-14 malformed JSON, invalid UUID, forced errors → contract only", async () => {
+  it("AC-14 malformed JSON, invalid UUID, forced DB error → contract only", async () => {
     const { cookie } = await loginAs(fx.users.customerA.email);
 
     const malformed = await callRoute(createPost, {
@@ -28,8 +30,10 @@ describe("AC error leakage", () => {
       headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
       body: "{not-json",
     });
-    expect(malformed.status).toBeGreaterThanOrEqual(400);
-    assertSafeError(await malformed.json());
+    expect(malformed.status).toBe(400);
+    const malformedBody = await malformed.json();
+    expect(malformedBody.error.code).toBe("VALIDATION_FAILED");
+    assertSafeError(malformedBody);
 
     const badUuid = await callRoute(getOne, {
       url: "http://localhost:3000/api/cases/not-a-uuid",
@@ -39,12 +43,27 @@ describe("AC error leakage", () => {
     expect(badUuid.status).toBe(400);
     assertSafeError(await badUuid.json());
 
-    const missing = await callRoute(getOne, {
-      url: `http://localhost:3000/api/cases/${crypto.randomUUID()}`,
-      headers: { cookie },
-      params: { id: crypto.randomUUID() },
-    });
-    expect(missing.status).toBe(404);
-    assertSafeError(await missing.json());
+    const c = await makeCase(fx.prisma, fx.users.customerA.id);
+    const spy = vi.spyOn(casesRepo, "findById").mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("forced SELECT * FROM users at /secret/path", {
+        code: "P2010",
+        clientVersion: "test",
+      }),
+    );
+    try {
+      const forced = await callRoute(getOne, {
+        url: `http://localhost:3000/api/cases/${c.id}`,
+        headers: { cookie },
+        params: { id: c.id },
+      });
+      expect(forced.status).toBe(500);
+      const body = await forced.json();
+      expect(body.error.code).toBe("INTERNAL");
+      assertSafeError(body);
+      expect(JSON.stringify(body)).not.toContain("SELECT");
+      expect(JSON.stringify(body)).not.toContain("/secret/path");
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

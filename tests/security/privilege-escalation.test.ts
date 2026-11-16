@@ -36,6 +36,9 @@ describe("AC privilege escalation", () => {
       body: JSON.stringify({ assigneeId: fx.users.teamT1.id }),
     });
     expect(res.status).toBe(403);
+    const denied = await fx.prisma.auditEvent.findFirst({ where: { action: "ACCESS_DENIED" } });
+    expect(denied?.actorId).toBe(fx.users.teamT1.id);
+    expect(denied?.resourceId).toBe(c.id);
   });
 
   it("AC-08 Admin requests document download URL without break-glass → 403", async () => {

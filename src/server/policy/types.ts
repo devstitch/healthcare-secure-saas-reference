@@ -25,6 +25,7 @@ export const ACTIONS = [
   "case:submit",
   "case:transition",
   "case:reveal",
+  "case:note",
   "case:assign",
   "case:close",
   "document:upload",

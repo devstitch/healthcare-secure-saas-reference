@@ -75,6 +75,7 @@ const MATRIX: Record<Action, Record<ActorKey, Rule>> = {
     adminBG: only("APPROVED", "REJECTED", "CLOSED"),
   },
   "case:reveal": { customerOwner: false, customerOther: false, teamAssignee: true, teamOther: false, admin: false, adminBG: true },
+  "case:note": { customerOwner: false, customerOther: false, teamAssignee: true, teamOther: false, admin: true, adminBG: true },
   "document:download": { customerOwner: true, customerOther: false, teamAssignee: true, teamOther: false, admin: false, adminBG: true },
   "case:assign": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: true, adminBG: true },
   "case:close": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: true, adminBG: true },
@@ -114,7 +115,7 @@ describe("J9 can()", () => {
   it("J9-T1 case-scoped actions are denied when no case is supplied", () => {
     const scoped: Action[] = [
       "case:read", "case:update", "document:upload", "case:submit",
-      "case:transition", "case:reveal", "document:download",
+      "case:transition", "case:reveal", "case:note", "document:download",
     ];
     for (const a of actorKeys) {
       for (const action of scoped) expect(can(actors[a].user, action, undefined, actors[a].ctx)).toBe(false);
@@ -321,5 +322,5 @@ describe("J9 allowedActionsFor", () => {
 it("J9 role/status/action catalogues are complete", () => {
   expect(ROLES).toEqual(["CUSTOMER", "TEAM", "ADMIN"]);
   expect(STATUSES).toHaveLength(7);
-  expect(ACTIONS).toHaveLength(14);
+  expect(ACTIONS).toHaveLength(15);
 });
