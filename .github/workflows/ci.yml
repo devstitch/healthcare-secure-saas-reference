@@ -147,9 +147,8 @@ jobs:
           node scripts/check-audit.mjs audit-report.json
 
       - name: Migrate
-        run: npx prisma migrate deploy
-        env:
-          DATABASE_URL: postgresql://sf_migrator:test-migrator@127.0.0.1:5433/secureflow_test
+        # Same entry point as a fresh clone: runs as sf_migrator via DATABASE_MIGRATOR_URL (M-18).
+        run: npm run db:migrate
 
       - name: Unit + integration
         run: npm test
