@@ -1,6 +1,6 @@
 # ADR-005 — Case RLS is opt-in defence-in-depth (Week 1)
 
-**Status:** Accepted · **Date:** 2026-11-16
+**Status:** Proposed (awaiting architecture-review approval) · **Date:** 2026-11-16
 
 ## Context
 

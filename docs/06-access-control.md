@@ -18,7 +18,7 @@ SecureFlow combines **RBAC** (what a role may do) with **ABAC** (whether it appl
 
 ```
 case:list   case:read    case:create   case:update   case:submit
-case:transition          case:reveal   case:note     case:assign   case:close
+case:transition          case:reveal   case:assign   case:close
 document:upload          document:download
 user:manage              audit:read    breakglass:start
 ```
@@ -35,7 +35,6 @@ user:manage              audit:read    breakglass:start
 | Upload document | Own, in DRAFT / INFO_REQUESTED | ✘ | ✘ |
 | Download document | Own | Assigned (audited) | Break-glass only |
 | Change status | Submit, respond | Review transitions on assigned | Close, reopen |
-| Internal note | ✘ (own case → 403) | Assigned | ✔ |
 | Assign case | ✘ | ✘ | ✔ |
 | Manage users / roles | ✘ | ✘ | ✔ (not own role) |
 | Read audit log | ✘ | ✘ | ✔ |

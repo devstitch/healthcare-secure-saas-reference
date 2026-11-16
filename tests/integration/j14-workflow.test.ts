@@ -14,12 +14,35 @@ import { callRoute } from "../helpers/call-route";
 import { applyTestEnv } from "../helpers/test-env";
 import { ORIGIN, ensureUser, loginAs } from "../helpers/auth";
 import { execFileSync } from "node:child_process";
+import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 applyTestEnv();
 
 const prisma = new PrismaClient({
   datasources: { db: { url: process.env.DATABASE_MIGRATOR_URL ?? process.env.DATABASE_URL } },
 });
+
+const bucket = process.env.S3_BUCKET!;
+const s3 = new S3Client({
+  endpoint: process.env.S3_ENDPOINT,
+  region: "us-east-1",
+  forcePathStyle: true,
+  credentials: {
+    accessKeyId: process.env.S3_ACCESS_KEY_ID!,
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY!,
+  },
+});
+
+async function objectExists(key: string): Promise<boolean> {
+  try {
+    await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    return true;
+  } catch (err) {
+    const status = (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+    if (status === 404) return false;
+    throw err;
+  }
+}
 
 describe("J14 workflow, admin, retention, RLS", () => {
   let customerA: { id: string; email: string };
@@ -348,11 +371,28 @@ describe("J14 workflow, admin, retention, RLS", () => {
       expect(dry.dryRun).toBe(true);
       expect(await prisma.case.count()).toBe(before);
 
+      // F-08: put real objects in MinIO so we can prove the expired keys are removed from the bucket.
+      const expiredKeys = (
+        await prisma.document.findMany({ where: { caseId: expired.id }, select: { storageKey: true } })
+      ).map((d) => d.storageKey);
+      const keptKeys = (
+        await prisma.document.findMany({
+          where: { caseId: { in: [recentClosed.id, approvedOld.id] } },
+          select: { storageKey: true },
+        })
+      ).map((d) => d.storageKey);
+      expect(expiredKeys.length).toBeGreaterThan(0);
+      for (const key of [...expiredKeys, ...keptKeys]) {
+        await s3.send(
+          new PutObjectCommand({ Bucket: bucket, Key: key, Body: Buffer.from("%PDF-1.4 j14") }),
+        );
+      }
+
       const exec = await runRetention({
         prisma,
         execute: true,
-        s3: { send: async () => ({}) } as never,
-        bucket: "secureflow-documents-test",
+        s3,
+        bucket,
         log: () => undefined,
       });
       expect(exec.deletedCases).toBeGreaterThanOrEqual(1);
@@ -360,6 +400,93 @@ describe("J14 workflow, admin, retention, RLS", () => {
       expect(await prisma.case.findUnique({ where: { id: expired.id } })).toBeNull();
       expect(await prisma.case.findUnique({ where: { id: recentClosed.id } })).toBeTruthy();
       expect(await prisma.case.findUnique({ where: { id: approvedOld.id } })).toBeTruthy();
+
+      for (const key of expiredKeys) {
+        expect(await objectExists(key), `expired object still in bucket: ${key}`).toBe(false);
+      }
+      for (const key of keptKeys) {
+        expect(await objectExists(key), `kept object missing from bucket: ${key}`).toBe(true);
+      }
+    },
+    30_000,
+  );
+
+  it(
+    "J14-T15 retention keeps the case and its documents when the S3 delete fails (F-05)",
+    async () => {
+      const expired = await makeCase(customerA.id, "CLOSED");
+      await prisma.case.update({
+        where: { id: expired.id },
+        data: { updatedAt: new Date(Date.now() - 100 * 24 * 60 * 60 * 1000) },
+      });
+      const docsBefore = await prisma.document.findMany({ where: { caseId: expired.id } });
+      expect(docsBefore.length).toBeGreaterThan(0);
+
+      const failingS3 = {
+        send: async () => {
+          const err = new Error("simulated outage");
+          err.name = "ServiceUnavailable";
+          throw err;
+        },
+      } as never;
+
+      const exec = await runRetention({
+        prisma,
+        execute: true,
+        s3: failingS3,
+        bucket,
+        log: () => undefined,
+      });
+
+      expect(exec.failedCaseIds).toEqual([expired.id]);
+      expect(exec.deletedCases).toBe(0);
+      expect(await prisma.case.findUnique({ where: { id: expired.id } })).toBeTruthy();
+      const docsAfter = await prisma.document.findMany({ where: { caseId: expired.id } });
+      expect(docsAfter.map((d) => d.storageKey).sort()).toEqual(
+        docsBefore.map((d) => d.storageKey).sort(),
+      );
+    },
+    30_000,
+  );
+
+  it(
+    "J14-T16 concurrent APPROVED and REJECTED → one 200, one 409, one StatusChange (F-02)",
+    async () => {
+      const { cookie } = await loginAs(teamT1.email);
+      const send = (caseId: string, to: "APPROVED" | "REJECTED") =>
+        callRoute(transitionPost, {
+          method: "POST",
+          url: `http://localhost:3000/api/cases/${caseId}/transitions`,
+          headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+          params: { id: caseId },
+          body: JSON.stringify({ to, reason: `concurrent ${to.toLowerCase()} decision` }),
+        });
+
+      // Several independent races at once so at least some pairs both pass the pre-check
+      // and only the conditional updateMany (WHERE status = IN_REVIEW) can stop the loser.
+      const cases = await Promise.all(
+        Array.from({ length: 5 }, () => makeCase(customerA.id, "IN_REVIEW", teamT1.id)),
+      );
+      const results = await Promise.all(
+        cases.map(async (c) => {
+          const [a, r] = await Promise.all([send(c.id, "APPROVED"), send(c.id, "REJECTED")]);
+          return { c, statuses: [a.status, r.status].sort() };
+        }),
+      );
+
+      for (const { c, statuses } of results) {
+        expect(statuses).toEqual([200, 409]);
+        expect(await prisma.statusChange.count({ where: { caseId: c.id } })).toBe(1);
+        expect(
+          await prisma.auditEvent.count({
+            where: { action: "CASE_STATUS_CHANGED", resourceId: c.id },
+          }),
+        ).toBe(1);
+        const final = (await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).status;
+        const change = await prisma.statusChange.findFirstOrThrow({ where: { caseId: c.id } });
+        expect(["APPROVED", "REJECTED"]).toContain(final);
+        expect(change.to).toBe(final);
+      }
     },
     30_000,
   );
