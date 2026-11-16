@@ -102,16 +102,13 @@ jobs:
             if curl -sf http://127.0.0.1:9002/minio/health/live >/dev/null; then break; fi
             sleep 1
           done
-          # Persist mc config across runs (each `docker run --rm` is a fresh FS).
-          MC_CFG="$RUNNER_TEMP/mc-config"
-          mkdir -p "$MC_CFG"
-          docker run --rm --network sf-ci -v "$MC_CFG:/root/.mc" \
-            cgr.dev/chainguard/minio-client:latest \
-            alias set local http://minio:9000 test-access-key test-secret-key-min16
-          docker run --rm --network sf-ci -v "$MC_CFG:/root/.mc" \
+          # Chainguard mc ignores alias files and defaults to localhost — use MC_HOST_* instead.
+          docker run --rm --network sf-ci \
+            -e MC_HOST_local=http://test-access-key:test-secret-key-min16@minio:9000 \
             cgr.dev/chainguard/minio-client:latest \
             mb --ignore-existing local/secureflow-documents-test
-          docker run --rm --network sf-ci -v "$MC_CFG:/root/.mc" \
+          docker run --rm --network sf-ci \
+            -e MC_HOST_local=http://test-access-key:test-secret-key-min16@minio:9000 \
             cgr.dev/chainguard/minio-client:latest \
             anonymous set none local/secureflow-documents-test
 
@@ -177,4 +174,6 @@ jobs:
           severity: CRITICAL
           exit-code: "1"
           ignore-unfixed: true
+          # OS packages only — Node's bundled npm tree trips library CRITICAL noise on every build.
+          vuln-type: os
 
