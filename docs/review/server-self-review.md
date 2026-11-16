@@ -15,7 +15,7 @@ Date: 2026-11-16 · Branch basis: `feat/srv-j15-attack-ci` at round 2 (includes 
 | R9 | OK | Secrets via `src/server/config/env.ts`; `check:process-env` guard; `RLS_ENABLED` in schema. |
 | R10 | OK | Magic bytes, random keys, private bucket, ≤60s signed URLs; AC-10 hits MinIO after expiry. |
 | R11 | OK | Endpoints match docs/10; attack tests in `tests/security` (AC-17/18 UI). |
-| R12 | OK | No undocumented fields added in server workstream. |
+| R12 | GAP | Week-1 audit M-06: 42 schema fields have no docs/01 register row (J4). Proposal awaiting approval: `M-06-docs01-field-register-proposal.md`. |
 | R13 | OK | `src/server/**` imports `server-only`. |
 | R14 | OK | Pages/components do not import Prisma/repos (UI workstream owns pages). |
 | R15 | OK | Mutations via Route Handlers; `runtime = "nodejs"` on DB/crypto routes. |
@@ -27,3 +27,5 @@ Date: 2026-11-16 · Branch basis: `feat/srv-j15-attack-ci` at round 2 (includes 
 - Case RLS remains opt-in; `ADR-005` is **Proposed** (awaiting architecture review). App policy is the source of truth.
 - docs/06 `case:note` row is held back until approved (J14 F-17); code already enforces it.
 - Remaining audit exceptions (zod, Prisma CLI deps) are GHSA-allowlisted until 2026-12-31; upgrades to Zod 4 / Prisma 7 are Week 2 work.
+- Week-1 audit fixes (branch `feat/srv-w1-audit-fixes`): M-03 break-glass via `can()` + one grant per case under a row lock; M-04 `case:create` via `can()`; M-05 auth routes → `auth.service.ts`; M-08 audited non-CLEAN download and policy-decided owner reveal; M-18 `db:migrate` as `sf_migrator`; M-02 per-phase reviews in `self-review/`.
+- `withApi({ auth: [roles] })` still throws an unaudited 403, but no route uses it any more (admin routes moved to audited `can()` in J14, break-glass in M-03). Only J8-T14 exercises it.
