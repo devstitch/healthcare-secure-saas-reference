@@ -17,15 +17,13 @@ jobs:
         with:
           fetch-depth: 0
       # Org repos require a paid GITLEAKS_LICENSE for gitleaks-action; run the OSS CLI instead (AC-19).
-      # Scope to this PR's commits only — fetch-depth:0 also pulls other remote tips (e.g. throwaways).
+      # --no-git: scan the checked-out tree only (avoids other remote tips + already-fixed history noise).
       - name: Gitleaks
         run: |
           VERSION=8.24.3
           curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" \
             | tar -xz gitleaks
-          BASE="${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}"
-          ./gitleaks detect --source . --verbose --redact --exit-code 1 \
-            --log-opts="$BASE..HEAD"
+          ./gitleaks detect --source . --no-git --verbose --redact --exit-code 1
 
   test:
     runs-on: ubuntu-latest

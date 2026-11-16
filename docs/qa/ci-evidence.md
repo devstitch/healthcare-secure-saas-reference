@@ -9,7 +9,7 @@ Throwaway branches used to prove CI fails closed. **Do not merge** those branche
 | Criterion | AC-19 |
 | Attack | Commit a gitleaks-detectable fake secret on a throwaway branch (not an AWS `*EXAMPLE` doc sample) |
 | Expected | `secrets` job (gitleaks OSS CLI) fails; PR cannot merge |
-| Plant | Synthetic `SF_CANARY_SECRET_deadbeef93827ac19` in `ac19-canary.leak`, matched by `.gitleaks.toml` rule `sf-canary-secret` |
+| Plant | Synthetic `SF_CANARY_SECRET_*` value in `ac19-canary.leak` on the throwaway branch only; matched by `.gitleaks.toml` rule `sf-canary-secret` |
 | Throwaway PR | https://github.com/devstitch/secureflow-reference/pull/3 (`throwaway/ac19-gitleaks`) — **DO NOT MERGE** |
 | Red run URL | https://github.com/devstitch/secureflow-reference/actions/runs/43838961022 (job `secrets` fails: RuleID `sf-canary-secret`) |
 | Green baseline | https://github.com/devstitch/secureflow-reference/actions/runs/43838951345 (`feat/srv-j15-attack-ci` PR #2 — secrets/test/container/analyze all pass) |
