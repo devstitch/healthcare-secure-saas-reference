@@ -1,47 +1,85 @@
 #!/usr/bin/env node
 /**
- * Gate npm audit for CI (AC-20).
+ * Gate npm audit for CI (AC-20, F-17).
  *
- * Known stack highs that need breaking upgrades (Next 16 / Zod 4 / etc.) are
- * allowlisted by *package name*. Any other high/critical finding fails —
- * including planted packages like lodash@4.17.20 for AC-20 evidence.
+ * Every high/critical advisory fails unless its GHSA ID is in ALLOW below with a reason and an
+ * expiry date. Expired entries fail too, so an exception cannot outlive its review date.
+ * Planted packages (e.g. lodash@4.17.20 for AC-20 evidence) are never allowlisted.
+ *
+ * Usage: node scripts/check-audit.mjs <npm-audit.json> [--now=YYYY-MM-DD]
  */
 import { readFileSync } from "node:fs";
 
-const ALLOW_PACKAGES = new Set([
-  "next",
-  "zod",
-  "sharp",
-  "effect",
-  "postcss",
-  "prisma",
-  "@prisma/config",
-  "deepmerge-ts",
-]);
+/** @type {{ id: string; pkg: string; reason: string; expires: string }[]} */
+export const ALLOW = [
+  {
+    id: "GHSA-mrhx-c7xc-m3w5",
+    pkg: "zod",
+    reason:
+      "Memory exhaustion on oversized constrained collections; fix needs Zod 4 (breaking). " +
+      "Mitigated: withApi caps JSON bodies at 100 KB before parsing.",
+    expires: "2026-12-31",
+  },
+  {
+    id: "GHSA-ggr8-5vv4-36mx",
+    pkg: "deepmerge-ts (via prisma CLI @prisma/config)",
+    reason:
+      "Stack exhaustion on recursive graphs; only reached by Prisma CLI config loading on " +
+      "trusted repo files, not request data. Fix needs Prisma 7 (breaking).",
+    expires: "2026-12-31",
+  },
+  {
+    id: "GHSA-38f7-945m-qr2g",
+    pkg: "effect (via prisma CLI @prisma/config)",
+    reason:
+      "AsyncLocalStorage context loss in Effect RPC fibers; Effect is only used by Prisma CLI " +
+      "config loading, not at request time. Fix needs Prisma 7 (breaking).",
+    expires: "2026-12-31",
+  },
+];
 
-const path = process.argv[2] ?? "audit.json";
+const BLOCKING = new Set(["high", "critical"]);
+
+const args = process.argv.slice(2);
+const path = args.find((a) => !a.startsWith("--")) ?? "audit.json";
+const nowArg = args.find((a) => a.startsWith("--now="))?.slice("--now=".length);
+const today = nowArg ?? new Date().toISOString().slice(0, 10);
+
+const ghsaOf = (url) => (typeof url === "string" ? url.split("/").pop() : undefined);
+
 const report = JSON.parse(readFileSync(path, "utf8"));
 const vulns = report.vulnerabilities ?? {};
+const allowById = new Map(ALLOW.map((a) => [a.id, a]));
 const bad = [];
+const used = new Set();
 
 for (const [name, v] of Object.entries(vulns)) {
-  if (v.severity !== "high" && v.severity !== "critical") continue;
-  // Skip pure alias nodes that only point at another package name.
-  const via = Array.isArray(v.via) ? v.via : [];
-  if (via.length > 0 && via.every((x) => typeof x === "string")) continue;
-  if (ALLOW_PACKAGES.has(name)) continue;
-  bad.push({ name, severity: v.severity });
+  // Advisory objects only; string entries point at another package that is checked itself.
+  const advisories = (Array.isArray(v.via) ? v.via : []).filter((x) => typeof x === "object");
+  for (const adv of advisories) {
+    if (!BLOCKING.has(adv.severity)) continue;
+    const id = ghsaOf(adv.url) ?? `advisory-${adv.source ?? "unknown"}`;
+    const allow = allowById.get(id);
+    if (!allow) {
+      bad.push({ name, id, severity: adv.severity, problem: "not allowlisted" });
+    } else if (allow.expires < today) {
+      used.add(id);
+      bad.push({ name, id, severity: adv.severity, problem: `allowlist expired ${allow.expires}` });
+    } else {
+      used.add(id);
+    }
+  }
+}
+
+for (const a of ALLOW) {
+  if (!used.has(a.id)) console.warn(`note: allowlist entry ${a.id} (${a.pkg}) matched nothing; remove it`);
 }
 
 if (bad.length) {
-  console.error("npm audit high/critical findings outside package allowlist:");
+  console.error("npm audit high/critical findings outside the GHSA allowlist:");
   for (const b of bad) console.error(JSON.stringify(b));
-  console.error(
-    `allowlist: ${[...ALLOW_PACKAGES].sort().join(", ")} (see scripts/check-audit.mjs)`,
-  );
+  console.error("Fix the dependency, or add the GHSA ID to ALLOW in scripts/check-audit.mjs with a reason and expiry.");
   process.exit(1);
 }
 
-console.log(
-  `ok: npm audit high/critical within package allowlist (${ALLOW_PACKAGES.size} pkgs)`,
-);
+console.log(`ok: npm audit high/critical all allowlisted (${used.size} GHSA ID(s), checked ${today})`);
