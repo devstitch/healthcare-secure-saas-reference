@@ -1,6 +1,6 @@
 # Server self-review (J15) — R1–R15
 
-Date: 2026-11-16 · Branch basis: `feat/srv-j15-attack-ci` (includes J14 review fixes)
+Date: 2026-11-16 · Branch basis: `feat/srv-j15-attack-ci` at round 2 (includes J14 round-2 fixes and J15 F-15..F-20)
 
 | Rule | Status | Notes |
 |---|---|---|
@@ -23,5 +23,7 @@ Date: 2026-11-16 · Branch basis: `feat/srv-j15-attack-ci` (includes J14 review 
 ## Gaps / follow-ups
 
 - AC-17 / AC-18 belong to the UI workstream.
-- AC-19 / AC-20 need red CI run URLs pasted into `docs/qa/ci-evidence.md` (throwaway PRs).
-- Case RLS remains opt-in (`ADR-005`); app policy is the source of truth.
+- AC-19 / AC-20 red runs are recorded in `docs/qa/ci-evidence.md` (round 2: PRs #5 and #6).
+- Case RLS remains opt-in; `ADR-005` is **Proposed** (awaiting architecture review). App policy is the source of truth.
+- docs/06 `case:note` row is held back until approved (J14 F-17); code already enforces it.
+- Remaining audit exceptions (zod, Prisma CLI deps) are GHSA-allowlisted until 2026-12-31; upgrades to Zod 4 / Prisma 7 are Week 2 work.
