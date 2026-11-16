@@ -14,6 +14,7 @@ const allow = new Set([
   // Prisma CLI seed runs outside the Next request path; reads NODE_ENV / DATABASE_* only.
   path.normalize("prisma/seed.ts"),
 ]);
+// scripts/ already allowlisted via allowDirPrefixes
 
 const allowDirPrefixes = [
   path.normalize("tests/"),

@@ -5,6 +5,14 @@ import { getEnv } from "@/server/config/env";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
+/** Feature flag — true in tests when exercising RLS session vars. */
+export function isRlsEnabled(): boolean {
+  return process.env.RLS_ENABLED === "true";
+}
+
+/** @deprecated use isRlsEnabled() */
+export const RLS_ENABLED = process.env.RLS_ENABLED === "true";
+
 function createClient(): PrismaClient {
   const env = getEnv();
   return new PrismaClient({
@@ -16,14 +24,13 @@ function createClient(): PrismaClient {
 /** Singleton Prisma client (safe for Next.js hot reload). Uses sf_app DATABASE_URL. */
 export const prisma: PrismaClient = globalForPrisma.prisma ?? createClient();
 
-// Always keep the singleton on globalThis in long-lived Node processes (dev/test).
 globalForPrisma.prisma = prisma;
 
 /**
- * Run work inside a transaction. RLS session vars are added in J14 when RLS_ENABLED.
+ * Run work inside a transaction with optional RLS session vars (docs/06 §8).
  */
 export async function withUserContext<T>(
-  _user: { id: string; role: string },
+  user: { id: string; role: string },
   fn: (
     tx: Omit<
       PrismaClient,
@@ -31,5 +38,11 @@ export async function withUserContext<T>(
     >,
   ) => Promise<T>,
 ): Promise<T> {
-  return prisma.$transaction(async (tx) => fn(tx));
+  return prisma.$transaction(async (tx) => {
+    if (isRlsEnabled()) {
+      await tx.$executeRaw`SELECT set_config('app.user_id', ${user.id}, true)`;
+      await tx.$executeRaw`SELECT set_config('app.role', ${user.role}, true)`;
+    }
+    return fn(tx);
+  });
 }
