@@ -102,12 +102,17 @@ jobs:
             if curl -sf http://127.0.0.1:9002/minio/health/live >/dev/null; then break; fi
             sleep 1
           done
-          # Talk to MinIO by compose DNS name (host-network + :9002 is flaky on GHA runners).
-          docker run --rm --network sf-ci cgr.dev/chainguard/minio-client:latest \
+          # Persist mc config across runs (each `docker run --rm` is a fresh FS).
+          MC_CFG="$RUNNER_TEMP/mc-config"
+          mkdir -p "$MC_CFG"
+          docker run --rm --network sf-ci -v "$MC_CFG:/root/.mc" \
+            cgr.dev/chainguard/minio-client:latest \
             alias set local http://minio:9000 test-access-key test-secret-key-min16
-          docker run --rm --network sf-ci cgr.dev/chainguard/minio-client:latest \
+          docker run --rm --network sf-ci -v "$MC_CFG:/root/.mc" \
+            cgr.dev/chainguard/minio-client:latest \
             mb --ignore-existing local/secureflow-documents-test
-          docker run --rm --network sf-ci cgr.dev/chainguard/minio-client:latest \
+          docker run --rm --network sf-ci -v "$MC_CFG:/root/.mc" \
+            cgr.dev/chainguard/minio-client:latest \
             anonymous set none local/secureflow-documents-test
 
       - name: Lint & typecheck
