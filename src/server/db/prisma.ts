@@ -1,17 +1,14 @@
 import "server-only";
 
 import { PrismaClient } from "@prisma/client";
-import { getEnv } from "@/server/config/env";
+import { getEnv, isRlsEnabled } from "@/server/config/env";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
-/** Feature flag — true in tests when exercising RLS session vars. */
-export function isRlsEnabled(): boolean {
-  return process.env.RLS_ENABLED === "true";
-}
+export { isRlsEnabled };
 
-/** @deprecated use isRlsEnabled() */
-export const RLS_ENABLED = process.env.RLS_ENABLED === "true";
+/** @deprecated use isRlsEnabled() — evaluated at import; prefer the function. */
+export const RLS_ENABLED = false;
 
 function createClient(): PrismaClient {
   const env = getEnv();
@@ -27,7 +24,7 @@ export const prisma: PrismaClient = globalForPrisma.prisma ?? createClient();
 globalForPrisma.prisma = prisma;
 
 /**
- * Run work inside a transaction with optional RLS session vars (docs/06 §8).
+ * Run work inside a transaction with optional RLS session vars (docs/06 §8 / ADR-005).
  */
 export async function withUserContext<T>(
   user: { id: string; role: string },

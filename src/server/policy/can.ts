@@ -46,6 +46,9 @@ export function can(user: PolicyUser, action: Action, c?: PolicyCase, ctx?: Poli
     case "case:reveal":
       return !!c && (isAssignee(user, c) || (user.role === "ADMIN" && !!ctx?.activeBreakGlass));
 
+    case "case:note":
+      return !!c && (user.role === "ADMIN" || isAssignee(user, c));
+
     // The concrete target is decided by canTransition(); here: "may move this case somewhere".
     case "case:transition":
       return !!c && allowedTransitionsFor(user, c).length > 0;

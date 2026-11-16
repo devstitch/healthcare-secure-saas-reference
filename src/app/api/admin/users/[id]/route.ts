@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 
 export const PATCH = withApi(
   {
-    auth: ["ADMIN"],
+    auth: true,
     params: IdParam,
     body: UpdateUser,
     rateLimit: "default",

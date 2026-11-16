@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 
 export const POST = withApi(
   {
-    auth: ["ADMIN"],
+    auth: true,
     params: IdParam,
     body: Assign,
     rateLimit: "default",

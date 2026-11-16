@@ -1,14 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
 import { POST as transitionPost } from "@/app/api/cases/[id]/transitions/route";
+import { POST as notesPost } from "@/app/api/cases/[id]/notes/route";
 import { POST as assignPost } from "@/app/api/admin/cases/[id]/assign/route";
 import { GET as usersGet } from "@/app/api/admin/users/route";
 import { PATCH as usersPatch } from "@/app/api/admin/users/[id]/route";
 import { GET as auditGet } from "@/app/api/admin/audit/route";
 import { encrypt } from "@/server/crypto";
 import { createSession, resolveSessionFromToken } from "@/server/auth/session";
-import { withUserContext, RLS_ENABLED } from "@/server/db/prisma";
 import { resetRateLimits } from "@/server/http/rate-limit";
+import { runRetention } from "../../scripts/retention";
 import { callRoute } from "../helpers/call-route";
 import { applyTestEnv } from "../helpers/test-env";
 import { ORIGIN, ensureUser, loginAs } from "../helpers/auth";
@@ -22,7 +23,9 @@ const prisma = new PrismaClient({
 
 describe("J14 workflow, admin, retention, RLS", () => {
   let customerA: { id: string; email: string };
+  let customerB: { id: string; email: string };
   let teamT1: { id: string; email: string };
+  let teamT2: { id: string; email: string };
   let adminX: { id: string; email: string };
 
   beforeAll(async () => {
@@ -40,7 +43,9 @@ describe("J14 workflow, admin, retention, RLS", () => {
       },
     );
     customerA = (await ensureUser(prisma, { email: "a@j14.example.test", role: "CUSTOMER" })).user;
+    customerB = (await ensureUser(prisma, { email: "b@j14.example.test", role: "CUSTOMER" })).user;
     teamT1 = (await ensureUser(prisma, { email: "t1@j14.example.test", role: "TEAM" })).user;
+    teamT2 = (await ensureUser(prisma, { email: "t2@j14.example.test", role: "TEAM" })).user;
     adminX = (await ensureUser(prisma, { email: "admin@j14.example.test", role: "ADMIN" })).user;
   }, 60_000);
 
@@ -50,6 +55,7 @@ describe("J14 workflow, admin, retention, RLS", () => {
 
   beforeEach(async () => {
     resetRateLimits();
+    process.env.RLS_ENABLED = "false";
     await prisma.auditEvent.deleteMany();
     await prisma.document.deleteMany();
     await prisma.statusChange.deleteMany();
@@ -61,7 +67,14 @@ describe("J14 workflow, admin, retention, RLS", () => {
 
   async function makeCase(
     ownerId: string,
-    status: "DRAFT" | "SUBMITTED" | "IN_REVIEW" | "APPROVED" | "REJECTED" | "CLOSED",
+    status:
+      | "DRAFT"
+      | "SUBMITTED"
+      | "IN_REVIEW"
+      | "INFO_REQUESTED"
+      | "APPROVED"
+      | "REJECTED"
+      | "CLOSED",
     assignedToId?: string | null,
   ) {
     const id = crypto.randomUUID();
@@ -108,7 +121,10 @@ describe("J14 workflow, admin, retention, RLS", () => {
       body: JSON.stringify({ to: "APPROVED", reason: "I approve myself!!" }),
     });
     expect(res.status).toBe(403);
-    expect(await prisma.auditEvent.findFirst({ where: { action: "ACCESS_DENIED" } })).toBeTruthy();
+    const denied = await prisma.auditEvent.findFirst({ where: { action: "ACCESS_DENIED" } });
+    expect(denied?.actorId).toBe(customerA.id);
+    expect(denied?.resourceId).toBe(c.id);
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("SUBMITTED");
   });
 
   it("J14-T2 assigned TEAM SUBMITTED→IN_REVIEW → 200 + StatusChange + audit", async () => {
@@ -165,7 +181,7 @@ describe("J14 workflow, admin, retention, RLS", () => {
     expect(res.status).toBe(409);
   });
 
-  it("J14-T6 TEAM calls /api/admin/cases/[id]/assign → 403 (AC-07)", async () => {
+  it("J14-T6 TEAM calls /api/admin/cases/[id]/assign → 403 + ACCESS_DENIED (AC-07)", async () => {
     const c = await makeCase(customerA.id, "SUBMITTED");
     const { cookie } = await loginAs(teamT1.email);
     const res = await callRoute(assignPost, {
@@ -176,6 +192,11 @@ describe("J14 workflow, admin, retention, RLS", () => {
       body: JSON.stringify({ assigneeId: teamT1.id }),
     });
     expect(res.status).toBe(403);
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).assignedToId).toBeNull();
+    const denied = await prisma.auditEvent.findFirst({ where: { action: "ACCESS_DENIED" } });
+    expect(denied?.actorId).toBe(teamT1.id);
+    expect(denied?.resourceId).toBe(c.id);
+    expect(denied?.reason).toContain("case:assign");
   });
 
   it("J14-T7 assign to a CUSTOMER or inactive user → 400/409", async () => {
@@ -188,10 +209,22 @@ describe("J14 workflow, admin, retention, RLS", () => {
       params: { id: c.id },
       body: JSON.stringify({ assigneeId: customerA.id }),
     });
-    expect([400, 409]).toContain(res.status);
+    expect(res.status).toBe(400);
+
+    await prisma.user.update({ where: { id: teamT2.id }, data: { isActive: false } });
+    const inactive = await callRoute(assignPost, {
+      method: "POST",
+      url: `http://localhost:3000/api/admin/cases/${c.id}/assign`,
+      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+      params: { id: c.id },
+      body: JSON.stringify({ assigneeId: teamT2.id }),
+    });
+    expect(inactive.status).toBe(400);
+    await prisma.user.update({ where: { id: teamT2.id }, data: { isActive: true } });
   });
 
-  it("J14-T8 ADMIN PATCH own role → 403 (AC-09)", async () => {
+  it("J14-T8 ADMIN PATCH own role → 403 + ACCESS_DENIED (AC-09)", async () => {
+    const before = (await prisma.user.findUniqueOrThrow({ where: { id: adminX.id } })).role;
     const { cookie } = await loginAs(adminX.email);
     const res = await callRoute(usersPatch, {
       method: "PATCH",
@@ -201,20 +234,27 @@ describe("J14 workflow, admin, retention, RLS", () => {
       body: JSON.stringify({ role: "CUSTOMER" }),
     });
     expect(res.status).toBe(403);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: adminX.id } })).role).toBe(before);
+    const denied = await prisma.auditEvent.findFirst({ where: { action: "ACCESS_DENIED" } });
+    expect(denied?.actorId).toBe(adminX.id);
+    expect(denied?.resourceId).toBe(adminX.id);
   });
 
   it("J14-T9 role change invalidates the target's sessions", async () => {
     const { token } = await createSession({ userId: teamT1.id });
     const { cookie } = await loginAs(adminX.email);
-    await callRoute(usersPatch, {
+    const res = await callRoute(usersPatch, {
       method: "PATCH",
       url: `http://localhost:3000/api/admin/users/${teamT1.id}`,
       headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
       params: { id: teamT1.id },
       body: JSON.stringify({ role: "ADMIN" }),
     });
+    expect(res.status).toBe(200);
     expect(await resolveSessionFromToken(token)).toBeNull();
-    // restore role for later tests
+    expect(
+      await prisma.auditEvent.findFirst({ where: { action: "USER_ROLE_CHANGED" } }),
+    ).toBeTruthy();
     await prisma.user.update({ where: { id: teamT1.id }, data: { role: "TEAM" } });
   });
 
@@ -222,7 +262,9 @@ describe("J14 workflow, admin, retention, RLS", () => {
     const { cookie } = await loginAs(adminX.email);
     const res = await callRoute(usersGet, { headers: { cookie } });
     expect(res.status).toBe(200);
-    expect(await res.text()).not.toContain("passwordHash");
+    const text = await res.text();
+    expect(text).not.toContain("passwordHash");
+    expect(text).not.toContain("$argon2");
   });
 
   it("J14-T11 no PUT/PATCH/DELETE audit route exists (404) (AC-09)", async () => {
@@ -235,7 +277,7 @@ describe("J14 workflow, admin, retention, RLS", () => {
     expect(text).not.toMatch(/export const (PUT|PATCH|DELETE)\s*=/);
   });
 
-  it("J14-T12 audit filters return only matching rows; size capped", async () => {
+  it("J14-T12 audit filters return only matching rows; size capped; bad filters → 400", async () => {
     await prisma.auditEvent.createMany({
       data: [
         {
@@ -264,62 +306,193 @@ describe("J14 workflow, admin, retention, RLS", () => {
       headers: { cookie },
     });
     expect(big.status).toBe(400);
+    const badAction = await callRoute(auditGet, {
+      url: "http://localhost:3000/api/admin/audit?action=NOPE",
+      headers: { cookie },
+    });
+    expect(badAction.status).toBe(400);
+    const badFrom = await callRoute(auditGet, {
+      url: "http://localhost:3000/api/admin/audit?from=garbage",
+      headers: { cookie },
+    });
+    expect(badFrom.status).toBe(400);
   });
 
   it(
-    "J14-T13 retention dry-run deletes nothing; real run removes DB rows and objects for expired closed cases only",
+    "J14-T13 retention dry-run deletes nothing; real run removes expired CLOSED only",
     async () => {
-      const c = await makeCase(customerA.id, "CLOSED");
+      const expired = await makeCase(customerA.id, "CLOSED");
       await prisma.case.update({
-        where: { id: c.id },
+        where: { id: expired.id },
         data: { updatedAt: new Date(Date.now() - 100 * 24 * 60 * 60 * 1000) },
       });
-      const before = await prisma.case.count();
-      // Dry-run path: do not delete
-      expect(before).toBeGreaterThan(0);
-      // Execute retention inline (same rules as scripts/retention.ts)
-      const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
-      const closed = await prisma.case.findMany({
-        where: { status: "CLOSED", updatedAt: { lt: cutoff } },
-        include: { documents: true },
+      const recentClosed = await makeCase(customerA.id, "CLOSED");
+      await prisma.case.update({
+        where: { id: recentClosed.id },
+        data: { updatedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000) },
       });
-      expect(closed.map((x) => x.id)).toContain(c.id);
-      for (const row of closed) {
-        await prisma.document.deleteMany({ where: { caseId: row.id } });
-        await prisma.caseNote.deleteMany({ where: { caseId: row.id } });
-        await prisma.statusChange.deleteMany({ where: { caseId: row.id } });
-        await prisma.breakGlassGrant.deleteMany({ where: { caseId: row.id } });
-        await prisma.case.delete({ where: { id: row.id } });
-      }
-      expect(await prisma.case.findUnique({ where: { id: c.id } })).toBeNull();
+      const approvedOld = await makeCase(customerA.id, "APPROVED");
+      await prisma.case.update({
+        where: { id: approvedOld.id },
+        data: { updatedAt: new Date(Date.now() - 100 * 24 * 60 * 60 * 1000) },
+      });
+
+      const before = await prisma.case.count();
+      const dry = await runRetention({
+        prisma,
+        execute: false,
+        s3: { send: async () => ({}) } as never,
+        bucket: "secureflow-documents-test",
+        log: () => undefined,
+      });
+      expect(dry.dryRun).toBe(true);
+      expect(await prisma.case.count()).toBe(before);
+
+      const exec = await runRetention({
+        prisma,
+        execute: true,
+        s3: { send: async () => ({}) } as never,
+        bucket: "secureflow-documents-test",
+        log: () => undefined,
+      });
+      expect(exec.deletedCases).toBeGreaterThanOrEqual(1);
+      expect(exec.failedCaseIds).toEqual([]);
+      expect(await prisma.case.findUnique({ where: { id: expired.id } })).toBeNull();
+      expect(await prisma.case.findUnique({ where: { id: recentClosed.id } })).toBeTruthy();
+      expect(await prisma.case.findUnique({ where: { id: approvedOld.id } })).toBeTruthy();
     },
     30_000,
   );
 
   it("J14-T14 with RLS on, a raw query in Customer A's context returns none of B's cases", async () => {
+    const prev = process.env.RLS_ENABLED;
     process.env.RLS_ENABLED = "true";
-    const { Client } = await import("pg");
-    const b = await ensureUser(prisma, { email: "b@j14.example.test", role: "CUSTOMER" });
-    const bCase = await makeCase(b.user.id, "DRAFT");
-    const aCase = await makeCase(customerA.id, "DRAFT");
-    // Must use sf_app (or FORCE RLS); table owner bypasses non-FORCE policies.
-    const appUrl =
-      process.env.DATABASE_URL?.includes("sf_app")
-        ? process.env.DATABASE_URL
-        : "postgresql://sf_app:test-app@127.0.0.1:5433/secureflow_test";
-    const client = new Client({ connectionString: appUrl });
-    await client.connect();
     try {
-      await client.query("BEGIN");
-      await client.query(`SELECT set_config('app.user_id', $1, true)`, [customerA.id]);
-      await client.query(`SELECT set_config('app.role', $1, true)`, ["CUSTOMER"]);
-      const rows = await client.query<{ id: string }>(`SELECT id FROM "Case"`);
-      await client.query("COMMIT");
-      const ids = rows.rows.map((r) => r.id);
-      expect(ids).not.toContain(bCase.id);
-      expect(ids).toContain(aCase.id);
+      const { Client } = await import("pg");
+      const bCase = await makeCase(customerB.id, "DRAFT");
+      const aCase = await makeCase(customerA.id, "DRAFT");
+      const appUrl = process.env.DATABASE_URL!;
+      expect(appUrl).toContain("sf_app");
+      const client = new Client({ connectionString: appUrl });
+      await client.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(`SELECT set_config('app.user_id', $1, true)`, [customerA.id]);
+        await client.query(`SELECT set_config('app.role', $1, true)`, ["CUSTOMER"]);
+        const rows = await client.query<{ id: string }>(`SELECT id FROM "Case"`);
+        await client.query("COMMIT");
+        const ids = rows.rows.map((r) => r.id);
+        expect(ids).not.toContain(bCase.id);
+        expect(ids).toContain(aCase.id);
+      } finally {
+        await client.end();
+      }
     } finally {
-      await client.end();
+      process.env.RLS_ENABLED = prev;
     }
+  });
+
+  it("J14 notes: customer owner 403 / customer B 404 / T2 404 / T1 201 / admin 201", async () => {
+    const c = await makeCase(customerA.id, "IN_REVIEW", teamT1.id);
+
+    const owner = await loginAs(customerA.email);
+    const ownerRes = await callRoute(notesPost, {
+      method: "POST",
+      url: `http://localhost:3000/api/cases/${c.id}/notes`,
+      headers: { cookie: owner.cookie, origin: ORIGIN, "content-type": "application/json" },
+      params: { id: c.id },
+      body: JSON.stringify({ body: "owner note" }),
+    });
+    expect(ownerRes.status).toBe(403);
+    expect(
+      await prisma.auditEvent.findFirst({
+        where: { action: "ACCESS_DENIED", actorId: customerA.id, resourceId: c.id },
+      }),
+    ).toBeTruthy();
+
+    await prisma.auditEvent.deleteMany();
+    const b = await loginAs(customerB.email);
+    const bRes = await callRoute(notesPost, {
+      method: "POST",
+      url: `http://localhost:3000/api/cases/${c.id}/notes`,
+      headers: { cookie: b.cookie, origin: ORIGIN, "content-type": "application/json" },
+      params: { id: c.id },
+      body: JSON.stringify({ body: "other customer" }),
+    });
+    expect(bRes.status).toBe(404);
+
+    await prisma.auditEvent.deleteMany();
+    const t2 = await loginAs(teamT2.email);
+    const t2Res = await callRoute(notesPost, {
+      method: "POST",
+      url: `http://localhost:3000/api/cases/${c.id}/notes`,
+      headers: { cookie: t2.cookie, origin: ORIGIN, "content-type": "application/json" },
+      params: { id: c.id },
+      body: JSON.stringify({ body: "unassigned team" }),
+    });
+    expect(t2Res.status).toBe(404);
+
+    const t1 = await loginAs(teamT1.email);
+    const t1Res = await callRoute(notesPost, {
+      method: "POST",
+      url: `http://localhost:3000/api/cases/${c.id}/notes`,
+      headers: { cookie: t1.cookie, origin: ORIGIN, "content-type": "application/json" },
+      params: { id: c.id },
+      body: JSON.stringify({ body: "assignee note" }),
+    });
+    expect(t1Res.status).toBe(201);
+
+    const adm = await loginAs(adminX.email);
+    const admRes = await callRoute(notesPost, {
+      method: "POST",
+      url: `http://localhost:3000/api/cases/${c.id}/notes`,
+      headers: { cookie: adm.cookie, origin: ORIGIN, "content-type": "application/json" },
+      params: { id: c.id },
+      body: JSON.stringify({ body: "admin note" }),
+    });
+    expect(admRes.status).toBe(201);
+  });
+
+  it("J14 non-admin GET /api/admin/audit → 403 + ACCESS_DENIED", async () => {
+    const { cookie } = await loginAs(teamT1.email);
+    const res = await callRoute(auditGet, {
+      url: "http://localhost:3000/api/admin/audit?page=1&size=10",
+      headers: { cookie },
+    });
+    expect(res.status).toBe(403);
+    const denied = await prisma.auditEvent.findFirst({ where: { action: "ACCESS_DENIED" } });
+    expect(denied?.actorId).toBe(teamT1.id);
+    expect(denied?.reason).toContain("audit:read");
+  });
+
+  it("J14 INFO_REQUESTED→IN_REVIEW without response or new document → 400", async () => {
+    const c = await makeCase(customerA.id, "INFO_REQUESTED", teamT1.id);
+    await prisma.statusChange.create({
+      data: {
+        caseId: c.id,
+        from: "IN_REVIEW",
+        to: "INFO_REQUESTED",
+        actorId: teamT1.id,
+        reason: "Need more docs please",
+      },
+    });
+    const { cookie } = await loginAs(customerA.email);
+    const res = await callRoute(transitionPost, {
+      method: "POST",
+      url: `http://localhost:3000/api/cases/${c.id}/transitions`,
+      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+      params: { id: c.id },
+      body: JSON.stringify({ to: "IN_REVIEW" }),
+    });
+    expect(res.status).toBe(400);
+
+    const ok = await callRoute(transitionPost, {
+      method: "POST",
+      url: `http://localhost:3000/api/cases/${c.id}/transitions`,
+      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+      params: { id: c.id },
+      body: JSON.stringify({ to: "IN_REVIEW", reason: "Here is my written response" }),
+    });
+    expect(ok.status).toBe(200);
   });
 });

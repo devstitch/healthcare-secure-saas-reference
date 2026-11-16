@@ -19,8 +19,21 @@ export function applyTestEnv(): void {
     S3_SECRET_ACCESS_KEY: "test-secret-key-min16",
     COOKIE_SECURE: "false",
     TRUST_PROXY: "false",
+    RLS_ENABLED: "false",
   };
+  // Always pin DB/S3 test endpoints so a host .env (port 5432) cannot poison integration tests.
+  const force = new Set([
+    "DATABASE_URL",
+    "DATABASE_MIGRATOR_URL",
+    "S3_ENDPOINT",
+    "S3_BUCKET",
+    "S3_ACCESS_KEY_ID",
+    "S3_SECRET_ACCESS_KEY",
+    "SF_APP_PASSWORD",
+    "SF_MIGRATOR_PASSWORD",
+    "POSTGRES_PASSWORD",
+  ]);
   for (const [k, v] of Object.entries(defaults)) {
-    if (!process.env[k]) process.env[k] = v;
+    if (force.has(k) || !process.env[k]) process.env[k] = v;
   }
 }

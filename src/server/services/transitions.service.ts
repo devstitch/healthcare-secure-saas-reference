@@ -13,8 +13,6 @@ import { loadAuthorizedCase } from "@/server/policy/authorize";
 import type { TransitionInput } from "@/shared/schemas";
 import type { Status } from "@prisma/client";
 
-const REASON_REQUIRED: Status[] = ["INFO_REQUESTED", "APPROVED", "REJECTED"];
-
 export async function transitionCase(
   user: SessionUser,
   caseId: string,
@@ -41,9 +39,6 @@ export async function transitionCase(
   }
   if (decision === "INVALID_STATE") throw new InvalidTransitionError();
 
-  if (REASON_REQUIRED.includes(body.to as Status) || body.to === "CLOSED" && c.status === "CLOSED") {
-    // INFO_REQUESTED / APPROVED / REJECTED / reopen need reason
-  }
   if (
     (body.to === "INFO_REQUESTED" ||
       body.to === "APPROVED" ||
@@ -54,16 +49,37 @@ export async function transitionCase(
     throw new ValidationFailedError([{ path: "reason", issue: "required" }]);
   }
 
+  // docs/10 §4: INFO_REQUESTED → IN_REVIEW requires response or new document
+  if (c.status === "INFO_REQUESTED" && body.to === "IN_REVIEW") {
+    const lastInfo = await prisma.statusChange.findFirst({
+      where: { caseId: c.id, to: "INFO_REQUESTED" },
+      orderBy: { createdAt: "desc" },
+    });
+    const since = lastInfo?.createdAt ?? c.updatedAt;
+    const newDocs = await prisma.document.count({
+      where: { caseId: c.id, createdAt: { gt: since } },
+    });
+    if (!body.reason && newDocs < 1) {
+      throw new ValidationFailedError([
+        { path: "reason", issue: "response_or_new_document_required" },
+      ]);
+    }
+  }
+
   if (c.status === "DRAFT" && body.to === "SUBMITTED") {
     const docs = await prisma.document.count({ where: { caseId: c.id } });
     if (docs < 1) throw new InvalidTransitionError("At least one document required");
   }
 
   const updated = await prisma.$transaction(async (tx) => {
-    const row = await tx.case.update({
-      where: { id: c.id },
+    const result = await tx.case.updateMany({
+      where: { id: c.id, status: c.status },
       data: { status: body.to as Status },
     });
+    if (result.count === 0) {
+      throw new InvalidTransitionError("Concurrent status change");
+    }
+    const row = await tx.case.findUniqueOrThrow({ where: { id: c.id } });
     await tx.statusChange.create({
       data: {
         caseId: c.id,
