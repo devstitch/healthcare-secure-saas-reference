@@ -14,6 +14,12 @@ export default defineConfig({
     pool: "forks",
     poolOptions: { forks: { singleFork: true } },
     setupFiles: ["./tests/helpers/vitest-setup.ts"],
+    coverage: {
+      provider: "v8",
+      include: ["src/server/policy/**/*.ts"],
+      reporter: ["text", "json-summary"],
+      thresholds: { branches: 100 },
+    },
     projects: [
       {
         extends: true,
