@@ -1,0 +1,74 @@
+export type DocumentMeta = {
+  id: string;
+  name: string;
+  sizeBytes: number;
+  scanStatus: "PENDING" | "CLEAN" | "INFECTED";
+};
+
+export type AddressFull = { line1: string; city: string; country: string };
+export type AddressCityOnly = { city: string; country: string };
+
+export type CustomerCaseView = {
+  id: string;
+  status: string;
+  fullName: string;
+  dateOfBirth: string;
+  phone: string;
+  address: AddressFull;
+  nationalId: string;
+  reason: string;
+  documents: DocumentMeta[];
+  allowedActions: string[];
+};
+
+export type TeamCaseView = {
+  id: string;
+  status: string;
+  fullName: string;
+  dateOfBirth: string;
+  phone: string;
+  address: AddressCityOnly;
+  nationalId: string;
+  reason: string;
+  documents: DocumentMeta[];
+  notes?: { id: string; body: string; createdAt: string }[];
+  allowedActions: string[];
+};
+
+export type AdminCaseView = {
+  id: string;
+  status: string;
+  fullName: string;
+  dateOfBirth: string;
+  phone: string;
+  address: AddressCityOnly | AddressFull;
+  nationalId: string;
+  reason: string;
+  ownerId: string;
+  assignedToId: string | null;
+  documents: DocumentMeta[];
+  notes?: { id: string; body: string; createdAt: string }[];
+  allowedActions: string[];
+};
+
+export type AuditEventView = {
+  id: string;
+  at: string;
+  actorId: string | null;
+  actorRole: string | null;
+  action: string;
+  resourceType: string;
+  resourceId: string | null;
+  outcome: "ALLOW" | "DENY";
+  reason: string | null;
+  requestId: string;
+};
+
+export type UserView = {
+  id: string;
+  email: string;
+  role: "CUSTOMER" | "TEAM" | "ADMIN";
+  isActive: boolean;
+  createdAt: string;
+  lastLoginAt: string | null;
+};

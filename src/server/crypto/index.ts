@@ -1,2 +1,9 @@
 import "server-only";
-// AES-256-GCM field encryption — implemented in J10.
+
+export {
+  decrypt,
+  encrypt,
+  last4,
+  resetKeyringForTests,
+  setKeyringForTests,
+} from "./field-crypto";
