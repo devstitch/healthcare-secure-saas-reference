@@ -172,11 +172,14 @@ jobs:
           DATABASE_URL: postgresql://sf_app:ci-app-password@127.0.0.1:5433/secureflow_test
           DATABASE_MIGRATOR_URL: postgresql://sf_migrator:ci-migrator-password@127.0.0.1:5433/secureflow_test
 
+      - name: Generate SEED_PASSWORD (F-07)
+        run: echo "SEED_PASSWORD=$(openssl rand -base64 24)" >> "$GITHUB_ENV"
+
       - name: Seed demo users (H15 e2e)
         run: npm run db:seed
         env:
           NODE_ENV: test
-          SEED_PASSWORD: Seed-nWJB993RBH1Y!
+          SEED_PASSWORD: ${{ env.SEED_PASSWORD }}
 
       - name: Playwright e2e (skip if no specs)
         run: |
@@ -187,7 +190,7 @@ jobs:
             echo "No e2e specs yet (UI workstream) — skipping"
           fi
         env:
-          SEED_PASSWORD: Seed-nWJB993RBH1Y!
+          SEED_PASSWORD: ${{ env.SEED_PASSWORD }}
           # next start ⇒ NODE_ENV=production; Secure cookies work on http://localhost
           COOKIE_SECURE: "true"
           APP_ORIGIN: http://localhost:3000

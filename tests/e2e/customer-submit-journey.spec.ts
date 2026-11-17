@@ -85,8 +85,8 @@ test("H8-T5 Playwright: customer journey DRAFT → upload → SUBMITTED", async 
   const page = await context.newPage();
   await page.goto(`/cases/${CASE_ID}`);
 
-  await expect(page.getByRole("heading", { name: "Case review" })).toBeVisible();
-  await expect(page.getByText("DRAFT", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your case" })).toBeVisible();
+  await expect(page.getByTestId("status-badge")).toHaveText("DRAFT");
 
   await page.getByTestId("case-upload-input").setInputFiles({
     name: "id.pdf",
@@ -100,7 +100,7 @@ test("H8-T5 Playwright: customer journey DRAFT → upload → SUBMITTED", async 
   await page.getByRole("button", { name: "Submit" }).click();
   await page.getByRole("button", { name: "Confirm submit" }).click();
 
-  await expect(page.getByText("SUBMITTED", { exact: true }).first()).toBeVisible({
+  await expect(page.getByTestId("status-badge")).toHaveText("SUBMITTED", {
     timeout: 10_000,
   });
 

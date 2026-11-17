@@ -14,12 +14,24 @@ type DocumentDownloadButtonProps = {
   /** When false, render nothing (admin without break-glass / no download action). */
   canDownload: boolean;
   onError?: (message: string) => void;
-  /** Injected for tests — defaults to window.location.assign. */
+  /** Injected for tests — defaults to a temporary anchor click (F-10). */
   assignUrl?: (url: string) => void;
 };
 
+function openSignedUrl(url: string): void {
+  const a = document.createElement("a");
+  a.href = url;
+  a.rel = "noopener noreferrer";
+  a.target = "_blank";
+  a.download = "";
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 /**
- * Fetches a fresh signed URL per click and navigates immediately.
+ * Fetches a fresh signed URL per click and opens it without navigating the app tab away.
  * The URL is never kept in React state, never rendered, never logged.
  */
 export function DocumentDownloadButton({
@@ -41,8 +53,8 @@ export function DocumentDownloadButton({
     try {
       const result = await getDocumentDownloadUrl(documentId);
       const url = result.url;
-      // Navigate in the same tick — do not setState with the URL.
-      (assignUrl ?? ((u: string) => window.location.assign(u)))(url);
+      // Open in the same tick — do not setState with the URL.
+      (assignUrl ?? openSignedUrl)(url);
     } catch (err: unknown) {
       const message =
         err instanceof ApiError ? downloadErrorMessage(err.status) : DOWNLOAD_MSG.generic;

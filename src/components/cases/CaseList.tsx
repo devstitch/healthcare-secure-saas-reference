@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { listCases, type CaseView } from "@/client/api";
+import { listCases, type CaseView, type Paginated } from "@/client/api";
 import { CaseStatusBadge } from "@/components/cases/CaseStatusBadge";
 import { Button } from "@/components/ui/button";
 
@@ -13,14 +13,15 @@ function isMaskedNationalId(value: string): boolean {
   return value.includes("•") && !/[A-Za-z0-9]{5,}/.test(value.replace(/[•\s]/g, ""));
 }
 
-export function CaseList() {
+export function CaseList({ initialData }: { initialData?: Paginated<CaseView> }) {
   const [page, setPage] = useState(1);
   const query = useQuery({
     queryKey: ["cases", "list", page, PAGE_SIZE],
     queryFn: () => listCases({ page, size: PAGE_SIZE }),
+    initialData: page === 1 ? initialData : undefined,
   });
 
-  if (query.isLoading) {
+  if (query.isLoading && !query.data) {
     return (
       <p className="text-sm text-muted-foreground" role="status">
         Loading…

@@ -5,9 +5,13 @@ test("H4-T6 Playwright: login sets no localStorage/sessionStorage entries", asyn
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 
+  const password = process.env.SEED_PASSWORD;
+  if (!password) {
+    throw new Error("SEED_PASSWORD must be set for e2e");
+  }
   await page.getByLabel("Email", { exact: true }).fill("customer.a@example.test");
   // exact: true — avoid matching the "Show password" toggle aria-label
-  await page.getByLabel("Password", { exact: true }).fill("Seed-nWJB993RBH1Y!");
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
   // Whether login succeeds or shows an error, auth must not write browser storage.

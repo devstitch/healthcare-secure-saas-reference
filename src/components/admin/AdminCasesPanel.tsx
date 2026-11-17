@@ -1,13 +1,17 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
   assignCase,
   getCase,
   listCases,
+  listUsers,
   transitionCase,
   type CaseView,
+  type Paginated,
 } from "@/client/api";
 import { AssignCaseDialog } from "@/components/admin/AssignCaseDialog";
 import {
@@ -22,7 +26,7 @@ import { DocumentList } from "@/components/cases/DocumentList";
 import { isResourceUnavailable, ResourceNotFound } from "@/components/errors/ResourceNotFound";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import type { AdminCaseView } from "@/shared/types/dto";
+import type { AdminCaseView, UserView } from "@/shared/types/dto";
 
 function asAdminCase(c: CaseView): AdminCaseView | null {
   if (!c || typeof c !== "object") return null;
@@ -30,16 +34,27 @@ function asAdminCase(c: CaseView): AdminCaseView | null {
   return c as AdminCaseView;
 }
 
-export function AdminCasesPanel() {
-  const [items, setItems] = useState<AdminCaseView[]>([]);
-  const [loading, setLoading] = useState(true);
+export function AdminCasesPanel({
+  initialData,
+}: {
+  initialData?: Paginated<CaseView>;
+}) {
+  const [items, setItems] = useState<AdminCaseView[]>(() =>
+    (initialData?.items ?? [])
+      .map(asAdminCase)
+      .filter((c): c is AdminCaseView => c !== null),
+  );
+  const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<ApiError | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [assignCaseId, setAssignCaseId] = useState<string | null>(null);
   const [breakGlassCaseId, setBreakGlassCaseId] = useState<string | null>(null);
   const [activeGrant, setActiveGrant] = useState<BreakGlassStarted | null>(null);
+  const [users, setUsers] = useState<UserView[]>([]);
   const assignBtnRef = useRef<HTMLButtonElement>(null);
   const breakGlassBtnRef = useRef<HTMLButtonElement>(null);
+  const seededRef = useRef(Boolean(initialData));
+  const router = useRouter();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,8 +71,20 @@ export function AdminCasesPanel() {
   }, []);
 
   useEffect(() => {
+    if (seededRef.current) {
+      seededRef.current = false;
+      return;
+    }
     void load();
   }, [load]);
+
+  useEffect(() => {
+    void listUsers()
+      .then((res) => setUsers(res.items))
+      .catch(() => {
+        /* assignee labels are best-effort */
+      });
+  }, []);
 
   async function onAssign(assigneeId: string) {
     if (!assignCaseId) return;
@@ -79,6 +106,21 @@ export function AdminCasesPanel() {
     } catch {
       setActionError("Something went wrong");
     }
+  }
+
+  async function onReopenCase(caseId: string) {
+    setActionError(null);
+    try {
+      await transitionCase(caseId, { to: "IN_REVIEW", reason: "Admin reopen" });
+      await load();
+    } catch {
+      setActionError("Something went wrong");
+    }
+  }
+
+  function assigneeLabel(assignedToId: string | null): string {
+    if (!assignedToId) return "Unassigned";
+    return users.find((u) => u.id === assignedToId)?.email ?? "Assigned";
   }
 
   const onBreakGlassExpired = useCallback(
@@ -140,7 +182,12 @@ export function AdminCasesPanel() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium">{c.fullName}</p>
+                    <Link
+                      href={`/admin/cases/${c.id}`}
+                      className="font-medium underline-offset-4 hover:underline"
+                    >
+                      {c.fullName}
+                    </Link>
                     <CaseStatusBadge status={c.status} />
                   </div>
                   <p className="text-sm text-muted-foreground">
@@ -150,10 +197,13 @@ export function AdminCasesPanel() {
                       : "—"}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Assigned: {c.assignedToId ?? "Unassigned"}
+                    Assigned: {assigneeLabel(c.assignedToId)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/admin/cases/${c.id}`}>Open</Link>
+                  </Button>
                   {c.allowedActions.includes("assign") ? (
                     <Button
                       ref={assignBtnRef}
@@ -174,6 +224,17 @@ export function AdminCasesPanel() {
                       data-testid="close-case"
                     >
                       Close
+                    </Button>
+                  ) : null}
+                  {c.allowedActions.includes("transition:IN_REVIEW") ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void onReopenCase(c.id)}
+                      data-testid="reopen-case"
+                    >
+                      Reopen
                     </Button>
                   ) : null}
                   <Button
@@ -209,7 +270,10 @@ export function AdminCasesPanel() {
         open={!!breakGlassCaseId}
         caseId={breakGlassCaseId ?? ""}
         onClose={() => setBreakGlassCaseId(null)}
-        onStarted={(grant) => setActiveGrant(grant)}
+        onStarted={(grant) => {
+          setActiveGrant(grant);
+          router.push(`/admin/cases/${grant.caseId}`);
+        }}
         returnFocusRef={breakGlassBtnRef}
       />
     </div>

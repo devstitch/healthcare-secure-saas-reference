@@ -55,11 +55,12 @@ test.describe("H15 negative E2E (real API)", () => {
     });
     await logout(page);
 
-    // Customer opens /admin → redirect away from admin
+    // Customer opens /admin → Not Found (server requireRole)
     await loginAs(page, SEED_USERS.customerA);
     await page.goto("/admin");
-    await expect(page).not.toHaveURL(/\/admin/, { timeout: 15_000 });
-    await expect(page).toHaveURL(/\/cases/, { timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: NOT_FOUND_MESSAGE })).toBeVisible({
+      timeout: 20_000,
+    });
     await logout(page);
 
     // Admin without break-glass: no download button on case docs

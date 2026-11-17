@@ -12,6 +12,7 @@ import { CaseActionsBar } from "@/components/cases/CaseActionsBar";
 import { CaseRespondForm } from "@/components/cases/CaseRespondForm";
 import { CaseStatusBadge } from "@/components/cases/CaseStatusBadge";
 import { CaseStatusTimeline } from "@/components/cases/CaseStatusTimeline";
+import { customerActionsFromAllowed } from "@/components/cases/customer-actions";
 import { DocumentList } from "@/components/cases/DocumentList";
 import {
   DocumentUploader,
@@ -34,16 +35,34 @@ function asCustomerDetail(data: CaseView): CustomerCaseView | null {
   return data as CustomerCaseView;
 }
 
-export function CaseDetailClient({ caseId }: { caseId: string }) {
+export function CaseDetailClient({
+  caseId,
+  initialCase,
+}: {
+  caseId: string;
+  initialCase?: CaseView;
+}) {
   const [error, setError] = useState<ApiError | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [caseData, setCaseData] = useState<CustomerCaseView | null>(null);
-  const [rawCase, setRawCase] = useState<Record<string, unknown> | null>(null);
-  const [timeline, setTimeline] = useState<StatusTimelineEntry[]>([]);
+  const [loading, setLoading] = useState(!initialCase);
+  const [caseData, setCaseData] = useState<CustomerCaseView | null>(() =>
+    initialCase ? asCustomerDetail(initialCase) : null,
+  );
+  const [rawCase, setRawCase] = useState<Record<string, unknown> | null>(() =>
+    initialCase ? (initialCase as unknown as Record<string, unknown>) : null,
+  );
+  const [timeline, setTimeline] = useState<StatusTimelineEntry[]>(() => {
+    if (!initialCase) return [];
+    const raw = initialCase as unknown as Record<string, unknown>;
+    return statusTimelineFromCase({
+      status: initialCase.status,
+      statusHistory: raw.statusHistory,
+    });
+  });
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showRespond, setShowRespond] = useState(false);
   const uploaderRef = useRef<DocumentUploaderHandle>(null);
+  const seededRef = useRef(Boolean(initialCase));
 
   const applyCase = useCallback((c: CaseView, opts?: { appendStatus?: string }) => {
     const customer = asCustomerDetail(c);
@@ -86,6 +105,10 @@ export function CaseDetailClient({ caseId }: { caseId: string }) {
   }, [applyCase, caseId]);
 
   useEffect(() => {
+    if (seededRef.current) {
+      seededRef.current = false;
+      return;
+    }
     void load();
   }, [load]);
 
@@ -169,6 +192,8 @@ export function CaseDetailClient({ caseId }: { caseId: string }) {
   }
 
   const teamMessage = rawCase ? infoRequestMessageFromCase(rawCase) : null;
+  const uiActions = customerActionsFromAllowed(caseData.allowedActions);
+  const canRespond = uiActions.includes("respond");
   // H8-T4: never read or render notes — even if a malformed mock includes them.
   const notesPresent = rawCase != null && "notes" in rawCase;
   void notesPresent;
@@ -177,7 +202,7 @@ export function CaseDetailClient({ caseId }: { caseId: string }) {
     <main className="space-y-6">
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">Case review</h1>
+          <h1 className="text-2xl font-semibold">Your case</h1>
           <CaseStatusBadge status={caseData.status} />
         </div>
         <CaseActionsBar
@@ -247,19 +272,21 @@ export function CaseDetailClient({ caseId }: { caseId: string }) {
 
       <CaseStatusTimeline entries={timeline} />
 
-      {caseData.status === "INFO_REQUESTED" && teamMessage && showRespond ? (
+      {canRespond && !showRespond ? (
+        <Alert>
+          <span data-testid="info-request-message">
+            {teamMessage ?? "The SecureFlow team has requested more information."}
+          </span>
+        </Alert>
+      ) : null}
+
+      {canRespond && showRespond ? (
         <CaseRespondForm
-          teamMessage={teamMessage}
+          teamMessage={teamMessage ?? "The SecureFlow team has requested more information."}
           submitting={submitting}
           onCancel={() => setShowRespond(false)}
           onSubmit={handleRespond}
         />
-      ) : null}
-
-      {caseData.status === "INFO_REQUESTED" && teamMessage && !showRespond ? (
-        <Alert>
-          <span data-testid="info-request-message">{teamMessage}</span>
-        </Alert>
       ) : null}
     </main>
   );

@@ -5,11 +5,11 @@ import { useState, type FormEvent } from "react";
 import { ApiError, getMe, login } from "@/client/api";
 import { homeForRole } from "@/client/session";
 import { publishSessionEstablished } from "@/client/session-sync";
-import { Alert } from "@/components/ui/alert";
+import { PasswordField } from "@/components/auth/PasswordField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PasswordField } from "@/components/auth/PasswordField";
+import { toast } from "@/components/ui/toast";
 import { Login } from "@/shared/schemas";
 
 const GENERIC_LOGIN_ERROR = "Invalid email or password";
@@ -17,29 +17,30 @@ const GENERIC_LOGIN_ERROR = "Invalid email or password";
 function rateLimitMessage(retryAfterSeconds?: number): string {
   const seconds = retryAfterSeconds ?? 60;
   const minutes = Math.max(1, Math.ceil(seconds / 60));
-  return `Too many attempts, try again in ${minutes} minutes`;
+  return `Too many attempts, try again in ${minutes} minute${minutes === 1 ? "" : "s"}`;
 }
 
-export function LoginForm() {
+type LoginFormProps = { nextPath?: string };
+
+export function LoginForm({ nextPath }: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [clientHint, setClientHint] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-    setClientHint(null);
 
     const parsed = Login.safeParse({ email, password });
     if (!parsed.success) {
       const pwdIssue = parsed.error.issues.find((i) => i.path[0] === "password");
       if (pwdIssue && password.length < 12) {
-        setClientHint("Password must be at least 12 characters");
+        toast({ variant: "error", message: "Password must be at least 12 characters" });
       } else {
-        setClientHint("Enter a valid email and password (12–128 characters)");
+        toast({
+          variant: "error",
+          message: "Enter a valid email and password (12–128 characters)",
+        });
       }
       setPassword("");
       return;
@@ -52,14 +53,18 @@ export function LoginForm() {
       publishSessionEstablished({ id: me.id, role: me.role, email: me.email });
       setPassword("");
       setEmail("");
-      router.push(homeForRole(me.role));
+      const dest =
+        nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
+          ? nextPath
+          : homeForRole(me.role);
+      router.push(dest);
       router.refresh();
     } catch (err) {
       setPassword("");
       if (err instanceof ApiError && err.status === 429) {
-        setError(rateLimitMessage(err.retryAfterSeconds));
+        toast({ variant: "error", message: rateLimitMessage(err.retryAfterSeconds) });
       } else {
-        setError(GENERIC_LOGIN_ERROR);
+        toast({ variant: "error", message: GENERIC_LOGIN_ERROR });
       }
     } finally {
       setSubmitting(false);
@@ -68,9 +73,6 @@ export function LoginForm() {
 
   return (
     <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
-      {error ? <Alert variant="destructive">{error}</Alert> : null}
-      {clientHint ? <Alert>{clientHint}</Alert> : null}
-
       <div className="space-y-2">
         <Label htmlFor="login-email">Email</Label>
         <Input

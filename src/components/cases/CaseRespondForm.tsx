@@ -46,7 +46,7 @@ export function CaseRespondForm({
       noValidate
     >
       <div className="space-y-1">
-        <p className="text-sm font-medium">Message from DevStitch team</p>
+        <p className="text-sm font-medium">Message from SecureFlow team</p>
         <p className="text-sm text-muted-foreground" data-testid="info-request-message">
           {teamMessage}
         </p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, listAudit, type Paginated } from "@/client/api";
 import {
   auditHighlightLabel,
@@ -62,13 +62,18 @@ function toIsoOrRaw(value: string): string {
   return value;
 }
 
-export function AdminAuditPanel() {
+export function AdminAuditPanel({
+  initialData,
+}: {
+  initialData?: Paginated<AuditEventView>;
+}) {
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState<Filters>(emptyFilters);
   const [applied, setApplied] = useState<Filters>(emptyFilters);
-  const [data, setData] = useState<Paginated<AuditEventView> | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<Paginated<AuditEventView> | null>(initialData ?? null);
+  const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<ApiError | null>(null);
+  const seededRef = useRef(Boolean(initialData));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,6 +90,10 @@ export function AdminAuditPanel() {
   }, [applied, page]);
 
   useEffect(() => {
+    if (seededRef.current) {
+      seededRef.current = false;
+      return;
+    }
     void load();
   }, [load]);
 

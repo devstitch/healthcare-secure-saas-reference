@@ -12,15 +12,16 @@ import type { UserView } from "@/shared/types/dto";
 
 const ROLES = ["CUSTOMER", "TEAM", "ADMIN"] as const;
 
-export function AdminUsersPanel() {
+export function AdminUsersPanel({ initialItems }: { initialItems?: UserView[] }) {
   const { user: me } = useSession();
-  const [items, setItems] = useState<UserView[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<UserView[]>(initialItems ?? []);
+  const [loading, setLoading] = useState(!initialItems);
   const [error, setError] = useState<ApiError | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingDeactivate, setPendingDeactivate] = useState<UserView | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const deactivateBtnRef = useRef<HTMLButtonElement>(null);
+  const seededRef = useRef(Boolean(initialItems));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -37,6 +38,10 @@ export function AdminUsersPanel() {
   }, []);
 
   useEffect(() => {
+    if (seededRef.current) {
+      seededRef.current = false;
+      return;
+    }
     void load();
   }, [load]);
 

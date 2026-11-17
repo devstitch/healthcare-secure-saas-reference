@@ -1,11 +1,9 @@
 import type { ReactNode } from "react";
-import { RequireRole } from "@/components/auth/RequireRole";
+import { getSessionUser, requireRole } from "@/server/auth/get-session-user";
 import { AppShell } from "@/components/layout/AppShell";
 
-export default function TeamLayout({ children }: { children: ReactNode }) {
-  return (
-    <RequireRole allowed={["TEAM"]}>
-      <AppShell>{children}</AppShell>
-    </RequireRole>
-  );
+export default async function TeamLayout({ children }: { children: ReactNode }) {
+  const user = await getSessionUser();
+  requireRole(user, ["TEAM"]);
+  return <AppShell>{children}</AppShell>;
 }

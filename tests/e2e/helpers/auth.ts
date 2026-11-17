@@ -1,11 +1,28 @@
 import { expect, type Page } from "@playwright/test";
 import { SEED_PASSWORD } from "./seed-users";
 
+/**
+ * Prefer API login to avoid burning the UI login rate-limit across the suite (F-05).
+ * Falls back to the form if the API path fails.
+ */
 export async function loginAs(
   page: Page,
   email: string,
   password: string = SEED_PASSWORD,
 ): Promise<void> {
+  const res = await page.request.post("/api/auth/login", {
+    data: { email, password },
+    headers: { Origin: page.url() || "http://127.0.0.1:3000" },
+  });
+
+  if (res.ok()) {
+    await page.goto("/");
+    await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
+      timeout: 45_000,
+    });
+    return;
+  }
+
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -17,13 +34,13 @@ export async function loginAs(
     });
   } catch {
     const alertText = await page
-      .locator('[role="alert"]')
+      .locator('[role="alert"], [data-sonner-toast]')
       .filter({ hasText: /.+/ })
       .first()
       .textContent()
       .catch(() => null);
     throw new Error(
-      `Login did not leave /login for ${email}${alertText ? `: ${alertText}` : ""}`,
+      `Login did not leave /login for ${email}${alertText ? `: ${alertText}` : ""} (api=${res.status()})`,
     );
   }
 }

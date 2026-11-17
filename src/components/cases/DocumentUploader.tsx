@@ -160,6 +160,7 @@ export const DocumentUploader = forwardRef<DocumentUploaderHandle, DocumentUploa
           type="file"
           accept={ACCEPT_ATTR}
           className="sr-only"
+          aria-label="Upload document"
           data-testid="case-upload-input"
           disabled={uploading || atLimit}
           onChange={(e) => {
