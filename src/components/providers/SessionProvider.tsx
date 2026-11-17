@@ -43,10 +43,23 @@ export function useSession(): SessionContextValue {
   return ctx;
 }
 
-export function SessionProvider({ children }: { children: ReactNode }) {
+export function SessionProvider({
+  children,
+  initialUser,
+}: {
+  children: ReactNode;
+  /**
+   * Session resolved on the server by the root layout. `null` = signed out, `undefined` = unknown
+   * (then the provider asks /api/me once, e.g. in component tests).
+   */
+  initialUser?: SessionUser | null;
+}) {
   const router = useRouter();
-  const [status, setStatus] = useState<SessionStatus>("loading");
-  const [user, setUser] = useState<SessionUser | null>(null);
+  const [status, setStatus] = useState<SessionStatus>(() =>
+    initialUser === undefined ? "loading" : initialUser ? "authenticated" : "unauthenticated",
+  );
+  const [user, setUser] = useState<SessionUser | null>(initialUser ?? null);
+  const knownAtMount = useRef(initialUser !== undefined);
   const loadingRef = useRef(false);
 
   const markUnauthenticated = useCallback(
@@ -104,6 +117,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    // The server already told us who is signed in; only probe /api/me when it did not.
+    if (knownAtMount.current) return;
     void refresh();
   }, [refresh]);
 
