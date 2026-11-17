@@ -181,14 +181,18 @@ jobs:
           NODE_ENV: test
           SEED_PASSWORD: ${{ env.SEED_PASSWORD }}
 
-      - name: Playwright e2e (skip if no specs)
+      - name: Playwright e2e
+        # Always runs. The old glob check (no globstar) never matched the specs in tests/e2e,
+        # so e2e was silently skipped while CI stayed green. Zero specs now fails.
         run: |
-          if compgen -G "tests/e2e/**/*.spec.ts" > /dev/null; then
-            npx playwright install --with-deps
-            npm run test:e2e
-          else
-            echo "No e2e specs yet (UI workstream) — skipping"
+          count=$(find tests/e2e -name '*.spec.ts' | wc -l)
+          if [ "$count" -eq 0 ]; then
+            echo "::error::no Playwright specs found under tests/e2e"
+            exit 1
           fi
+          echo "Running $count Playwright spec file(s)"
+          npx playwright install --with-deps chromium
+          npm run test:e2e
         env:
           SEED_PASSWORD: ${{ env.SEED_PASSWORD }}
           # next start ⇒ NODE_ENV=production; Secure cookies work on http://localhost
