@@ -28,7 +28,7 @@ export type LoadPublicConfigOptions = {
 };
 
 export function loadPublicConfig(
-  env: Record<string, string | undefined> = process.env as Record<string, string | undefined>,
+  env: Record<string, string | undefined>,
   options: LoadPublicConfigOptions = {},
 ): PublicConfig {
   const requireApiUrl = options.requireApiUrl === true;
@@ -52,7 +52,13 @@ export function loadPublicConfig(
   return { apiBaseUrl: parsed.data.NEXT_PUBLIC_API_URL };
 }
 
-/** Runtime public config — same-origin when unset (docs Week 1). */
-export const publicConfig: PublicConfig = loadPublicConfig(process.env as Record<string, string | undefined>, {
-  requireApiUrl: false,
-});
+/**
+ * Runtime public config — same-origin when unset (docs Week 1).
+ * Next.js only inlines *literal* `process.env.NEXT_PUBLIC_*` reads into the client bundle; passing
+ * the whole `process.env` object yields `{}` in the browser (frontend review F-08). Read it literally.
+ * Optional: leave unset for same-origin `/api` (the Week-1 default, see .env.example).
+ */
+export const publicConfig: PublicConfig = loadPublicConfig(
+  { NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL },
+  { requireApiUrl: false },
+);
