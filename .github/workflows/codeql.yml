@@ -3,7 +3,8 @@ name: codeql
 on:
   pull_request:
   push:
-    branches: [main]
+    # BackendDevelop is the working branch (no PRs), so it needs CI on push too.
+    branches: [main, BackendDevelop]
   schedule:
     - cron: "17 5 * * 1"
 
