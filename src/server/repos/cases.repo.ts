@@ -12,7 +12,7 @@ export async function findById(id: string): Promise<CaseRecord | null> {
 export async function findByIdWithDocs(id: string) {
   return prisma.case.findUnique({
     where: { id },
-    include: { documents: true, notes: true },
+    include: { documents: true, notes: { orderBy: { createdAt: "asc" } } },
   });
 }
 

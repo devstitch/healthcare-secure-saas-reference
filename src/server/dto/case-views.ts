@@ -1,9 +1,15 @@
 import "server-only";
 
-import type { Case, Document } from "@prisma/client";
+import type { Case, CaseNote, Document } from "@prisma/client";
 import { allowedActionsFor } from "@/server/policy";
 import type { PolicyCtx, PolicyUser } from "@/server/policy";
-import type { AdminCaseView, CustomerCaseView, DocumentMeta, TeamCaseView } from "@/shared/types/dto";
+import type {
+  AdminCaseView,
+  CustomerCaseView,
+  DocumentMeta,
+  InternalNoteView,
+  TeamCaseView,
+} from "@/shared/types/dto";
 
 function maskPhone(phone: string): string {
   const digits = phone.replace(/\D/g, "");
@@ -38,7 +44,20 @@ function docMeta(docs: Document[]): DocumentMeta[] {
   }));
 }
 
-type CaseWithDocs = Case & { documents?: Document[] };
+/**
+ * docs/06 §7 `internalNotes`: Team (assigned) and Admin only, never Customer.
+ * Present only when the notes were loaded (case detail); list rows carry none.
+ */
+function internalNotes(notes: CaseNote[] | undefined): { internalNotes?: InternalNoteView[] } {
+  if (!notes) return {};
+  return {
+    internalNotes: [...notes]
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt.toISOString() })),
+  };
+}
+
+type CaseWithDocs = Case & { documents?: Document[]; notes?: CaseNote[] };
 
 export function toCustomerView(user: PolicyUser, c: CaseWithDocs, ctx?: PolicyCtx): CustomerCaseView {
   return {
@@ -66,6 +85,7 @@ export function toTeamView(user: PolicyUser, c: CaseWithDocs, ctx?: PolicyCtx): 
     nationalId: maskNationalId(c.nationalIdLast4),
     reason: c.reason,
     documents: docMeta(c.documents ?? []),
+    ...internalNotes(c.notes),
     allowedActions: allowedActionsFor(user, c, ctx),
   };
 }
@@ -88,6 +108,7 @@ export function toAdminView(
     ownerId: c.ownerId,
     assignedToId: c.assignedToId,
     documents: docMeta(c.documents ?? []),
+    ...internalNotes(c.notes),
     allowedActions: allowedActionsFor(user, c, ctx),
   };
 }

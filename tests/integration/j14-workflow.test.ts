@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
 import { POST as transitionPost } from "@/app/api/cases/[id]/transitions/route";
 import { POST as notesPost } from "@/app/api/cases/[id]/notes/route";
+import { GET as caseGet } from "@/app/api/cases/[id]/route";
+import { GET as casesList } from "@/app/api/cases/route";
 import { POST as assignPost } from "@/app/api/admin/cases/[id]/assign/route";
 import { GET as usersGet } from "@/app/api/admin/users/route";
 import { PATCH as usersPatch } from "@/app/api/admin/users/[id]/route";
@@ -621,5 +623,51 @@ describe("J14 workflow, admin, retention, RLS", () => {
       body: JSON.stringify({ to: "IN_REVIEW", reason: "Here is my written response" }),
     });
     expect(ok.status).toBe(200);
+  });
+
+  it("J14-T17 (FE F-04) internalNotes: assigned TEAM and ADMIN see them in order; the customer never does", async () => {
+    const c = await makeCase(customerA.id, "IN_REVIEW", teamT1.id);
+    const t1 = await loginAs(teamT1.email);
+    const admin = await loginAs(adminX.email);
+    const post = (cookie: string, body: string) =>
+      callRoute(notesPost, {
+        method: "POST",
+        url: `http://localhost:3000/api/cases/${c.id}/notes`,
+        headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+        params: { id: c.id },
+        body: JSON.stringify({ body }),
+      });
+    expect((await post(t1.cookie, "NOTE-CANARY first from team")).status).toBe(201);
+    expect((await post(admin.cookie, "NOTE-CANARY second from admin")).status).toBe(201);
+
+    const view = async (cookie: string) =>
+      callRoute(caseGet, {
+        url: `http://localhost:3000/api/cases/${c.id}`,
+        headers: { cookie },
+        params: { id: c.id },
+      });
+
+    for (const cookie of [t1.cookie, admin.cookie]) {
+      const res = await view(cookie);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { internalNotes?: { id: string; body: string; createdAt: string }[] };
+      expect(body.internalNotes?.map((n) => n.body)).toEqual([
+        "NOTE-CANARY first from team",
+        "NOTE-CANARY second from admin",
+      ]);
+      for (const n of body.internalNotes ?? []) {
+        expect(Object.keys(n).sort()).toEqual(["body", "createdAt", "id"]); // no authorId / caseId
+      }
+    }
+
+    // Customer owner: neither the field nor any note text, in the detail or the list.
+    const owner = await loginAs(customerA.email);
+    const ownerText = await (await view(owner.cookie)).text();
+    expect(ownerText).not.toContain("internalNotes");
+    expect(ownerText).not.toContain("NOTE-CANARY");
+    const listText = await (
+      await callRoute(casesList, { url: "http://localhost:3000/api/cases", headers: { cookie: owner.cookie } })
+    ).text();
+    expect(listText).not.toContain("NOTE-CANARY");
   });
 });

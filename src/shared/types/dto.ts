@@ -8,6 +8,9 @@ export type DocumentMeta = {
 export type AddressFull = { line1: string; city: string; country: string };
 export type AddressCityOnly = { city: string; country: string };
 
+/** Internal note (docs/06 §7 `internalNotes`): Team (assigned) and Admin only. */
+export type InternalNoteView = { id: string; body: string; createdAt: string };
+
 export type CustomerCaseView = {
   id: string;
   status: string;
@@ -31,7 +34,8 @@ export type TeamCaseView = {
   nationalId: string;
   reason: string;
   documents: DocumentMeta[];
-  notes?: { id: string; body: string; createdAt: string }[];
+  /** docs/06 §7 — present on case detail, absent on list rows. */
+  internalNotes?: InternalNoteView[];
   allowedActions: string[];
 };
 
@@ -47,7 +51,8 @@ export type AdminCaseView = {
   ownerId: string;
   assignedToId: string | null;
   documents: DocumentMeta[];
-  notes?: { id: string; body: string; createdAt: string }[];
+  /** docs/06 §7 — present on case detail, absent on list rows. */
+  internalNotes?: InternalNoteView[];
   allowedActions: string[];
 };
 

@@ -43,7 +43,7 @@ export function TeamCaseDetailClient({ caseId }: { caseId: string }) {
   const applyCase = useCallback((c: CaseView) => {
     const team = asTeamView(c);
     setCaseData(team);
-    setNotes(team?.notes ?? []);
+    setNotes(team?.internalNotes ?? []);
   }, []);
 
   const load = useCallback(async () => {

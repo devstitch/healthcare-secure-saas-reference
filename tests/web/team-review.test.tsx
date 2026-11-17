@@ -157,7 +157,7 @@ describe("H9 team review", () => {
 
   it("H9-T6 note added appears in the panel; note text rendered as plain text", async () => {
     const user = userEvent.setup();
-    let notes = [...(mockTeamCase.notes ?? [])];
+    let notes = [...(mockTeamCase.internalNotes ?? [])];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes("/notes") && init?.method === "POST") {
@@ -170,7 +170,7 @@ describe("H9 team review", () => {
         notes = [...notes, note];
         return jsonResponse(201, { id: note.id });
       }
-      return jsonResponse(200, { ...mockTeamCase, notes });
+      return jsonResponse(200, { ...mockTeamCase, internalNotes: notes });
     });
     vi.stubGlobal("fetch", fetchMock);
 

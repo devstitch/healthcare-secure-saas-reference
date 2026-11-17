@@ -23,7 +23,7 @@ export type CustomerCaseFixture = CustomerCaseView & {
   statusHistory?: { status: string; at: string }[];
   infoRequestMessage?: string;
   /** Malformed / team-only field — customer UI must ignore. */
-  notes?: { id: string; body: string; createdAt: string }[];
+  internalNotes?: { id: string; body: string; createdAt: string }[];
 };
 
 export const mockCustomerCase: CustomerCaseFixture = {
@@ -72,7 +72,7 @@ export const mockCustomerCaseInfoRequested: CustomerCaseFixture = {
     { status: "IN_REVIEW", at: "2026-01-12T10:00:00.000Z" },
     { status: "INFO_REQUESTED", at: "2026-01-13T11:00:00.000Z" },
   ],
-  notes: [
+  internalNotes: [
     {
       id: "note-secret",
       body: "INTERNAL: applicant looks risky — do not show to customer",
@@ -82,7 +82,7 @@ export const mockCustomerCaseInfoRequested: CustomerCaseFixture = {
 };
 
 export const mockTeamCase: CaseView & {
-  notes?: { id: string; body: string; createdAt: string }[];
+  internalNotes?: { id: string; body: string; createdAt: string }[];
 } = {
   id: "4f1c0000-0000-4000-8000-000000000001",
   status: "IN_REVIEW",
@@ -100,7 +100,7 @@ export const mockTeamCase: CaseView & {
       scanStatus: "CLEAN",
     },
   ],
-  notes: [
+  internalNotes: [
     {
       id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       body: "Initial review started.",
