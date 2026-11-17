@@ -44,7 +44,12 @@ const config = [
   {
     // R9: process.env only in server env module + UI public config (H2).
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/server/config/env.ts", "src/client/config.ts"],
+    ignores: [
+      "src/server/config/env.ts",
+      "src/client/config.ts",
+      // NODE_ENV only, for the edge middleware CSP (frontend review F-08; also in check-process-env).
+      "src/shared/security/runtime-mode.ts",
+    ],
     rules: {
       "no-restricted-properties": [
         "error",

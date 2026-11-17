@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { scriptSrc } from "../scripts/csp-script-src.mjs";
+import { buildCsp } from "@/shared/security/csp";
+import { isDevelopment } from "@/shared/security/runtime-mode";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -14,20 +15,8 @@ export function middleware(request: NextRequest) {
 
   // Next extracts the nonce from the CSP on the *request* and stamps inline scripts.
   const nonce = btoa(crypto.randomUUID());
-  // Week-1 same-origin API — connect-src 'self'. No 'unsafe-inline' in script-src.
-  // 'strict-dynamic' lets nonce-bearing Next runtime load its chunk graph.
-  const csp = [
-    "default-src 'self'",
-    scriptSrc(nonce),
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
-    "font-src 'self'",
-    "connect-src 'self'",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "frame-ancestors 'none'",
-    "form-action 'self'",
-  ].join("; ");
+  // Same-origin API; nonce + strict-dynamic, no unsafe-inline scripts (src/shared/security/csp.ts).
+  const csp = buildCsp(nonce, { dev: isDevelopment });
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-request-id", requestId);

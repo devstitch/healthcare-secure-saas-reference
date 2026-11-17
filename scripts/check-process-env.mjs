@@ -10,6 +10,8 @@ const allow = new Set([
   path.normalize("src/server/config/env.ts"),
   // H2 / UI: only public NEXT_PUBLIC_* reads (validated in this module).
   path.normalize("src/client/config.ts"),
+  // Edge middleware runtime mode: NODE_ENV only, read literally (frontend review F-08).
+  path.normalize("src/shared/security/runtime-mode.ts"),
   path.normalize("next.config.ts"),
   path.normalize("playwright.config.ts"),
   path.normalize("vitest.config.ts"),
