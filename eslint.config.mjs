@@ -137,6 +137,14 @@ const config = [
       ],
     },
   },
+  {
+    // H14 — no console.* in browser / UI code (production also strips via next compiler).
+    files: ["src/client/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}", "src/app/**/*.{ts,tsx}"],
+    ignores: ["src/app/api/**/*.{ts,tsx}"],
+    rules: {
+      "no-console": "error",
+    },
+  },
 ];
 
 export default config;

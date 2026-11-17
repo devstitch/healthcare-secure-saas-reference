@@ -1,11 +1,11 @@
 import { PrismaClient, Role, Status, ScanStatus } from "@prisma/client";
 import { faker } from "@faker-js/faker";
-import { createHash, randomBytes, scryptSync } from "node:crypto";
+import { createHash } from "node:crypto";
+import { hash, argon2id } from "argon2";
 
 /**
- * Seed refuses production. Passwords printed once in development only.
- * Uses a temporary scrypt hash placeholder until J8 Argon2id lands — overwritten by auth service.
- * For J4 we store an opaque hash string so the column is non-empty.
+ * Seed refuses production. Passwords printed once in development/test only.
+ * Passwords are Argon2id (same params as src/server/auth/password.ts).
  */
 if (process.env.NODE_ENV === "production") {
   console.error("Seed refuses to run when NODE_ENV=production");
@@ -19,11 +19,13 @@ const databaseUrl =
 
 const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
 
-function hashPassword(password: string): string {
-  // Placeholder until J8; format marks it as non-argon for later migration.
-  const salt = randomBytes(16).toString("hex");
-  const hash = scryptSync(password, salt, 32).toString("hex");
-  return `scrypt$${salt}$${hash}`;
+async function hashPassword(password: string): Promise<string> {
+  return hash(password, {
+    type: argon2id,
+    memoryCost: 19456,
+    timeCost: 2,
+    parallelism: 1,
+  });
 }
 
 function nationalId(): string {
@@ -42,8 +44,9 @@ async function main() {
   await prisma.case.deleteMany();
   await prisma.user.deleteMany();
 
-  const password = `Seed-${faker.string.alphanumeric(12)}!`;
-  const passwordHash = hashPassword(password);
+  // Keep faker.seed(42) password stable for local/CI e2e (H15).
+  const password = process.env.SEED_PASSWORD ?? `Seed-${faker.string.alphanumeric(12)}!`;
+  const passwordHash = await hashPassword(password);
 
   const customerA = await prisma.user.create({
     data: {

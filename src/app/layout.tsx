@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { Familjen_Grotesk, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import { AppProviders } from "@/components/providers/AppProviders";
 import "./globals.css";
+
+/** Nonce CSP requires a fresh HTML response per request (Next.js CSP docs). */
+export const dynamic = "force-dynamic";
 
 const display = Familjen_Grotesk({
   subsets: ["latin"],
@@ -29,7 +33,10 @@ export const metadata = {
   description: "Secure client onboarding and document intake portal",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Touch headers so Next extracts the middleware CSP nonce for scripts.
+  await headers();
+
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
       <body>

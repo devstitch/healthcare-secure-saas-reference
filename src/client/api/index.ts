@@ -9,3 +9,4 @@ export {
   setAppQueryClient,
 } from "./query-client";
 export { revealMutationOptions } from "./reveal";
+export { uploadCaseDocumentWithProgress, type UploadProgressOptions } from "./upload";

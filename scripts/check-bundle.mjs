@@ -19,7 +19,9 @@ const patterns = [
   { name: "DATABASE_URL", re: /DATABASE_URL/g },
   { name: "S3_SECRET", re: /S3_SECRET/g },
   { name: "FIELD_ENCRYPTION_KEY", re: /FIELD_ENCRYPTION_KEY/g },
-  { name: "password=", re: /password=/gi },
+  // Credential-like assignments / query params — avoid Next polyfill false positives
+  // (e.g. bare identifier mentions of "password=" inside vendor chunks).
+  { name: "password=", re: /(?:[?&]|["'`])password\s*=/gi },
   // process.env.FOO where FOO is not NEXT_PUBLIC_* (allow Next's own NODE_ENV / NEXT_RUNTIME).
   {
     name: "NON_PUBLIC_PROCESS_ENV",

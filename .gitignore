@@ -10,4 +10,9 @@ coverage/
 playwright-report/
 test-results/
 *.tsbuildinfo
+# Local e2e / next start helper logs (never commit)
+e2e-server.*.log
+# J1-T2 / J1-T3 probe files written under src/ during unit tests
+src/components/_j1_*
+.j1-boundary.lock
 

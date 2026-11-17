@@ -94,7 +94,7 @@ secureflow/
 │   │   ├── http/rate-limit.ts        # named limiters
 │   │   ├── auth/                     # password.ts, session.ts, get-session-user.ts
 │   │   ├── policy/                   # can.ts, transitions.ts, authorize.ts
-│   │   ├── src/server/crypto/field-crypto.ts
+│   │   ├── crypto/field-crypto.ts
 │   │   ├── audit/                    # actions.ts (closed enum), audit.ts
 │   │   ├── logging/logger.ts
 │   │   ├── db/prisma.ts              # client + withUserContext() for RLS
@@ -103,14 +103,19 @@ secureflow/
 │   │   ├── repos/                    # DB access only
 │   │   ├── dto/                      # role views + allowedActions
 │   │   └── queries/                  # read functions for Server Components (return DTOs)
-│   ├── shared/schemas/               # Zod schemas (safe for client and server)
+│   ├── shared/
+│   │   ├── schemas/                  # Zod schemas (safe for client and server)
+│   │   └── types/                    # role DTO types (no Prisma leakage)
 │   ├── client/                       # browser API client, error mapping, hooks
-│   └── components/                   # UI components (no server imports)
+│   ├── components/                   # UI components (no server imports)
+│   ├── lib/                          # small UI helpers (e.g. cn); no server imports
+│   └── mocks/                        # MSW handlers for unit/web only (not the live app)
 ├── prisma/                           # schema.prisma, migrations, seed.ts
-├── tests/{unit,integration,security,e2e}/
+├── tests/{unit,integration,security,web,e2e}/
 ├── scripts/check-bundle.mjs
 └── docker-compose.yml
 ```
+
 
 **Layer rules:** Route Handlers and Server Components → `services` / `queries` → `policy` + `repos` → Prisma. Pages and components never import Prisma or `repos`. Client Components never import anything from `src/server/`.
 

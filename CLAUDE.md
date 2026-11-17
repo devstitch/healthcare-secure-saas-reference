@@ -27,9 +27,9 @@ crypto or logging; middleware.ts only sets request IDs and headers.
 
 ## Layout
 src/app (pages + api) · src/server (server-only: config, http, auth, policy, services,
-repos, dto, queries, audit, logging, crypto, storage, db) · src/shared/schemas ·
-src/client (browser API client) · src/components · prisma/ · tests/{unit,integration,
-security,e2e} · scripts/
+repos, dto, queries, audit, logging, crypto, storage, db) · src/shared/{schemas,types} ·
+src/client (browser API client) · src/components · src/lib (UI utils) · src/mocks (MSW for
+unit/web only) · prisma/ · tests/{unit,integration,security,web,e2e} · scripts/
 
 ## Hard rules
 1. Never commit secrets, .env files or real personal data. Synthetic data only (Faker).

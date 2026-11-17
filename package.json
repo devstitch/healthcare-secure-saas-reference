@@ -4,15 +4,18 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/clean-j1-fixtures.mjs",
     "build": "next build",
-    "build:local": "node scripts/build-local.mjs",
+    "build:local": "node scripts/clean-j1-fixtures.mjs && node scripts/build-local.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "pretest": "node scripts/clean-j1-fixtures.mjs",
     "test": "vitest run --project unit --project integration",
     "test:web": "vitest run --project web",
     "test:security": "vitest run --project security",
     "test:e2e": "playwright test",
+    "clean:j1-fixtures": "node scripts/clean-j1-fixtures.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:seed": "prisma db seed",
     "check:bundle": "node scripts/check-bundle.mjs",
@@ -45,6 +48,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
     "@eslint/eslintrc": "^3.3.1",
     "@faker-js/faker": "^9.9.0",
     "@playwright/test": "^1.55.0",
