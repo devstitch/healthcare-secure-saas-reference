@@ -59,7 +59,8 @@ docker compose up minio-init  # one-shot: creates the bucket, makes it private, 
 
 # 4. Schema and synthetic data — both run as sf_migrator (sf_app cannot create tables)
 npm run db:migrate            # prisma migrate deploy with DATABASE_MIGRATOR_URL
-npm run db:seed               # synthetic users and cases; demo logins are printed once
+SEED_PASSWORD=<choose-12+-chars> npm run db:seed   # synthetic users; all demo logins use this password
+#                             (required, never printed; the emails are listed after seeding)
 
 # 5. Run
 npm run dev                   # http://localhost:3000  (API under /api)

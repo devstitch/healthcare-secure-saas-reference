@@ -138,8 +138,8 @@ async function main() {
   void adminX;
 
   if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
-    console.log("Seeded synthetic users (password printed once, local only):");
-    console.log(`  shared password: ${password}`);
+    // Never print the password (CodeQL js/clear-text-logging): it is whatever SEED_PASSWORD holds.
+    console.log("Seeded synthetic users (sign in with the SEED_PASSWORD you set):");
     console.log("  customer.a@example.test / customer.b@example.test");
     console.log("  team.t1@example.test / team.t2@example.test");
     console.log("  admin.x@example.test");
