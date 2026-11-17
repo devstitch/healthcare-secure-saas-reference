@@ -1,6 +1,19 @@
 import { expect, type Page } from "@playwright/test";
 import { SEED_PASSWORD } from "./seed-users";
 
+/** Same origin the server is started with (playwright.config.ts → APP_ORIGIN = baseURL). */
+const APP_ORIGIN = new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000").origin;
+
+/**
+ * One simulated client address per login (F-05). The e2e server trusts X-Forwarded-For
+ * (playwright.config.ts), so each test login uses its own rate-limit bucket. TEST-NET-2 range.
+ */
+let clientSeq = 0;
+function nextClientIp(): string {
+  clientSeq += 1;
+  return `198.51.100.${(clientSeq % 254) + 1}`;
+}
+
 /**
  * Prefer API login to avoid burning the UI login rate-limit across the suite (F-05).
  * Falls back to the form if the API path fails.
@@ -12,7 +25,9 @@ export async function loginAs(
 ): Promise<void> {
   const res = await page.request.post("/api/auth/login", {
     data: { email, password },
-    headers: { Origin: page.url() || "http://127.0.0.1:3000" },
+    // The API's Origin check needs the app origin; page.url() is "about:blank" on a fresh page,
+    // which made every API login fall back to the UI form (and burn the UI limiter).
+    headers: { Origin: APP_ORIGIN, "X-Forwarded-For": nextClientIp() },
   });
 
   if (res.ok()) {
@@ -45,7 +60,19 @@ export async function loginAs(
   }
 }
 
+/**
+ * Sign out. Uses the "Sign out" button when the app shell is on screen; on pages without it
+ * (e.g. the Not Found page a wrong role gets) it calls the logout API directly.
+ */
 export async function logout(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
+  const button = page.getByRole("button", { name: "Sign out" });
+  if (await button.isVisible().catch(() => false)) {
+    await button.click();
+    await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
+    return;
+  }
+  const res = await page.request.post("/api/auth/logout", { headers: { Origin: APP_ORIGIN } });
+  expect(res.ok()).toBe(true);
+  await page.goto("/login");
+  await expect(page).toHaveURL(/\/login/);
 }
