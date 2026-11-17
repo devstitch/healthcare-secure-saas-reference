@@ -44,8 +44,12 @@ async function main() {
   await prisma.case.deleteMany();
   await prisma.user.deleteMany();
 
-  // Keep faker.seed(42) password stable for local/CI e2e (H15).
-  const password = process.env.SEED_PASSWORD ?? `Seed-${faker.string.alphanumeric(12)}!`;
+  // F-07: SEED_PASSWORD is mandatory — never fall back to a committed/default secret.
+  const password = process.env.SEED_PASSWORD;
+  if (!password || password.length < 12) {
+    console.error("SEED_PASSWORD must be set (min 12 characters) before seeding");
+    process.exit(1);
+  }
   const passwordHash = await hashPassword(password);
 
   const customerA = await prisma.user.create({

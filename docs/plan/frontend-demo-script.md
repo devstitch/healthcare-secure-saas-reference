@@ -1,7 +1,7 @@
 # Frontend demo script (≈5 minutes)
 
 Live walkthrough against docker compose / seeded users. Shared password from seed
-(printed once by `npm run db:seed`; default with `faker.seed(42)` is `Seed-nWJB993RBH1Y!`).
+(printed once by `npm run db:seed`; set `SEED_PASSWORD` in the environment before seeding).
 
 | Role | Email |
 |------|--------|

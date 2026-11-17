@@ -38,7 +38,6 @@ export function RevealDialog({
   const [error, setError] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(REVEAL_VISIBLE_SECONDS);
-  const [copiedHint, setCopiedHint] = useState<string | null>(null);
   const revealedRef = useRef<string | null>(null);
   const mutation = useMutation(revealMutationOptions());
 
@@ -46,7 +45,6 @@ export function RevealDialog({
     revealedRef.current = null;
     setRevealed(null);
     setSecondsLeft(REVEAL_VISIBLE_SECONDS);
-    setCopiedHint(null);
   }, []);
 
   const handleClose = useCallback(() => {
@@ -111,18 +109,6 @@ export function RevealDialog({
     }
   }
 
-  async function onCopy() {
-    if (!revealed) return;
-    try {
-      await navigator.clipboard.writeText(revealed);
-      setCopiedHint("Copied — clear your clipboard when finished");
-      window.setTimeout(() => setCopiedHint(null), 4000);
-    } catch {
-      setCopiedHint("Could not copy");
-      window.setTimeout(() => setCopiedHint(null), 4000);
-    }
-  }
-
   const canSubmit = reason.trim().length >= 10 && reason.trim().length <= 300;
 
   return (
@@ -144,18 +130,10 @@ export function RevealDialog({
               Hides in {secondsLeft}s
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="outline" onClick={() => void onCopy()}>
-                Copy
-              </Button>
               <Button type="button" size="sm" onClick={clearRevealed} data-testid="hide-now">
                 Hide now
               </Button>
             </div>
-            {copiedHint ? (
-              <p className="text-xs text-muted-foreground" data-testid="copy-hint">
-                {copiedHint}
-              </p>
-            ) : null}
           </div>
         ) : (
           <form onSubmit={onSubmit} className="space-y-3" noValidate data-testid="reveal-form">

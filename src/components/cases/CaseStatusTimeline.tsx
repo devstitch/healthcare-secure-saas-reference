@@ -38,9 +38,9 @@ export function CaseStatusTimeline({ entries }: { entries: StatusTimelineEntry[]
 /** Never show real actor names — customer-safe labels only. */
 function entryActorLabel(status: string): string {
   if (status === "DRAFT" || status === "SUBMITTED") return "You";
-  if (status === "INFO_REQUESTED") return "DevStitch team";
+  if (status === "INFO_REQUESTED") return "SecureFlow team";
   if (status === "IN_REVIEW" || status === "APPROVED" || status === "REJECTED") {
-    return "DevStitch team";
+    return "SecureFlow team";
   }
   return "SecureFlow";
 }

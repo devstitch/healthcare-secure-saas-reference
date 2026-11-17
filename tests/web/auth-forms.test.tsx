@@ -1,15 +1,27 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { toast as sonnerToast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { REGISTER_SUCCESS_MESSAGE, RegisterForm } from "@/components/auth/RegisterForm";
 import { SessionProvider } from "@/components/providers/SessionProvider";
+import { Toaster } from "@/components/ui/sonner";
 import {
   __setQueryClientForTests,
   createAppQueryClient,
   getQueryClient,
 } from "@/client/api";
+
+function renderWithToaster(ui: ReactElement) {
+  return render(
+    <>
+      {ui}
+      <Toaster />
+    </>,
+  );
+}
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -44,6 +56,7 @@ describe("H4 auth forms", () => {
   });
 
   afterEach(() => {
+    sonnerToast.dismiss();
     cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -55,11 +68,13 @@ describe("H4 auth forms", () => {
     const fetchMock = vi.fn(async () => jsonResponse(201, { ok: true }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const { unmount } = render(<RegisterForm />);
+    const { unmount } = renderWithToaster(<RegisterForm />);
     await fillAuthForm(user, "new@example.test", "password12345");
     await user.click(screen.getByRole("button", { name: "Create account" }));
     expect(await screen.findByText(REGISTER_SUCCESS_MESSAGE)).toBeInTheDocument();
+    sonnerToast.dismiss();
     unmount();
+    cleanup();
 
     // Existing-email scenario: API may fail; UI still shows the same generic message.
     fetchMock.mockImplementationOnce(async () =>
@@ -67,7 +82,7 @@ describe("H4 auth forms", () => {
         error: { code: "CONFLICT", message: "email already exists", requestId: "c" },
       }),
     );
-    render(<RegisterForm />);
+    renderWithToaster(<RegisterForm />);
     await fillAuthForm(user, "existing@example.test", "password12345");
     await user.click(screen.getByRole("button", { name: "Create account" }));
     expect(await screen.findByText(REGISTER_SUCCESS_MESSAGE)).toBeInTheDocument();
@@ -91,7 +106,7 @@ describe("H4 auth forms", () => {
       ),
     );
 
-    render(<LoginForm />);
+    renderWithToaster(<LoginForm />);
     await fillAuthForm(user, "a@example.test", "password12345");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
@@ -113,7 +128,7 @@ describe("H4 auth forms", () => {
       ),
     );
 
-    render(<LoginForm />);
+    renderWithToaster(<LoginForm />);
     await fillAuthForm(user, "a@example.test", "password12345");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
@@ -127,7 +142,7 @@ describe("H4 auth forms", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    render(<LoginForm />);
+    renderWithToaster(<LoginForm />);
     await fillAuthForm(user, "a@example.test", "short");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
@@ -153,7 +168,7 @@ describe("H4 auth forms", () => {
       }),
     );
 
-    render(<LoginForm />);
+    renderWithToaster(<LoginForm />);
     await fillAuthForm(user, "team.t1@example.test", "password12345");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 

@@ -18,12 +18,28 @@ function asCustomerView(data: unknown): CustomerCaseView | null {
   return c;
 }
 
-export function CaseEditClient({ caseId }: { caseId: string }) {
+export function CaseEditClient({
+  caseId,
+  initialCase,
+}: {
+  caseId: string;
+  initialCase?: unknown;
+}) {
   const [error, setError] = useState<ApiError | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [caseData, setCaseData] = useState<CustomerCaseView | null>(null);
+  const [loading, setLoading] = useState(!initialCase);
+  const [caseData, setCaseData] = useState<CustomerCaseView | null>(() =>
+    initialCase ? asCustomerView(initialCase) : null,
+  );
 
   useEffect(() => {
+    if (initialCase) {
+      const view = asCustomerView(initialCase);
+      if (!view) {
+        setError(new ApiError(404, "NOT_FOUND", "Resource not found", "unknown"));
+        setLoading(false);
+      }
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -48,7 +64,7 @@ export function CaseEditClient({ caseId }: { caseId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [caseId]);
+  }, [caseId, initialCase]);
 
   if (loading) {
     return (

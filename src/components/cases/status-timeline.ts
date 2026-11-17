@@ -29,7 +29,8 @@ export function statusTimelineFromCase(data: {
     }
     if (entries.length > 0) return entries;
   }
-  return [{ status: data.status, at: new Date().toISOString() }];
+  // No fabricated "now" timestamps when the API has no history (F-04 UI side).
+  return [{ status: data.status, at: "" }];
 }
 
 /** Team message for INFO_REQUESTED — never from notes[]. */
@@ -38,7 +39,7 @@ export function infoRequestMessageFromCase(data: Record<string, unknown>): strin
   if (typeof data.infoRequestMessage === "string" && data.infoRequestMessage.trim()) {
     return data.infoRequestMessage.trim();
   }
-  return "The DevStitch team has requested more information.";
+  return "The SecureFlow team has requested more information.";
 }
 
 export function formatTimelineDate(iso: string): string {

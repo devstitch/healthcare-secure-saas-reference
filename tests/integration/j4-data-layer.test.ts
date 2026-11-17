@@ -108,6 +108,8 @@ describe("J4 data layer", () => {
           NODE_ENV: "test",
           DATABASE_URL: migratorUrl,
           DATABASE_MIGRATOR_URL: migratorUrl,
+          // F-07: seed refuses to run without an explicit SEED_PASSWORD.
+          SEED_PASSWORD: process.env.SEED_PASSWORD ?? "Seed-local-test-12!",
         },
         encoding: "utf8",
       });

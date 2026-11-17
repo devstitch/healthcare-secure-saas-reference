@@ -210,7 +210,7 @@ describe("H13 admin console", () => {
   });
 
   it("H13-T6 TEAM user visiting /admin → redirected; API 403 also handled (AC-07 UI)", async () => {
-    // Route guard redirect
+    // Wrong-role area → same Not Found as missing record (F-19)
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => jsonResponse(200, mockMeTeam)),
@@ -226,7 +226,7 @@ describe("H13 admin console", () => {
         </SessionProvider>
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/review"));
+    expect(await screen.findByRole("heading", { name: NOT_FOUND_MESSAGE })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Admin" })).not.toBeInTheDocument();
     cleanup();
 

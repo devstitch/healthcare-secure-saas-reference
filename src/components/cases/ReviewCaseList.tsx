@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { listCases, type CaseView } from "@/client/api";
+import { listCases, type CaseView, type Paginated } from "@/client/api";
 import { CaseStatusBadge } from "@/components/cases/CaseStatusBadge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -16,13 +16,14 @@ const STATUS_OPTIONS = StatusEnum.options;
  * Team assigned-case list. Items come only from GET /api/cases —
  * no client-side role filtering (H9-T1). Status filter is a display filter.
  */
-export function ReviewCaseList() {
+export function ReviewCaseList({ initialData }: { initialData?: Paginated<CaseView> }) {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
   const query = useQuery({
     queryKey: ["cases", "review", page, PAGE_SIZE],
     queryFn: () => listCases({ page, size: PAGE_SIZE }),
+    initialData: page === 1 ? initialData : undefined,
   });
 
   const visibleItems = useMemo(() => {
@@ -31,7 +32,7 @@ export function ReviewCaseList() {
     return items.filter((c) => c.status === statusFilter);
   }, [query.data?.items, statusFilter]);
 
-  if (query.isLoading) {
+  if (query.isLoading && !query.data) {
     return (
       <p className="text-sm text-muted-foreground" role="status">
         Loading…

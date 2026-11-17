@@ -4,7 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { createAppQueryClient, setAppQueryClient } from "@/client/api";
 import { SessionProvider } from "@/components/providers/SessionProvider";
-import { ToastProvider } from "@/components/ui/toast";
+import { Toaster } from "@/components/ui/sonner";
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
@@ -15,7 +15,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <SessionProvider>
-        <ToastProvider>{children}</ToastProvider>
+        {children}
+        <Toaster />
       </SessionProvider>
     </QueryClientProvider>
   );

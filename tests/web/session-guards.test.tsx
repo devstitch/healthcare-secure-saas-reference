@@ -80,10 +80,10 @@ describe("H5 session route guards", () => {
       </SessionProvider>,
     );
 
-    await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith("/cases");
-    });
+    // F-19: wrong role shows the same Not Found as a missing record (no admin UI).
+    expect(await screen.findByRole("heading", { name: /couldn't find that page/i })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Admin" })).not.toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalledWith("/cases");
   });
 
   it("H5-T6 a session established after login stays on the protected page", async () => {

@@ -14,6 +14,7 @@ const STATUS_STYLES: Record<string, string> = {
 export function CaseStatusBadge({ status }: { status: string }) {
   return (
     <span
+      data-testid="status-badge"
       className={cn(
         "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium",
         STATUS_STYLES[status] ?? "bg-muted text-muted-foreground",

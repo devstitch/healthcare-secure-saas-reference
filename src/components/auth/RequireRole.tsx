@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { homeForRole, type SessionRole } from "@/client/session";
+import type { SessionRole } from "@/client/session";
 import { useSession } from "@/components/providers/SessionProvider";
+import { NotFoundView } from "@/components/errors/NotFoundView";
 
 type RequireRoleProps = {
   /** Roles allowed to see this area. */
@@ -12,11 +13,11 @@ type RequireRoleProps = {
 };
 
 /**
- * Client-side area gate for usability.
- * API enforces access; this is UX only.
+ * Client-side area gate for usability / legacy tests.
+ * Server layouts call getSessionUser + requireRole (F-02 / F-19).
+ * Wrong role → same Not Found as a missing record (not a redirect home).
  */
 export function RequireRole({ allowed, children }: RequireRoleProps) {
-  // API enforces access; this is UX only.
   const { status, user } = useSession();
   const router = useRouter();
 
@@ -24,12 +25,8 @@ export function RequireRole({ allowed, children }: RequireRoleProps) {
     if (status === "loading") return;
     if (status === "unauthenticated" || !user) {
       router.replace("/login");
-      return;
     }
-    if (!allowed.includes(user.role)) {
-      router.replace(homeForRole(user.role));
-    }
-  }, [allowed, router, status, user]);
+  }, [router, status, user]);
 
   if (status === "loading") {
     return (
@@ -44,8 +41,7 @@ export function RequireRole({ allowed, children }: RequireRoleProps) {
   }
 
   if (!allowed.includes(user.role)) {
-    // Do not paint protected UI before redirect (H5-T2).
-    return null;
+    return <NotFoundView />;
   }
 
   return <>{children}</>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
   addCaseNote,
@@ -31,14 +31,26 @@ function addressDisplay(address: { city: string; country: string }): string {
   return `${address.city}, ${address.country}`;
 }
 
-export function TeamCaseDetailClient({ caseId }: { caseId: string }) {
+export function TeamCaseDetailClient({
+  caseId,
+  initialCase,
+}: {
+  caseId: string;
+  initialCase?: CaseView;
+}) {
   const [error, setError] = useState<ApiError | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [caseData, setCaseData] = useState<TeamCaseView | null>(null);
-  const [notes, setNotes] = useState<TeamNote[]>([]);
+  const [loading, setLoading] = useState(!initialCase);
+  const [caseData, setCaseData] = useState<TeamCaseView | null>(() =>
+    initialCase ? asTeamView(initialCase) : null,
+  );
+  const [notes, setNotes] = useState<TeamNote[]>(() => {
+    const team = initialCase ? asTeamView(initialCase) : null;
+    return team?.internalNotes ?? [];
+  });
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [noteSubmitting, setNoteSubmitting] = useState(false);
+  const seededRef = useRef(Boolean(initialCase));
 
   const applyCase = useCallback((c: CaseView) => {
     const team = asTeamView(c);
@@ -61,6 +73,10 @@ export function TeamCaseDetailClient({ caseId }: { caseId: string }) {
   }, [applyCase, caseId]);
 
   useEffect(() => {
+    if (seededRef.current) {
+      seededRef.current = false;
+      return;
+    }
     void load();
   }, [load]);
 
@@ -168,6 +184,8 @@ export function TeamCaseDetailClient({ caseId }: { caseId: string }) {
             <dt className="text-muted-foreground">Reason</dt>
             <dd>{caseData.reason}</dd>
           </div>
+        </dl>
+        <div className="grid gap-4 sm:grid-cols-2">
           <MaskedField
             label="Phone"
             field="phone"
@@ -190,7 +208,7 @@ export function TeamCaseDetailClient({ caseId }: { caseId: string }) {
             canReveal={canReveal}
             caseId={caseId}
           />
-        </dl>
+        </div>
       </section>
 
       <section aria-labelledby="docs-heading" className="space-y-2">
