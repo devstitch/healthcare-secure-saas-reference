@@ -18,7 +18,7 @@ export function CaseStatusTimeline({ entries }: { entries: StatusTimelineEntry[]
               aria-hidden
             />
             <div className="flex flex-wrap items-center gap-2">
-              <CaseStatusBadge status={entry.status} />
+              <CaseStatusBadge status={entry.status} testId="timeline-status-badge" />
               <time className="text-sm text-muted-foreground" dateTime={entry.at}>
                 {formatTimelineDate(entry.at)}
               </time>

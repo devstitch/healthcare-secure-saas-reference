@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { homeForRole, type SessionRole } from "@/client/session";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { resolveSessionFromToken, SESSION_COOKIE } from "@/server/auth/session";
 
 function safeNextPath(raw: string | undefined): string | null {
@@ -31,9 +31,7 @@ export default async function LoginPage({
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
       <Card>
         <CardHeader>
-          <h1 className="text-2xl font-semibold leading-none tracking-tight">
-            <CardTitle>Sign in</CardTitle>
-          </h1>
+          <h1 className="text-2xl font-semibold leading-none tracking-tight">Sign in</h1>
           <CardDescription>SecureFlow client portal</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
