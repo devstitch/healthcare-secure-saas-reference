@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { publishSessionEstablished } from "@/client/session-sync";
 import { RequireRole } from "@/components/auth/RequireRole";
 import { SessionProvider } from "@/components/providers/SessionProvider";
 import { __setQueryClientForTests, createAppQueryClient } from "@/client/api";
@@ -83,5 +84,38 @@ describe("H5 session route guards", () => {
       expect(replace).toHaveBeenCalledWith("/cases");
     });
     expect(screen.queryByRole("heading", { name: "Admin" })).not.toBeInTheDocument();
+  });
+
+  it("H5-T6 a session established after login stays on the protected page", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse(401, {
+          error: { code: "UNAUTHENTICATED", message: "nope", requestId: "r" },
+        }),
+      ),
+    );
+
+    render(
+      <SessionProvider>
+        <RequireRole allowed={["CUSTOMER"]}>
+          <h1>My cases</h1>
+        </RequireRole>
+      </SessionProvider>,
+    );
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/login");
+    });
+    replace.mockClear();
+
+    publishSessionEstablished({
+      id: "u1",
+      role: "CUSTOMER",
+      email: "customer.a@example.test",
+    });
+
+    expect(screen.getByRole("heading", { name: "My cases" })).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
   });
 });

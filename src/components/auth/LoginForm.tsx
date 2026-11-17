@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { ApiError, login } from "@/client/api";
+import { ApiError, getMe, login } from "@/client/api";
+import { homeForRole } from "@/client/session";
+import { publishSessionEstablished } from "@/client/session-sync";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,9 +48,11 @@ export function LoginForm() {
     setSubmitting(true);
     try {
       await login(parsed.data);
+      const me = await getMe({ handleUnauthorized: false });
+      publishSessionEstablished({ id: me.id, role: me.role, email: me.email });
       setPassword("");
       setEmail("");
-      router.push("/cases");
+      router.push(homeForRole(me.role));
       router.refresh();
     } catch (err) {
       setPassword("");
@@ -63,7 +67,7 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
       {error ? <Alert variant="destructive">{error}</Alert> : null}
       {clientHint ? <Alert>{clientHint}</Alert> : null}
 

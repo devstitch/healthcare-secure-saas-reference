@@ -49,7 +49,7 @@ export function RegisterForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
       {message ? <Alert variant="success">{message}</Alert> : null}
       {clientHint ? <Alert>{clientHint}</Alert> : null}
 

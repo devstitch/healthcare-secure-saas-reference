@@ -135,6 +135,34 @@ describe("H4 auth forms", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("H4-T6 successful login opens the home for that role", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input);
+        if (url.includes("/api/auth/login")) return jsonResponse(200, { ok: true });
+        if (url.includes("/api/me")) {
+          return jsonResponse(200, {
+            id: "u1",
+            email: "team.t1@example.test",
+            role: "TEAM",
+          });
+        }
+        return jsonResponse(500, { error: { code: "INTERNAL", message: "nope", requestId: "r" } });
+      }),
+    );
+
+    render(<LoginForm />);
+    await fillAuthForm(user, "team.t1@example.test", "password12345");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith("/review");
+    });
+    expect(replace).not.toHaveBeenCalledWith("/login");
+  });
+
   it("H4-T5 after logout, cached case data is gone (query cache empty) and route is /login", async () => {
     const user = userEvent.setup();
     getQueryClient().setQueryData(["cases"], [{ id: "c1" }]);

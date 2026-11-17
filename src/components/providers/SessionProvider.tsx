@@ -11,6 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   ApiError,
   clearQueryClient,
@@ -20,6 +21,7 @@ import {
   setOnUnauthenticated,
 } from "@/client/api";
 import { postSessionLogout, subscribeSessionBroadcast } from "@/client/session-broadcast";
+import { subscribeSessionEstablished } from "@/client/session-sync";
 import type { SessionStatus, SessionUser } from "@/client/session";
 import { IdleSessionWatcher } from "@/components/providers/IdleSessionWatcher";
 
@@ -104,6 +106,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    return subscribeSessionEstablished((next) => {
+      flushSync(() => {
+        setUser(next);
+        setStatus("authenticated");
+      });
+    });
+  }, []);
 
   useEffect(() => {
     setOnUnauthenticated(() => {
