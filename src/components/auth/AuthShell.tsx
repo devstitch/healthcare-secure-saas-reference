@@ -70,7 +70,7 @@ export function AuthShell({
           </div>
         </aside>
 
-        {/* Form sheet — rounded against the brand plane */}
+        {/* Form sheet — rounded against the brand plane */} 
         <main className="relative flex min-h-screen min-w-0 flex-col justify-center bg-white px-6 py-10 sm:px-10 lg:rounded-l-[2.5rem] lg:px-14 lg:shadow-[-24px_0_60px_-40px_rgba(12,20,60,0.35)] xl:px-20">
           <div className="mx-auto w-full max-w-[26rem] motion-safe:animate-[auth-rise_420ms_ease-out] motion-reduce:animate-none">
             {/* Mobile brand */}
