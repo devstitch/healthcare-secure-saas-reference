@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { ArrowLeft, FileText, MapPin, Phone, User } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
@@ -33,6 +35,10 @@ function asCustomerDetail(data: CaseView): CustomerCaseView | null {
   if (!data.address || typeof data.address !== "object") return null;
   if (!("line1" in data.address)) return null;
   return data as CustomerCaseView;
+}
+
+function shortId(id: string): string {
+  return id.length > 14 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
 }
 
 export function CaseDetailClient({
@@ -140,7 +146,9 @@ export function CaseDetailClient({
       if (exists) return prev;
       return { ...prev, documents: [...prev.documents, doc] };
     });
-    void getCase(caseId).then(applyCase).catch(() => undefined);
+    void getCase(caseId)
+      .then(applyCase)
+      .catch(() => undefined);
   }
 
   async function handleRespond(input: { reason: string; file: File | null }) {
@@ -173,19 +181,23 @@ export function CaseDetailClient({
 
   if (loading) {
     return (
-      <p className="text-sm text-muted-foreground" role="status">
+      <p className="px-6 py-10 text-sm text-[var(--sf-muted)]" role="status">
         Loading…
       </p>
     );
   }
 
   if (error && isResourceUnavailable(error)) {
-    return <ResourceNotFound error={error} />;
+    return (
+      <div className="px-4 py-8 sm:px-6 lg:px-8">
+        <ResourceNotFound error={error} />
+      </div>
+    );
   }
 
   if (error || !caseData) {
     return (
-      <p className="text-sm text-destructive" role="alert">
+      <p className="px-6 py-10 text-sm text-destructive" role="alert">
         Something went wrong
       </p>
     );
@@ -199,95 +211,160 @@ export function CaseDetailClient({
   void notesPresent;
 
   return (
-    <main className="space-y-6">
-      <header className="space-y-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">Your case</h1>
-          <CaseStatusBadge status={caseData.status} />
+    <main className="pb-16 text-[var(--sf-ink)]">
+      {/* Banner */}
+      <section className="relative overflow-hidden border-b border-[var(--sf-border)] bg-[var(--sf-surface)] px-4 py-6 sm:px-6 lg:px-8">
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_85%_0%,rgba(21,185,254,0.14),transparent_50%),radial-gradient(ellipse_at_5%_50%,rgba(12,95,252,0.08),transparent_45%)]"
+          aria-hidden
+        />
+        <div className="relative space-y-4">
+          <Link
+            href="/cases"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--sf-blue)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue)]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            Back to my cases
+          </Link>
+
+          <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-[clamp(1.5rem,2.5vw,1.875rem)] font-semibold tracking-tight [font-family:var(--font-home-display),system-ui,sans-serif]">
+                  Your case
+                </h1>
+                <CaseStatusBadge status={caseData.status} />
+              </div>
+              <p className="font-mono text-xs text-[var(--sf-muted)]">{shortId(caseData.id)}</p>
+              <p className="max-w-xl text-sm text-[var(--sf-muted)]">
+                Review your intake details, documents, and status. Available actions follow the
+                server-enforced lifecycle.
+              </p>
+            </div>
+            <CaseActionsBar
+              caseId={caseId}
+              allowedActions={caseData.allowedActions}
+              submitting={submitting}
+              onSubmitConfirm={() => void handleSubmitConfirm()}
+              onRespond={() => setShowRespond(true)}
+              onUploadClick={() => uploaderRef.current?.openFilePicker()}
+            />
+          </header>
         </div>
-        <CaseActionsBar
-          caseId={caseId}
-          allowedActions={caseData.allowedActions}
-          submitting={submitting}
-          onSubmitConfirm={() => void handleSubmitConfirm()}
-          onRespond={() => setShowRespond(true)}
-          onUploadClick={() => uploaderRef.current?.openFilePicker()}
-        />
-      </header>
-
-      {actionError ? <Alert variant="destructive">{actionError}</Alert> : null}
-
-      <section aria-labelledby="case-summary-heading" className="space-y-3">
-        <h2 id="case-summary-heading" className="text-lg font-semibold">
-          Summary
-        </h2>
-        <dl className="grid gap-3 text-sm sm:grid-cols-2" data-testid="case-summary">
-          <div>
-            <dt className="text-muted-foreground">Full name</dt>
-            <dd>{caseData.fullName}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Date of birth</dt>
-            <dd>{caseData.dateOfBirth}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Phone</dt>
-            <dd>{caseData.phone}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">National ID</dt>
-            <dd>{caseData.nationalId}</dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-muted-foreground">Address</dt>
-            <dd>
-              {caseData.address.line1}, {caseData.address.city}, {caseData.address.country}
-            </dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-muted-foreground">Reason</dt>
-            <dd>{caseData.reason}</dd>
-          </div>
-        </dl>
       </section>
 
-      <section aria-labelledby="docs-heading" className="space-y-3">
-        <h2 id="docs-heading" className="text-lg font-semibold">
-          Documents
-        </h2>
-        <DocumentList
-          documents={caseData.documents}
-          canDownload={caseData.allowedActions.includes("download")}
-        />
-      </section>
+      <div className="space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+        {actionError ? <Alert variant="destructive">{actionError}</Alert> : null}
 
-      {caseData.allowedActions.includes("upload") ? (
-        <DocumentUploader
-          ref={uploaderRef}
-          caseId={caseId}
-          documentCount={caseData.documents.length}
-          onUploaded={handleUploaded}
-        />
-      ) : null}
+        {canRespond && !showRespond ? (
+          <Alert className="border-[var(--sf-border)] bg-[var(--sf-surface-high)] text-[var(--sf-ink)]">
+            <span data-testid="info-request-message">
+              {teamMessage ?? "The SecureFlow team has requested more information."}
+            </span>
+          </Alert>
+        ) : null}
 
-      <CaseStatusTimeline entries={timeline} />
+        {canRespond && showRespond ? (
+          <div className="rounded-2xl border border-[var(--sf-border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,95,252,0.04)] sm:p-6">
+            <CaseRespondForm
+              teamMessage={teamMessage ?? "The SecureFlow team has requested more information."}
+              submitting={submitting}
+              onCancel={() => setShowRespond(false)}
+              onSubmit={handleRespond}
+            />
+          </div>
+        ) : null}
 
-      {canRespond && !showRespond ? (
-        <Alert>
-          <span data-testid="info-request-message">
-            {teamMessage ?? "The SecureFlow team has requested more information."}
-          </span>
-        </Alert>
-      ) : null}
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          {/* Summary */}
+          <section
+            aria-labelledby="case-summary-heading"
+            className="rounded-2xl border border-[var(--sf-border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,95,252,0.04)] sm:p-6"
+          >
+            <h2
+              id="case-summary-heading"
+              className="mb-4 text-lg font-semibold tracking-tight [font-family:var(--font-home-display),system-ui,sans-serif]"
+            >
+              Summary
+            </h2>
+            <dl className="grid gap-4 text-sm sm:grid-cols-2" data-testid="case-summary">
+              <Field icon={User} label="Full name" value={caseData.fullName} />
+              <Field label="Date of birth" value={caseData.dateOfBirth} />
+              <Field icon={Phone} label="Phone" value={caseData.phone} />
+              <Field label="National ID" value={caseData.nationalId} mono />
+              <div className="sm:col-span-2">
+                <Field
+                  icon={MapPin}
+                  label="Address"
+                  value={`${caseData.address.line1}, ${caseData.address.city}, ${caseData.address.country}`}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <Field label="Reason" value={caseData.reason} />
+              </div>
+            </dl>
+          </section>
 
-      {canRespond && showRespond ? (
-        <CaseRespondForm
-          teamMessage={teamMessage ?? "The SecureFlow team has requested more information."}
-          submitting={submitting}
-          onCancel={() => setShowRespond(false)}
-          onSubmit={handleRespond}
-        />
-      ) : null}
+          {/* Timeline */}
+          <div className="rounded-2xl border border-[var(--sf-border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,95,252,0.04)] sm:p-6">
+            <CaseStatusTimeline entries={timeline} />
+          </div>
+        </div>
+
+        {/* Documents */}
+        <section
+          aria-labelledby="docs-heading"
+          className="rounded-2xl border border-[var(--sf-border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,95,252,0.04)] sm:p-6"
+        >
+          <div className="mb-4 flex items-center gap-2">
+            <FileText className="h-5 w-5 text-[var(--sf-blue)]" aria-hidden />
+            <h2
+              id="docs-heading"
+              className="text-lg font-semibold tracking-tight [font-family:var(--font-home-display),system-ui,sans-serif]"
+            >
+              Documents
+            </h2>
+          </div>
+          <DocumentList
+            documents={caseData.documents}
+            canDownload={caseData.allowedActions.includes("download")}
+          />
+          {caseData.allowedActions.includes("upload") ? (
+            <div className="mt-4 border-t border-[var(--sf-border)] pt-4">
+              <DocumentUploader
+                ref={uploaderRef}
+                caseId={caseId}
+                documentCount={caseData.documents.length}
+                onUploaded={handleUploaded}
+              />
+            </div>
+          ) : null}
+        </section>
+      </div>
     </main>
+  );
+}
+
+function Field({
+  label,
+  value,
+  icon: Icon,
+  mono,
+}: {
+  label: string;
+  value: string;
+  icon?: typeof User;
+  mono?: boolean;
+}) {
+  return (
+    <div className="rounded-xl bg-[var(--sf-surface)]/70 px-3 py-2.5">
+      <dt className="mb-1 flex items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
+        {Icon ? <Icon className="h-3.5 w-3.5 text-[var(--sf-blue)]" aria-hidden /> : null}
+        {label}
+      </dt>
+      <dd className={mono ? "font-mono text-sm text-[var(--sf-ink)]" : "text-sm text-[var(--sf-ink)]"}>
+        {value}
+      </dd>
+    </div>
   );
 }

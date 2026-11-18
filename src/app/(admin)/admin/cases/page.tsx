@@ -13,8 +13,7 @@ export default async function AdminCasesPage() {
   const initialData = await listAllCasesForAdmin(user, { page: 1, size: 50 });
 
   return (
-    <main className="space-y-4">
-      <h1 className="text-2xl font-semibold">Cases</h1>
+    <main>
       <AdminCasesPanel initialData={initialData} />
     </main>
   );

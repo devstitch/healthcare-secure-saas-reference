@@ -34,15 +34,21 @@ export function MaskedField({
   const showReveal = canReveal && typeof caseId === "string" && caseId.length > 0;
 
   return (
-    <div className="space-y-1" data-testid={`masked-field-${field}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm text-muted-foreground">{label}</p>
+    <div
+      className="space-y-1.5 rounded-xl bg-[var(--sf-surface)]/70 px-3 py-2.5"
+      data-testid={`masked-field-${field}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[0.6875rem] font-normal uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
+          {label}
+        </p>
         {showReveal ? (
           <Button
             ref={btnRef}
             type="button"
             variant="outline"
             size="sm"
+            className="h-8 rounded-[4px] border-[var(--sf-blue)] text-[var(--sf-blue)] hover:bg-white"
             data-testid={`reveal-${field}`}
             onClick={() => setOpen(true)}
           >
@@ -50,7 +56,7 @@ export function MaskedField({
           </Button>
         ) : null}
       </div>
-      <p className="text-sm" data-testid={`masked-value-${field}`}>
+      <p className="font-mono text-sm text-[var(--sf-ink)]" data-testid={`masked-value-${field}`}>
         {shown}
       </p>
 

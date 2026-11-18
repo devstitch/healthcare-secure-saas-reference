@@ -22,6 +22,14 @@
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
   html,
   body {
     overflow-x: clip;
@@ -31,5 +39,514 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+  }
+  /* Offset sticky landing header when jumping to in-page anchors */
+  .sf-landing section[id],
+  .sf-landing [id$="-heading"] {
+    scroll-margin-top: 5.5rem;
+  }
+}
+
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes auth-overlay-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes auth-overlay-pop {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes auth-status-swap {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes auth-rise {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes auth-overlay-fade {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes auth-overlay-pop {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes auth-status-swap {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* Shared SecureFlow / DevStitch palette — landing, auth, workspace */
+.sf-theme,
+.sf-landing,
+.sf-auth,
+.sf-app {
+  --sf-bg: #faf8ff;
+  --sf-ink: #171b26;
+  --sf-muted: #424656;
+  --sf-surface: #f2f3ff;
+  --sf-surface-high: #e8f7ff;
+  --sf-border: color-mix(in srgb, #0c5ffc 14%, #dfe2f2);
+  --sf-blue: #0c5ffc;
+  --sf-cyan: #15b9fe;
+  --sf-cta: linear-gradient(90deg, #0c5ffc 0%, #0c5ffc 60%, #15b9fe 100%);
+  color: var(--sf-ink);
+  background-color: var(--sf-bg);
+}
+
+.sf-theme :is(a, button, summary, label[for], select, [role="button"], [role="menuitem"]),
+.sf-landing :is(a, button, summary, label[for], select, [role="button"], [role="menuitem"]),
+.sf-auth :is(a, button, summary, label[for], select, [role="button"], [role="menuitem"]),
+.sf-app :is(a, button, summary, label[for], select, [role="button"], [role="menuitem"]) {
+  cursor: pointer;
+}
+
+.sf-theme :is(button, select, [role="button"]):disabled,
+.sf-landing :is(button, select, [role="button"]):disabled,
+.sf-auth :is(button, select, [role="button"]):disabled,
+.sf-app :is(button, select, [role="button"]):disabled {
+  cursor: not-allowed;
+}
+
+.sf-landing {
+  color: var(--sf-ink);
+  background-color: var(--sf-bg);
+}
+
+@keyframes sf-landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.6rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes sf-landing-rise {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+.sf-landing-rise {
+  animation: sf-landing-rise 0.55s ease-out both;
+}
+
+.sf-landing-rise-delay {
+  animation: sf-landing-rise 0.55s ease-out 0.12s both;
+}
+
+.sf-landing-rise-delay-2 {
+  animation: sf-landing-rise 0.55s ease-out 0.22s both;
+}
+
+/* Auth split — NewProton-style brand plane + form sheet */
+.sf-auth {
+  --sf-panel: #1e2a78;
+  --sf-input: #ffffff;
+  --sf-muted: #6b7280;
+  --sf-border: #e5e7eb;
+}
+
+.sf-auth-brand-scene {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 90% 70% at 20% 15%, #8b5cf6 0%, transparent 55%),
+    radial-gradient(ellipse 80% 60% at 85% 20%, #c4b5fd 0%, transparent 50%),
+    radial-gradient(ellipse 70% 55% at 70% 85%, #6366f1 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 10% 80%, #38bdf8 0%, transparent 50%),
+    linear-gradient(155deg, #312e81 0%, #1e3a8a 45%, #0c5ffc 100%);
+}
+
+.sf-auth-brand-scene::before,
+.sf-auth-brand-scene::after {
+  content: "";
+  position: absolute;
+  border-radius: 999px;
+  opacity: 0.55;
+  filter: blur(1px);
+}
+
+.sf-auth-brand-scene::before {
+  width: 42%;
+  height: 18%;
+  left: 8%;
+  top: 22%;
+  background: linear-gradient(90deg, #ddd6fe, #a78bfa, #67e8f9);
+  transform: rotate(-28deg);
+  box-shadow:
+    12vw 18vh 0 0 rgba(196, 181, 253, 0.45),
+    22vw 34vh 0 -0.5rem rgba(99, 102, 241, 0.4);
+}
+
+.sf-auth-brand-scene::after {
+  width: 48%;
+  height: 16%;
+  right: -4%;
+  bottom: 18%;
+  background: linear-gradient(90deg, #818cf8, #c4b5fd, #f0abfc);
+  transform: rotate(18deg);
+  box-shadow:
+    -14vw -16vh 0 0 rgba(129, 140, 248, 0.35),
+    -8vw 12vh 0 -0.35rem rgba(56, 189, 248, 0.3);
+}
+
+.sf-auth-input {
+  height: 3rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--sf-border);
+  background-color: var(--sf-input);
+  box-shadow: none;
+}
+
+.sf-auth-input:focus-visible {
+  border-color: color-mix(in srgb, var(--sf-blue) 55%, transparent);
+  background-color: #fff;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sf-blue) 18%, transparent);
+}
+
+.sf-auth-input[aria-invalid="true"] {
+  border-color: #ef4444;
+  background-color: #fef2f2;
+}
+
+.sf-auth-input[aria-invalid="true"]:focus-visible {
+  border-color: #ef4444;
+  background-color: #fff;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
+}
+
+/* Document download — CodePen-style arrow → check (compact). */
+.sf-dl-btn {
+  position: relative;
+  display: inline-flex;
+  height: 2rem;
+  min-width: 5.5rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 4px;
+  border: 1px solid var(--sf-border);
+  background: #fff;
+  color: var(--sf-ink);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1;
+  transition:
+    min-width 0.35s ease,
+    border-radius 0.35s ease,
+    background 0.35s ease,
+    border-color 0.35s ease,
+    color 0.2s ease;
+}
+
+.sf-dl-btn:hover:not(:disabled) {
+  border-color: var(--sf-blue);
+  color: var(--sf-blue);
+}
+
+.sf-dl-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sf-blue) 35%, transparent);
+}
+
+.sf-dl-btn:disabled:not(.sf-dl-btn--active) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.sf-dl-btn__label {
+  position: relative;
+  z-index: 1;
+  transition: opacity 0.2s ease;
+}
+
+.sf-dl-btn__icon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.sf-dl-btn__ring {
+  position: relative;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid color-mix(in srgb, var(--sf-blue) 45%, #fff);
+  border-radius: 100%;
+  background: var(--sf-blue);
+}
+
+.sf-dl-btn__shaft-wrap {
+  position: absolute;
+  inset: 0;
+  transform: rotate(0deg);
+  transition: transform 0s ease;
+}
+
+.sf-dl-btn__shaft {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  height: 0.85rem;
+  margin: auto;
+  border-radius: 50px;
+  background: #fff;
+  transition: height 0.35s ease;
+}
+
+.sf-dl-btn__point {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 0.55rem;
+  height: 0.95rem;
+  margin: auto;
+  transition: height 0.12s ease 0.28s;
+}
+
+.sf-dl-btn__point::before,
+.sf-dl-btn__point::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  width: 2px;
+  height: 0.5rem;
+  border-radius: 50px;
+  background: #fff;
+  transition:
+    transform 0.12s ease 0.3s,
+    left 0.12s ease 0.3s,
+    right 0.12s ease 0.3s;
+}
+
+.sf-dl-btn__point::before {
+  right: 0;
+  transform: rotate(45deg);
+}
+
+.sf-dl-btn__point::after {
+  left: 0;
+  transform: rotate(-45deg);
+}
+
+.sf-dl-btn--active {
+  min-width: 2rem;
+  width: 2rem;
+  padding: 0;
+  border-radius: 999px;
+  border-color: transparent;
+  background: transparent;
+  color: transparent;
+  cursor: default;
+}
+
+.sf-dl-btn--active .sf-dl-btn__label {
+  opacity: 0;
+}
+
+.sf-dl-btn--active .sf-dl-btn__icon {
+  opacity: 1;
+}
+
+.sf-dl-btn--active .sf-dl-btn__shaft-wrap {
+  transform: rotate(-360deg);
+  transition: transform 0.9s ease 0.7s;
+}
+
+.sf-dl-btn--active .sf-dl-btn__shaft {
+  top: -2px;
+  height: 2px;
+  animation: sf-dl-bounce 0.4s forwards 0.35s;
+}
+
+.sf-dl-btn--active .sf-dl-btn__shaft::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: -0.875rem 0 0 -0.875rem;
+  border: 2px solid transparent;
+  border-radius: 100%;
+  animation: sf-dl-border-fill 0.35s forwards 1.65s;
+}
+
+.sf-dl-btn--active .sf-dl-btn__point {
+  height: 0.45rem;
+}
+
+.sf-dl-btn--active .sf-dl-btn__point::before {
+  right: -2px;
+  transform: rotate(90deg);
+  animation: sf-dl-check-right 0.22s forwards 1.65s;
+}
+
+.sf-dl-btn--active .sf-dl-btn__point::after {
+  left: -2px;
+  transform: rotate(-90deg);
+  animation: sf-dl-check-left 0.22s forwards 1.65s;
+}
+
+@keyframes sf-dl-bounce {
+  0% {
+    top: -2px;
+  }
+  35% {
+    top: -1.15rem;
+  }
+  55% {
+    top: -1.35rem;
+  }
+  100% {
+    top: -0.85rem;
+  }
+}
+
+@keyframes sf-dl-check-left {
+  0% {
+    left: -2px;
+    height: 0.5rem;
+    transform: rotate(-90deg);
+  }
+  100% {
+    left: 0;
+    height: 0.35rem;
+    transform: rotate(-45deg);
+  }
+}
+
+@keyframes sf-dl-check-right {
+  0% {
+    right: -2px;
+    bottom: -1px;
+    height: 0.5rem;
+    transform: rotate(90deg);
+  }
+  100% {
+    right: 1px;
+    bottom: -2px;
+    height: 0.55rem;
+    transform: rotate(45deg);
+  }
+}
+
+@keyframes sf-dl-border-fill {
+  0% {
+    border-color: transparent;
+  }
+  100% {
+    border-color: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-dl-btn,
+  .sf-dl-btn__label,
+  .sf-dl-btn__icon,
+  .sf-dl-btn__shaft,
+  .sf-dl-btn__shaft-wrap,
+  .sf-dl-btn__point,
+  .sf-dl-btn__point::before,
+  .sf-dl-btn__point::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .sf-dl-btn--active {
+    min-width: 5.5rem;
+    width: auto;
+    border-radius: 4px;
+    border-color: var(--sf-border);
+    background: #fff;
+    color: var(--sf-muted);
+  }
+
+  .sf-dl-btn--active .sf-dl-btn__label {
+    opacity: 1;
+  }
+
+  .sf-dl-btn--active .sf-dl-btn__icon {
+    opacity: 0;
+  }
+
+  .sf-dl-btn--active .sf-dl-btn__label::after {
+    content: "…";
   }
 }

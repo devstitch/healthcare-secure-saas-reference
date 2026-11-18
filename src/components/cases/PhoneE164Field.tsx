@@ -1,7 +1,10 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
+import { sfInput, sfLabel, sfSelect } from "@/components/cases/case-form-styles";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 /** Common dial codes — value is digits only (no +). */
 export const DIAL_CODES = [
@@ -52,28 +55,37 @@ export function PhoneE164Field({
 }: PhoneE164FieldProps) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>Phone</Label>
+      <Label htmlFor={id} className={sfLabel}>
+        Phone
+      </Label>
       <div className="flex gap-2">
-        <select
-          aria-label="Country calling code"
-          className="h-10 rounded-md border border-input bg-background px-2 text-sm"
-          value={dial}
-          onChange={(e) => onDialChange(e.target.value)}
-          disabled={disabled}
-        >
-          {DIAL_CODES.map((d) => (
-            <option key={d.code} value={d.code}>
-              {d.label}
-            </option>
-          ))}
-        </select>
+        <div className="relative shrink-0">
+          <select
+            aria-label="Country calling code"
+            className={cn(sfSelect, "min-w-[8.5rem]")}
+            value={dial}
+            onChange={(e) => onDialChange(e.target.value)}
+            disabled={disabled}
+          >
+            {DIAL_CODES.map((d) => (
+              <option key={d.code} value={d.code}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sf-muted)]"
+            aria-hidden
+          />
+        </div>
         <Input
           id={id}
           name="phone"
           type="tel"
           inputMode="tel"
           autoComplete="tel-national"
-          placeholder="4155552671"
+          placeholder="4155550147"
+          className={sfInput}
           value={national}
           onChange={(e) => onNationalChange(e.target.value)}
           disabled={disabled}

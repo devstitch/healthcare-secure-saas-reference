@@ -74,7 +74,11 @@ export function login(input: LoginInput) {
 }
 
 export function logout() {
-  return apiRequest<void>("/api/auth/logout", { method: "POST" });
+  // Do not treat logout 401 as session-expiry redirect (already signing out).
+  return apiRequest<void>("/api/auth/logout", {
+    method: "POST",
+    handleUnauthorized: false,
+  });
 }
 
 export function getMe(options?: { handleUnauthorized?: boolean }) {

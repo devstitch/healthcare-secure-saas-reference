@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IDLE_EXPIRE_MS, IDLE_WARN_MS } from "@/client/session";
+import { AuthTransitionOverlay } from "@/components/auth/AuthTransitionOverlay";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/Dialog";
 
@@ -25,6 +26,7 @@ export function IdleSessionWatcher({
 }: IdleSessionWatcherProps) {
   const [warningOpen, setWarningOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const warnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const expireTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const expiredRef = useRef(false);
@@ -88,19 +90,36 @@ export function IdleSessionWatcher({
     }
   }
 
+  async function signOutNow() {
+    setSigningOut(true);
+    try {
+      await onSignOut();
+    } catch {
+      setSigningOut(false);
+    }
+  }
+
   return (
-    <Dialog open={warningOpen} title="Still there?" onClose={() => undefined}>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Your session will expire soon due to inactivity.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={busy} onClick={() => void staySignedIn()}>
-          Stay signed in
-        </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void onSignOut()}>
-          Sign out
-        </Button>
-      </div>
-    </Dialog>
+    <>
+      <AuthTransitionOverlay open={signingOut} variant="signout" />
+      <Dialog open={warningOpen && !signingOut} title="Still there?" onClose={() => undefined}>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Your session will expire soon due to inactivity.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" disabled={busy || signingOut} onClick={() => void staySignedIn()}>
+            Stay signed in
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || signingOut}
+            onClick={() => void signOutNow()}
+          >
+            Sign out
+          </Button>
+        </div>
+      </Dialog>
+    </>
   );
 }

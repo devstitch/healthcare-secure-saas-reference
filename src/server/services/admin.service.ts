@@ -175,12 +175,15 @@ export async function listAudit(
       ...(filters.to ? { lte: new Date(filters.to) } : {}),
     };
   }
-  const items = await prisma.auditEvent.findMany({
-    where,
-    orderBy: { at: "desc" },
-    skip: (filters.page - 1) * size,
-    take: size,
-  });
+  const [total, items] = await Promise.all([
+    prisma.auditEvent.count({ where }),
+    prisma.auditEvent.findMany({
+      where,
+      orderBy: { at: "desc" },
+      skip: (filters.page - 1) * size,
+      take: size,
+    }),
+  ]);
   return {
     items: items.map((e) => ({
       id: e.id,
@@ -196,6 +199,7 @@ export async function listAudit(
     })),
     page: filters.page,
     size,
+    total,
   };
 }
 

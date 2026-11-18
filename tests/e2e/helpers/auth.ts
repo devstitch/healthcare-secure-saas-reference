@@ -61,10 +61,20 @@ export async function loginAs(
 }
 
 /**
- * Sign out. Uses the "Sign out" button when the app shell is on screen; on pages without it
+ * Sign out. Opens the account menu when present; on pages without it
  * (e.g. the Not Found page a wrong role gets) it calls the logout API directly.
  */
 export async function logout(page: Page): Promise<void> {
+  const account = page.getByRole("button", { name: "Account menu" });
+  if (await account.isVisible().catch(() => false)) {
+    await account.click();
+    const menuItem = page.getByRole("menuitem", { name: "Sign out" });
+    if (await menuItem.isVisible().catch(() => false)) {
+      await menuItem.click();
+      await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
+      return;
+    }
+  }
   const button = page.getByRole("button", { name: "Sign out" });
   if (await button.isVisible().catch(() => false)) {
     await button.click();

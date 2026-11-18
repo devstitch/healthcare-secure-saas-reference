@@ -44,7 +44,7 @@ describe("H7 case list", () => {
       const url = String(input);
       const u = new URL(url, "http://localhost");
       const page = Number(u.searchParams.get("page") ?? "1");
-      const size = Number(u.searchParams.get("size") ?? "10");
+      const size = Number(u.searchParams.get("size") ?? "6");
       return jsonResponse(200, mockCustomerCasePage(page, size));
     });
     vi.stubGlobal("fetch", fetchMock);

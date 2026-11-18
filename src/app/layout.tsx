@@ -32,6 +32,10 @@ const mono = JetBrains_Mono({
 export const metadata = {
   title: "SecureFlow",
   description: "Secure client onboarding and document intake portal",
+  icons: {
+    icon: [{ url: "/nav_ico.ico", type: "image/x-icon" }],
+    shortcut: "/nav_ico.ico",
+  },
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

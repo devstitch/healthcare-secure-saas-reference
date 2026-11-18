@@ -10,12 +10,7 @@ export const metadata: Metadata = {
 
 export default async function ReviewPage() {
   const user = await getSessionUser();
-  const initialData = await listCasesForViewer(user, { page: 1, size: 20 });
+  const initialData = await listCasesForViewer(user, { page: 1, size: 6 });
 
-  return (
-    <main className="space-y-4">
-      <h1 className="text-2xl font-semibold">Assigned cases</h1>
-      <ReviewCaseList initialData={initialData} />
-    </main>
-  );
+  return <ReviewCaseList initialData={initialData} />;
 }
