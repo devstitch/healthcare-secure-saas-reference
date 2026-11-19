@@ -24,6 +24,15 @@ import { postSessionLogout, subscribeSessionBroadcast } from "@/client/session-b
 import { subscribeSessionEstablished } from "@/client/session-sync";
 import type { SessionStatus, SessionUser } from "@/client/session";
 import { IdleSessionWatcher } from "@/components/providers/IdleSessionWatcher";
+import { loginRedirectUrl } from "@/shared/security/safe-next-path";
+
+function clientLoginRedirect(expired?: boolean): string {
+  const next =
+    typeof window !== "undefined"
+      ? window.location.pathname
+      : null;
+  return loginRedirectUrl({ expired, next });
+}
 
 type SessionContextValue = {
   status: SessionStatus;
@@ -73,8 +82,7 @@ export function SessionProvider({
       if (opts?.broadcast !== false) {
         postSessionLogout();
       }
-      const dest = opts?.expired ? "/login?expired=1" : "/login";
-      router.replace(dest);
+      router.replace(clientLoginRedirect(opts?.expired));
       // Drop any RSC payload that still thought the user was signed in.
       router.refresh();
     },
@@ -123,8 +131,10 @@ export function SessionProvider({
       if (opts?.broadcast !== false) {
         postSessionLogout();
       }
-      const dest = opts?.expired ? "/login?expired=1" : "/login";
-      router.replace(dest);
+      // Voluntary sign-out → plain /login; expiry keeps deep-link `next` (F-17).
+      router.replace(
+        opts?.expired ? clientLoginRedirect(true) : "/login",
+      );
       router.refresh();
     },
     [router],

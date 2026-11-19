@@ -91,16 +91,16 @@ export function ReviewCaseList({ initialData }: { initialData?: Paginated<CaseVi
         </div>
       </section>
 
-      <div className="mt-6 px-4 sm:px-6 lg:px-8">
+      <div className="mt-6 min-w-0 overflow-x-clip px-4 sm:px-6 lg:px-8">
         {data.items.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[var(--sf-border)] bg-white p-10 text-center shadow-[0_1px_2px_rgba(12,95,252,0.04)]">
             <ClipboardCheck className="mx-auto mb-3 h-8 w-8 text-[var(--sf-blue)]" aria-hidden />
             <p className="text-[var(--sf-muted)]">No assigned cases.</p>
           </div>
         ) : (
-          <div className="rounded-2xl border border-[var(--sf-border)] bg-white p-4 shadow-[0_1px_2px_rgba(12,95,252,0.04)] sm:p-6">
-            <div className="mb-5 flex w-full flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="relative flex-1 md:max-w-sm">
+          <div className="min-w-0 rounded-2xl border border-[var(--sf-border)] bg-white p-4 shadow-[0_1px_2px_rgba(12,95,252,0.04)] sm:p-6">
+            <div className="mb-5 flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative min-w-0 flex-1 md:max-w-sm">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sf-muted)]"
                   aria-hidden
@@ -148,14 +148,15 @@ export function ReviewCaseList({ initialData }: { initialData?: Paginated<CaseVi
                 No cases match this status filter.
               </p>
             ) : (
-              <div className="overflow-x-auto" data-testid="review-case-list">
-                <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+              <div className="w-full min-w-0" data-testid="review-case-list">
+                {/* No min-width table — hide NID column under sm so 375px does not overflow (F-27). */}
+                <table className="w-full table-fixed border-collapse text-left text-sm sm:table-auto">
                   <thead>
                     <tr className="bg-[var(--sf-surface)] text-[0.6875rem] uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
-                      <th className="rounded-l-xl px-4 py-3 font-normal">Case & client</th>
-                      <th className="px-4 py-3 font-normal">National ID</th>
-                      <th className="px-4 py-3 font-normal">Status</th>
-                      <th className="rounded-r-xl px-4 py-3 text-right font-normal">Actions</th>
+                      <th className="rounded-l-xl px-3 py-3 font-normal sm:px-4">Case & client</th>
+                      <th className="hidden px-4 py-3 font-normal sm:table-cell">National ID</th>
+                      <th className="px-3 py-3 font-normal sm:px-4">Status</th>
+                      <th className="rounded-r-xl px-3 py-3 text-right font-normal sm:px-4">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--sf-border)]">
@@ -207,27 +208,28 @@ export function ReviewCaseList({ initialData }: { initialData?: Paginated<CaseVi
 function ReviewRow({ item }: { item: CaseView }) {
   return (
     <tr className="transition-colors hover:bg-[var(--sf-surface)]/70">
-      <td className="px-4 py-4 align-middle">
+      <td className="min-w-0 px-3 py-4 align-middle sm:px-4">
         <Link
           href={`/review/${item.id}`}
-          className="font-normal text-[var(--sf-ink)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue)]"
+          className="break-words font-normal text-[var(--sf-ink)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue)]"
         >
           {item.fullName}
         </Link>
         <p className="mt-0.5 font-mono text-xs text-[var(--sf-muted)]">{shortId(item.id)}</p>
-      </td>
-      <td className="px-4 py-4 align-middle">
-        <span
+        <p
           data-testid="review-national-id"
-          className="font-mono text-xs text-[var(--sf-muted)]"
+          className="mt-1 font-mono text-xs text-[var(--sf-muted)] sm:hidden"
         >
           {item.nationalId}
-        </span>
+        </p>
       </td>
-      <td className="px-4 py-4 align-middle">
+      <td className="hidden px-4 py-4 align-middle sm:table-cell">
+        <span className="font-mono text-xs text-[var(--sf-muted)]">{item.nationalId}</span>
+      </td>
+      <td className="px-3 py-4 align-middle sm:px-4">
         <CaseStatusBadge status={item.status} />
       </td>
-      <td className="px-4 py-4 align-middle">
+      <td className="px-3 py-4 align-middle sm:px-4">
         <div className="flex justify-end">
           <Link
             href={`/review/${item.id}`}

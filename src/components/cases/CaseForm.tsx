@@ -395,6 +395,7 @@ export function CaseForm({ mode, caseId, initialCase }: CaseFormProps) {
             onChange={(e) => setField("reason", e.target.value)}
             className={sfTextarea}
             placeholder="Account opening review"
+            data-testid="case-reason"
             aria-invalid={fieldErrors.reason ? true : undefined}
           />
           {fieldErrors.reason ? (

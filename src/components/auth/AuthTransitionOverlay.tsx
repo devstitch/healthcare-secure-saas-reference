@@ -27,11 +27,19 @@ type AuthTransitionOverlayProps = {
  * Brief interstitial while auth redirects — SecureFlow mark + short status.
  * Kept short so it does not feel slower than the real login/logout work.
  */
+function linesFor(variant: AuthTransitionVariant): string[] {
+  return variant === "signout" ? STATUS_LINES.signout : STATUS_LINES.signin;
+}
+
+function titleFor(variant: AuthTransitionVariant): string {
+  return variant === "signout" ? TITLES.signout : TITLES.signin;
+}
+
 export function AuthTransitionOverlay({ open, variant, title }: AuthTransitionOverlayProps) {
   const [mounted, setMounted] = useState(false);
   const [step, setStep] = useState(0);
-  const lines = STATUS_LINES[variant];
-  const heading = title ?? TITLES[variant];
+  const lines = linesFor(variant);
+  const heading = title ?? titleFor(variant);
 
   useEffect(() => {
     setMounted(true);
@@ -57,7 +65,8 @@ export function AuthTransitionOverlay({ open, variant, title }: AuthTransitionOv
 
   if (!open || !mounted) return null;
 
-  const message = lines[step] ?? lines[0];
+  const message =
+    lines.find((_, index) => index === step) ?? lines.find(() => true) ?? "";
 
   return createPortal(
     <div

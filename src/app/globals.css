@@ -210,7 +210,8 @@
 .sf-auth {
   --sf-panel: #1e2a78;
   --sf-input: #ffffff;
-  --sf-muted: #6b7280;
+  /* Darker than gray-500 so description / footer meet WCAG AA on white (F-27). */
+  --sf-muted: #4b5563;
   --sf-border: #e5e7eb;
 }
 

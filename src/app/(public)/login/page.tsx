@@ -5,13 +5,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { homeForRole, type SessionRole } from "@/client/session";
 import { resolveSessionFromToken, SESSION_COOKIE } from "@/server/auth/session";
-
-function safeNextPath(raw: string | undefined): string | null {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.includes("://")) {
-    return null;
-  }
-  return raw;
-}
+import { safeNextPath } from "@/shared/security/safe-next-path";
 
 export default async function LoginPage({
   searchParams,

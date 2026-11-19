@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from "react";
 import type { SessionRole } from "@/client/session";
 import { useSession } from "@/components/providers/SessionProvider";
 import { NotFoundView } from "@/components/errors/NotFoundView";
+import { loginRedirectUrl } from "@/shared/security/safe-next-path";
 
 type RequireRoleProps = {
   /** Roles allowed to see this area. */
@@ -24,7 +25,9 @@ export function RequireRole({ allowed, children }: RequireRoleProps) {
   useEffect(() => {
     if (status === "loading") return;
     if (status === "unauthenticated" || !user) {
-      router.replace("/login");
+      const next =
+        typeof window !== "undefined" ? window.location.pathname : null;
+      router.replace(loginRedirectUrl({ next }));
     }
   }, [router, status, user]);
 

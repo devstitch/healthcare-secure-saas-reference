@@ -18,8 +18,8 @@ test("H5-T6 logout in tab A triggers logout in tab B (Playwright two pages)", as
   await pageA.getByRole("button", { name: "Account menu" }).click();
   await pageA.getByRole("menuitem", { name: "Sign out" }).click();
 
-  await expect(pageA).toHaveURL(/\/login$/);
-  await expect(pageB).toHaveURL(/\/login$/, { timeout: 15_000 });
+  await expect(pageA).toHaveURL(/\/login(?:\?|$)/);
+  await expect(pageB).toHaveURL(/\/login(?:\?|$)/, { timeout: 15_000 });
 
   await context.close();
 });

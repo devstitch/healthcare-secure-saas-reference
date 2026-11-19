@@ -53,4 +53,8 @@ export interface PolicyCase {
 /** Request-scoped context computed server-side. */
 export interface PolicyCtx {
   activeBreakGlass: boolean;
+  /** ISO expiry when an active grant exists (admin case detail banner). */
+  breakGlassExpiresAt?: string;
+  /** Grant reason when an active grant exists (admin case detail banner). */
+  breakGlassReason?: string;
 }

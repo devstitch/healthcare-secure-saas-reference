@@ -5,6 +5,15 @@ import { describe, expect, it } from "vitest";
 const root = path.resolve(__dirname, "../..");
 
 describe("CI runs the Playwright suite (frontend review follow-up: e2e was silently skipped)", () => {
+  it("CI-WEB-T1 the web component suite runs in CI (F-26)", () => {
+    const ci = fs.readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8");
+    expect(ci).toMatch(/npm run test:web/);
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts["test:web"]).toMatch(/vitest run --project web/);
+  });
+
   it("CI-E2E-T1 the e2e step always runs Playwright and fails when no specs exist", () => {
     const ci = fs.readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8");
     const start = ci.indexOf("- name: Playwright e2e");

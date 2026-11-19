@@ -20,6 +20,7 @@ import {
   BreakGlassDialog,
   type BreakGlassStarted,
 } from "@/components/admin/BreakGlassDialog";
+import { ReopenCaseDialog } from "@/components/admin/ReopenCaseDialog";
 import { sfOutlineBtn, sfPrimaryBtn } from "@/components/cases/case-form-styles";
 import { CaseStatusBadge } from "@/components/cases/CaseStatusBadge";
 import { DocumentList } from "@/components/cases/DocumentList";
@@ -28,6 +29,10 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AdminCaseView, UserView } from "@/shared/types/dto";
+
+/** Break-glass button: darker orange for ≥4.5:1 contrast on white (F-27). */
+const BREAK_GLASS_BTN =
+  "rounded-[4px] border-[#9a3412]/45 text-[#9a3412] hover:bg-[#fff7f0]";
 
 function asAdminCase(c: CaseView): AdminCaseView | null {
   if (!c || typeof c !== "object") return null;
@@ -54,10 +59,12 @@ export function AdminCasesPanel({
   const [actionError, setActionError] = useState<string | null>(null);
   const [assignCaseId, setAssignCaseId] = useState<string | null>(null);
   const [breakGlassCaseId, setBreakGlassCaseId] = useState<string | null>(null);
+  const [reopenCaseId, setReopenCaseId] = useState<string | null>(null);
   const [activeGrant, setActiveGrant] = useState<BreakGlassStarted | null>(null);
   const [users, setUsers] = useState<UserView[]>([]);
   const assignBtnRef = useRef<HTMLButtonElement>(null);
   const breakGlassBtnRef = useRef<HTMLButtonElement>(null);
+  const reopenBtnRef = useRef<HTMLButtonElement>(null);
   const seededRef = useRef(Boolean(initialData));
   const router = useRouter();
 
@@ -113,13 +120,15 @@ export function AdminCasesPanel({
     }
   }
 
-  async function onReopenCase(caseId: string) {
+  async function onReopenCase(reason: string) {
+    if (!reopenCaseId) return;
     setActionError(null);
     try {
-      await transitionCase(caseId, { to: "IN_REVIEW", reason: "Admin reopen" });
+      await transitionCase(reopenCaseId, { to: "IN_REVIEW", reason });
       await load();
     } catch {
       setActionError("Something went wrong");
+      throw new Error("reopen_failed");
     }
   }
 
@@ -272,11 +281,12 @@ export function AdminCasesPanel({
                     ) : null}
                     {c.allowedActions.includes("transition:IN_REVIEW") ? (
                       <Button
+                        ref={reopenBtnRef}
                         type="button"
                         size="sm"
                         variant="outline"
                         className={sfOutlineBtn}
-                        onClick={() => void onReopenCase(c.id)}
+                        onClick={() => setReopenCaseId(c.id)}
                         data-testid="reopen-case"
                       >
                         Reopen
@@ -287,7 +297,7 @@ export function AdminCasesPanel({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="rounded-[4px] border-[#c45c26]/40 text-[#c45c26] hover:bg-[#fff7f0]"
+                      className={BREAK_GLASS_BTN}
                       onClick={() => setBreakGlassCaseId(c.id)}
                       data-testid="open-break-glass"
                     >
@@ -323,6 +333,14 @@ export function AdminCasesPanel({
           router.push(`/admin/cases/${grant.caseId}`);
         }}
         returnFocusRef={breakGlassBtnRef}
+      />
+
+      <ReopenCaseDialog
+        open={!!reopenCaseId}
+        caseId={reopenCaseId ?? ""}
+        onClose={() => setReopenCaseId(null)}
+        onConfirm={onReopenCase}
+        returnFocusRef={reopenBtnRef}
       />
     </div>
   );

@@ -75,7 +75,9 @@ describe("H5 mid-session 401", () => {
 
     await waitFor(() => {
       expect(getQueryClient().getQueryCache().getAll()).toHaveLength(0);
-      expect(replace).toHaveBeenCalledWith("/login?expired=1");
+      expect(replace).toHaveBeenCalled();
+      const dest = String(replace.mock.calls.find((c) => String(c[0]).startsWith("/login"))?.[0] ?? "");
+      expect(dest.startsWith("/login?expired=1")).toBe(true);
     });
   });
 });

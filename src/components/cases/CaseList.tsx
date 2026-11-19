@@ -52,7 +52,7 @@ export function CaseList({ initialData }: { initialData?: Paginated<CaseView> })
     initialData: page === 1 ? initialData : undefined,
   });
 
-  const items = query.data?.items ?? [];
+  const items = useMemo(() => query.data?.items ?? [], [query.data?.items]);
   const filtered = useMemo(() => {
     const q = queryText.trim().toLowerCase();
     return items.filter((item) => {
@@ -294,12 +294,14 @@ function StatCard({
   icon: typeof FolderOpen;
   tone: "primary" | "amber" | "blue" | "muted";
 }) {
-  const iconWrap = {
-    primary: "bg-[var(--sf-surface-high)] text-[var(--sf-blue)]",
-    amber: "bg-amber-50 text-amber-800",
-    blue: "bg-[var(--sf-surface)] text-[var(--sf-blue)]",
-    muted: "bg-[var(--sf-surface)] text-[var(--sf-muted)]",
-  }[tone];
+  let iconWrap = "bg-[var(--sf-surface)] text-[var(--sf-muted)]";
+  if (tone === "primary") {
+    iconWrap = "bg-[var(--sf-surface-high)] text-[var(--sf-blue)]";
+  } else if (tone === "amber") {
+    iconWrap = "bg-amber-50 text-amber-800";
+  } else if (tone === "blue") {
+    iconWrap = "bg-[var(--sf-surface)] text-[var(--sf-blue)]";
+  }
 
   return (
     <div className="flex items-center justify-between rounded-2xl border border-[var(--sf-border)] bg-white p-4 shadow-[0_1px_2px_rgba(12,95,252,0.04)]">

@@ -79,7 +79,7 @@ export function BreakGlassDialog({
         noValidate
         data-testid="break-glass-dialog"
       >
-        <div className="flex items-start gap-2 rounded-xl border border-[#c45c26]/25 bg-[#fff7f0]/90 px-3 py-2.5 text-sm text-[#8a3d14]">
+        <div className="flex items-start gap-2 rounded-xl border border-[#9a3412]/25 bg-[#fff7f0]/90 px-3 py-2.5 text-sm text-[#9a3412]">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <p data-testid="break-glass-warning">{WARNING}</p>
         </div>

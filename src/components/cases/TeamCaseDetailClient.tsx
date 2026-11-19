@@ -211,7 +211,7 @@ export function TeamCaseDetailClient({
             >
               Summary
             </h2>
-            <dl
+            <div
               className="mb-4 grid gap-3 text-sm sm:grid-cols-2"
               data-testid="team-case-summary"
             >
@@ -220,7 +220,7 @@ export function TeamCaseDetailClient({
               <div className="sm:col-span-2">
                 <Field label="Reason" value={caseData.reason} />
               </div>
-            </dl>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <MaskedField
                 label="Phone"
@@ -286,10 +286,10 @@ export function TeamCaseDetailClient({
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-[var(--sf-surface)]/70 px-3 py-2.5">
-      <dt className="mb-1 text-[0.6875rem] font-normal uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
+      <p className="mb-1 text-[0.6875rem] font-normal uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
         {label}
-      </dt>
-      <dd className="text-sm text-[var(--sf-ink)]">{value}</dd>
+      </p>
+      <p className="text-sm text-[var(--sf-ink)]">{value}</p>
     </div>
   );
 }

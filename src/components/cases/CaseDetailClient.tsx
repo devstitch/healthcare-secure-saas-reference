@@ -287,7 +287,7 @@ export function CaseDetailClient({
             >
               Summary
             </h2>
-            <dl className="grid gap-4 text-sm sm:grid-cols-2" data-testid="case-summary">
+            <div className="grid gap-4 text-sm sm:grid-cols-2" data-testid="case-summary">
               <Field icon={User} label="Full name" value={caseData.fullName} />
               <Field label="Date of birth" value={caseData.dateOfBirth} />
               <Field icon={Phone} label="Phone" value={caseData.phone} />
@@ -302,7 +302,7 @@ export function CaseDetailClient({
               <div className="sm:col-span-2">
                 <Field label="Reason" value={caseData.reason} />
               </div>
-            </dl>
+            </div>
           </section>
 
           {/* Timeline */}
@@ -358,13 +358,13 @@ function Field({
 }) {
   return (
     <div className="rounded-xl bg-[var(--sf-surface)]/70 px-3 py-2.5">
-      <dt className="mb-1 flex items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
+      <p className="mb-1 flex items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
         {Icon ? <Icon className="h-3.5 w-3.5 text-[var(--sf-blue)]" aria-hidden /> : null}
         {label}
-      </dt>
-      <dd className={mono ? "font-mono text-sm text-[var(--sf-ink)]" : "text-sm text-[var(--sf-ink)]"}>
+      </p>
+      <p className={mono ? "font-mono text-sm text-[var(--sf-ink)]" : "text-sm text-[var(--sf-ink)]"}>
         {value}
-      </dd>
+      </p>
     </div>
   );
 }

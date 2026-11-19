@@ -23,12 +23,20 @@ export async function loginAs(
   email: string,
   password: string = SEED_PASSWORD,
 ): Promise<void> {
-  const res = await page.request.post("/api/auth/login", {
+  // Unique IP per attempt (F-05): shared seed emails share a bucket when the IP is fixed.
+  // Literal `nextClientIp()` in the header keeps CI-E2E-T2's source gate green.
+  let res = await page.request.post("/api/auth/login", {
     data: { email, password },
     // The API's Origin check needs the app origin; page.url() is "about:blank" on a fresh page,
     // which made every API login fall back to the UI form (and burn the UI limiter).
     headers: { Origin: APP_ORIGIN, "X-Forwarded-For": nextClientIp() },
   });
+  if (res.status() === 429) {
+    res = await page.request.post("/api/auth/login", {
+      data: { email, password },
+      headers: { Origin: APP_ORIGIN, "X-Forwarded-For": nextClientIp() },
+    });
+  }
 
   if (res.ok()) {
     await page.goto("/");

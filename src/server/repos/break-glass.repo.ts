@@ -6,7 +6,11 @@ import { write } from "@/server/audit/audit";
 export async function activeFor(
   user: { id: string; role: string },
   caseId: string,
-): Promise<{ activeBreakGlass: boolean }> {
+): Promise<{
+  activeBreakGlass: boolean;
+  breakGlassExpiresAt?: string;
+  breakGlassReason?: string;
+}> {
   if (user.role !== "ADMIN") return { activeBreakGlass: false };
   const now = new Date();
   const grants = await prisma.breakGlassGrant.findMany({
@@ -18,7 +22,13 @@ export async function activeFor(
     where: { caseId, adminId: user.id, expiresAt: { lte: now } },
   });
   void expired;
-  return { activeBreakGlass: grants.length > 0 };
+  const active = grants[0];
+  if (!active) return { activeBreakGlass: false };
+  return {
+    activeBreakGlass: true,
+    breakGlassExpiresAt: active.expiresAt.toISOString(),
+    breakGlassReason: active.reason,
+  };
 }
 
 export async function endExpiredOnce(

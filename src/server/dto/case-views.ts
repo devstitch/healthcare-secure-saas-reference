@@ -109,6 +109,12 @@ export function toAdminView(
     assignedToId: c.assignedToId,
     documents: docMeta(c.documents ?? []),
     ...internalNotes(c.notes),
+    ...(bg && ctx?.breakGlassExpiresAt
+      ? {
+          breakGlassExpiresAt: ctx.breakGlassExpiresAt,
+          breakGlassReason: ctx.breakGlassReason ?? "",
+        }
+      : {}),
     allowedActions: allowedActionsFor(user, c, ctx),
   };
 }

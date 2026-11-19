@@ -11,13 +11,11 @@ export function authFieldErrorsFromZod(error: ZodError): AuthFieldErrors {
 
   for (const issue of error.issues) {
     const key = issue.path[0];
-    if (key !== "email" && key !== "password") continue;
-    if (out[key]) continue;
-
     if (key === "email") {
-      out.email = "Enter a valid email address";
+      if (!out.email) out.email = "Enter a valid email address";
       continue;
     }
+    if (key !== "password" || out.password) continue;
 
     if (issue.code === "too_small") {
       out.password = "Password must be at least 12 characters";

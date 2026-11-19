@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { Login } from "@/shared/schemas";
+import { safeNextPath } from "@/shared/security/safe-next-path";
 
 const GENERIC_LOGIN_ERROR = "Invalid email or password";
 
@@ -60,10 +61,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       publishSessionEstablished({ id: me.id, role: me.role, email: me.email });
       setPassword("");
       setEmail("");
-      const dest =
-        nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
-          ? nextPath
-          : homeForRole(me.role);
+      const dest = safeNextPath(nextPath) ?? homeForRole(me.role);
       router.push(dest);
       router.refresh();
       // Keep overlay up until navigation unmounts this form.

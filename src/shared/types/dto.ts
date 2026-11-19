@@ -53,6 +53,9 @@ export type AdminCaseView = {
   documents: DocumentMeta[];
   /** docs/06 §7 — present on case detail, absent on list rows. */
   internalNotes?: InternalNoteView[];
+  /** Active break-glass grant for this admin (detail only); drives banner + remask. */
+  breakGlassExpiresAt?: string;
+  breakGlassReason?: string;
   allowedActions: string[];
 };
 

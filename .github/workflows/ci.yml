@@ -154,6 +154,9 @@ jobs:
       - name: Unit + integration
         run: npm test
 
+      - name: Web component tests
+        run: npm run test:web
+
       - name: Security attack suite
         run: npm run test:security
 

@@ -55,7 +55,9 @@ describe("H5 session route guards", () => {
     );
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith("/login");
+      expect(replace).toHaveBeenCalled();
+      const dest = String(replace.mock.calls[0]?.[0] ?? "");
+      expect(dest.startsWith("/login")).toBe(true);
     });
     expect(screen.queryByRole("heading", { name: "My cases" })).not.toBeInTheDocument();
   });
@@ -105,7 +107,9 @@ describe("H5 session route guards", () => {
     );
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith("/login");
+      expect(replace).toHaveBeenCalled();
+      const dest = String(replace.mock.calls[0]?.[0] ?? "");
+      expect(dest.startsWith("/login")).toBe(true);
     });
     replace.mockClear();
 

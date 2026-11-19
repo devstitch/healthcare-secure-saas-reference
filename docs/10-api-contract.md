@@ -64,6 +64,23 @@ Path params = uuid only
   "allowedActions": ["reveal", "transition:INFO_REQUESTED", "transition:APPROVED", "transition:REJECTED", "download"]
 }
 
+// GET /api/cases/:id as Admin with an active break-glass grant (optional fields omitted when inactive)
+{
+  "id": "4f1c…",
+  "status": "IN_REVIEW",
+  "fullName": "Aria Testperson",
+  "dateOfBirth": "1990-04-12",
+  "phone": "+14155550147",
+  "address": { "line1": "1 Main St", "city": "Springfield", "country": "US" },
+  "nationalId": "•••• 4417",
+  "ownerId": "…",
+  "assignedToId": "…",
+  "documents": [{ "id": "9b2e…", "name": "id-scan.pdf", "sizeBytes": 182034, "scanStatus": "CLEAN" }],
+  "breakGlassExpiresAt": "2026-11-18T12:15:00.000Z",
+  "breakGlassReason": "Emergency review after escalation",
+  "allowedActions": ["reveal", "download", "assign", "close"]
+}
+
 // POST /api/cases/:id/reveal → 200
 { "field": "nationalId", "value": "AB-1234-4417" }   // Cache-Control: no-store
 

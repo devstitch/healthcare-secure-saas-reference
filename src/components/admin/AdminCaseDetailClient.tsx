@@ -15,6 +15,7 @@ import {
   BreakGlassDialog,
   type BreakGlassStarted,
 } from "@/components/admin/BreakGlassDialog";
+import { ReopenCaseDialog } from "@/components/admin/ReopenCaseDialog";
 import { sfOutlineBtn } from "@/components/cases/case-form-styles";
 import { CaseStatusBadge } from "@/components/cases/CaseStatusBadge";
 import { DocumentList } from "@/components/cases/DocumentList";
@@ -24,10 +25,24 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { AdminCaseView, UserView } from "@/shared/types/dto";
 
+/** Break-glass button: darker orange for ≥4.5:1 contrast on white (F-27). */
+const BREAK_GLASS_BTN =
+  "rounded-[4px] border-[#9a3412]/45 text-[#9a3412] hover:bg-[#fff7f0]";
+
 function asAdminCase(c: CaseView): AdminCaseView | null {
   if (!c || typeof c !== "object") return null;
   if (!("ownerId" in c)) return null;
   return c as AdminCaseView;
+}
+
+function grantFromCase(c: AdminCaseView | null): BreakGlassStarted | null {
+  if (!c?.breakGlassExpiresAt) return null;
+  if (Date.parse(c.breakGlassExpiresAt) <= Date.now()) return null;
+  return {
+    caseId: c.id,
+    reason: c.breakGlassReason ?? "Break-glass active",
+    expiresAt: c.breakGlassExpiresAt,
+  };
 }
 
 function addressDisplay(address: AdminCaseView["address"]): string {
@@ -58,13 +73,19 @@ export function AdminCaseDetailClient({
   const [users, setUsers] = useState<UserView[]>(initialUsers ?? []);
   const [actionError, setActionError] = useState<string | null>(null);
   const [breakGlassOpen, setBreakGlassOpen] = useState(false);
-  const [activeGrant, setActiveGrant] = useState<BreakGlassStarted | null>(null);
+  const [reopenOpen, setReopenOpen] = useState(false);
+  const [activeGrant, setActiveGrant] = useState<BreakGlassStarted | null>(() =>
+    grantFromCase(initialCase ? asAdminCase(initialCase) : null),
+  );
   const [busy, setBusy] = useState(false);
   const breakGlassBtnRef = useRef<HTMLButtonElement>(null);
+  const reopenBtnRef = useRef<HTMLButtonElement>(null);
   const seededRef = useRef(Boolean(initialCase));
 
   const applyCase = useCallback((c: CaseView) => {
-    setCaseData(asAdminCase(c));
+    const admin = asAdminCase(c);
+    setCaseData(admin);
+    setActiveGrant(grantFromCase(admin));
   }, []);
 
   const load = useCallback(async () => {
@@ -103,14 +124,15 @@ export function AdminCaseDetailClient({
     await load();
   }, [load]);
 
-  async function onReopen() {
+  async function onReopen(reason: string) {
     setActionError(null);
     setBusy(true);
     try {
-      await transitionCase(caseId, { to: "IN_REVIEW", reason: "Admin reopen" });
+      await transitionCase(caseId, { to: "IN_REVIEW", reason });
       await load();
     } catch {
       setActionError("Something went wrong");
+      throw new Error("reopen_failed");
     } finally {
       setBusy(false);
     }
@@ -179,12 +201,13 @@ export function AdminCaseDetailClient({
             <div className="flex flex-wrap gap-2">
               {canReopen ? (
                 <Button
+                  ref={reopenBtnRef}
                   type="button"
                   size="sm"
                   variant="outline"
                   className={sfOutlineBtn}
                   disabled={busy}
-                  onClick={() => void onReopen()}
+                  onClick={() => setReopenOpen(true)}
                   data-testid="reopen-case"
                 >
                   Reopen
@@ -195,7 +218,7 @@ export function AdminCaseDetailClient({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="rounded-[4px] border-[#c45c26]/40 text-[#c45c26] hover:bg-[#fff7f0]"
+                className={BREAK_GLASS_BTN}
                 onClick={() => setBreakGlassOpen(true)}
                 data-testid="open-break-glass"
               >
@@ -224,7 +247,7 @@ export function AdminCaseDetailClient({
           >
             Summary
           </h2>
-          <dl
+          <div
             className="mb-4 grid gap-3 text-sm sm:grid-cols-2"
             data-testid="admin-case-summary"
           >
@@ -233,7 +256,7 @@ export function AdminCaseDetailClient({
             <div className="sm:col-span-2">
               <Field label="Reason" value={caseData.reason} />
             </div>
-          </dl>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <MaskedField
               label="Phone"
@@ -294,6 +317,14 @@ export function AdminCaseDetailClient({
         }}
         returnFocusRef={breakGlassBtnRef}
       />
+
+      <ReopenCaseDialog
+        open={reopenOpen}
+        caseId={caseId}
+        onClose={() => setReopenOpen(false)}
+        onConfirm={onReopen}
+        returnFocusRef={reopenBtnRef}
+      />
     </main>
   );
 }
@@ -301,10 +332,10 @@ export function AdminCaseDetailClient({
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-[var(--sf-surface)]/70 px-3 py-2.5">
-      <dt className="mb-1 text-[0.6875rem] font-normal uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
+      <p className="mb-1 text-[0.6875rem] font-normal uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
         {label}
-      </dt>
-      <dd className="text-sm text-[var(--sf-ink)]">{value}</dd>
+      </p>
+      <p className="text-sm text-[var(--sf-ink)]">{value}</p>
     </div>
   );
 }

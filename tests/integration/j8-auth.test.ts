@@ -303,6 +303,9 @@ describe("J8 authentication & sessions", () => {
       cookies: async () => ({
         get: () => undefined,
       }),
+      headers: async () => ({
+        get: () => null,
+      }),
     }));
     const { getSessionUser } = await import("@/server/auth/get-session-user");
     await expect(getSessionUser()).rejects.toThrow(/REDIRECT:\/login\?expired=1/);

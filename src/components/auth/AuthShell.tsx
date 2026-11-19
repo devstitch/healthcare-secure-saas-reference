@@ -36,7 +36,8 @@ export function AuthShell({
   panelBody = "SecureFlow is the safest place for regulated client onboarding and document intake. Get started today.",
   panelImage = "sign_in",
 }: AuthShellProps) {
-  const panelSrc = PANEL_SRC[panelImage];
+  const panelSrc =
+    panelImage === "sign_up" ? PANEL_SRC.sign_up : PANEL_SRC.sign_in;
 
   return (
     <div className="sf-auth relative min-h-screen overflow-x-clip bg-[var(--sf-panel)] text-[var(--sf-ink)] antialiased [font-family:var(--font-home-body),system-ui,sans-serif]">
