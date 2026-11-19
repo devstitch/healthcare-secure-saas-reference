@@ -101,6 +101,9 @@ test.describe("H15 happy path (real API)", () => {
     await page.getByTestId("reveal-reason").fill("Verify identity against uploaded ID scan");
     await page.getByTestId("reveal-form").getByRole("button", { name: "Reveal", exact: true }).click();
     await expect(page.getByText("TEST-E2E-4417")).toBeVisible({ timeout: 15_000 });
+    // F-05: close the reveal modal before Approve (dialog blocks the transition panel).
+    await page.getByRole("button", { name: "Hide now" }).click();
+    await expect(page.getByTestId("reveal-dialog")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Approve" }).click();
     await page.getByLabel("Approval reason").fill(
