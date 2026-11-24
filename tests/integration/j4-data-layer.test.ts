@@ -2,6 +2,22 @@ import { execFileSync } from "node:child_process";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyTestEnv } from "../helpers/test-env";
+import { decrypt } from "@/server/crypto";
+
+/** Same invocation as package.json "prisma.seed" (react-server makes `server-only` a no-op). */
+const SEED_ARGS = ["--conditions=react-server", "--import", "tsx", "prisma/seed.ts"];
+const SEED_PW = process.env.SEED_PASSWORD ?? "Seed-local-test-12!";
+
+/** Runs the seed and returns { status, output } instead of throwing. */
+function runSeed(env: NodeJS.ProcessEnv): { status: number; output: string } {
+  try {
+    const output = execFileSync(process.execPath, SEED_ARGS, { cwd: process.cwd(), env, encoding: "utf8" });
+    return { status: 0, output };
+  } catch (error) {
+    const e = error as { status?: number; stdout?: string; stderr?: string };
+    return { status: e.status ?? 1, output: `${e.stdout ?? ""}${e.stderr ?? ""}` };
+  }
+}
 
 applyTestEnv();
 
@@ -84,7 +100,7 @@ describe("J4 data layer", () => {
     let failed = false;
     let output = "";
     try {
-      execFileSync(process.execPath, ["--import", "tsx", "prisma/seed.ts"], {
+      execFileSync(process.execPath, SEED_ARGS, {
         cwd: process.cwd(),
         env: { ...process.env, NODE_ENV: "production", DATABASE_URL: migratorUrl },
         encoding: "utf8",
@@ -101,7 +117,7 @@ describe("J4 data layer", () => {
   it(
     "J4-T7 seeded emails end with @example.test and IDs start with TEST-",
     async () => {
-      const output = execFileSync(process.execPath, ["--import", "tsx", "prisma/seed.ts"], {
+      const output = execFileSync(process.execPath, SEED_ARGS, {
         cwd: process.cwd(),
         env: {
           ...process.env,
@@ -126,4 +142,68 @@ describe("J4 data layer", () => {
     },
     60_000,
   );
+
+  it("J4-T8 (FE F-24) seeded national IDs are real AES-256-GCM ciphertext that decrypts with AAD = case id", async () => {
+    await withClient(migratorUrl, async (c) => {
+      const rows = await c.query<{ id: string; nationalIdEnc: string; nationalIdLast4: string }>(
+        `SELECT id, "nationalIdEnc", "nationalIdLast4" FROM "Case"`,
+      );
+      expect(rows.rows.length).toBeGreaterThanOrEqual(8);
+      for (const r of rows.rows) {
+        expect(r.nationalIdEnc).toMatch(/^v1:/);
+        expect(r.nationalIdEnc).not.toMatch(/:seed:/);
+        const plain = decrypt(r.nationalIdEnc, r.id);
+        expect(plain).toMatch(/^TEST-\d{4}-\d{4}$/);
+        expect(plain.slice(-4)).toBe(r.nationalIdLast4);
+      }
+    });
+  });
+
+  it("J4-T9 (FE F-23) seed without SEED_PASSWORD refuses BEFORE touching the database", async () => {
+    const before = await withClient(migratorUrl, (c) => c.query(`SELECT count(*)::int AS n FROM "User"`));
+    const audit = await withClient(migratorUrl, async (c) => {
+      await c.query(
+        `INSERT INTO "AuditEvent" (id, action, "resourceType", outcome, "requestId") VALUES ($1, 'AUTH_LOGOUT', 'user', 'ALLOW', 'j4-t9')`,
+        [crypto.randomUUID()],
+      );
+      return (await c.query(`SELECT count(*)::int AS n FROM "AuditEvent"`)).rows[0].n as number;
+    });
+    const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: "test", DATABASE_MIGRATOR_URL: migratorUrl };
+    delete env.SEED_PASSWORD;
+    const res = runSeed(env);
+    expect(res.status).not.toBe(0);
+    expect(res.output).toMatch(/SEED_PASSWORD must be set/);
+    await withClient(migratorUrl, async (c) => {
+      expect((await c.query(`SELECT count(*)::int AS n FROM "User"`)).rows[0].n).toBe(before.rows[0].n);
+      expect((await c.query(`SELECT count(*)::int AS n FROM "AuditEvent"`)).rows[0].n).toBe(audit);
+    });
+  });
+
+  it("J4-T10 (FE F-23) seed refuses a database whose name does not end in _dev/_test, and NODE_ENV other than development/test", () => {
+    const prodLike = migratorUrl.replace(/\/[^/?]+(\?|$)/, "/secureflow$1");
+    const wrongDb = runSeed({ ...process.env, NODE_ENV: "test", SEED_PASSWORD: SEED_PW, DATABASE_MIGRATOR_URL: prodLike });
+    expect(wrongDb.status).not.toBe(0);
+    expect(wrongDb.output).toMatch(/must end in "_dev" or "_test"/);
+
+    // NODE_ENV is typed as development|production|test; "staging" is the point of this check.
+    const stagingEnv = { ...process.env, NODE_ENV: "staging", SEED_PASSWORD: SEED_PW, DATABASE_MIGRATOR_URL: migratorUrl };
+    const staging = runSeed(stagingEnv as unknown as NodeJS.ProcessEnv);
+    expect(staging.status).not.toBe(0);
+    expect(staging.output).toMatch(/NODE_ENV must be "development" or "test"/);
+  });
+
+  it("J4-T11 (FE F-23) in development the seed never deletes existing data or audit history", async () => {
+    const counts = async () =>
+      withClient(migratorUrl, async (c) => ({
+        users: (await c.query(`SELECT count(*)::int AS n FROM "User"`)).rows[0].n as number,
+        audit: (await c.query(`SELECT count(*)::int AS n FROM "AuditEvent"`)).rows[0].n as number,
+      }));
+    const before = await counts();
+    expect(before.users).toBeGreaterThan(0);
+    // The test database name ends in _test, which the development guard also accepts.
+    const res = runSeed({ ...process.env, NODE_ENV: "development", SEED_PASSWORD: SEED_PW, DATABASE_MIGRATOR_URL: migratorUrl });
+    expect(res.status).not.toBe(0);
+    expect(res.output).toMatch(/already has users/);
+    expect(await counts()).toEqual(before);
+  });
 });

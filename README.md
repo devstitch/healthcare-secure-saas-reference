@@ -72,6 +72,12 @@ Full stack with the production image instead of `next dev`: run steps 1–4, the
 If Postgres was first started with different passwords, the roles already exist with the old
 ones: `docker compose down -v` (deletes local data) and start again from step 3.
 
+The local database is `secureflow_dev` (the seed only runs against databases whose name ends in
+`_dev` or `_test`). If your `.env` or Docker volume still uses the old `secureflow` name, update
+`DATABASE_URL` / `DATABASE_MIGRATOR_URL` from `.env.example`, then `docker compose down -v` and
+start again from step 3. In development the seed fills an empty database only; it never deletes
+existing data or audit history.
+
 ### Tests
 
 ```bash

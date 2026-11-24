@@ -79,7 +79,7 @@
     "vitest": "^3.2.4"
   },
   "prisma": {
-    "seed": "npx tsx prisma/seed.ts"
+    "seed": "npx tsx --conditions=react-server prisma/seed.ts"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,

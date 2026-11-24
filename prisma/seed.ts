@@ -1,21 +1,51 @@
 import { PrismaClient, Role, Status, ScanStatus } from "@prisma/client";
 import { faker } from "@faker-js/faker";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { hash, argon2id } from "argon2";
+// Real field encryption (F-24): the same AES-256-GCM + AAD=caseId path the app uses, so seeded
+// national IDs can be revealed. The module imports "server-only"; the seed runs with
+// `--conditions=react-server` (package.json "prisma.seed"), which makes that import a no-op.
+import { encrypt } from "../src/server/crypto/field-crypto";
 
 /**
- * Seed refuses production. Passwords printed once in development/test only.
- * Passwords are Argon2id (same params as src/server/auth/password.ts).
+ * Synthetic seed data — development and test databases only.
+ *
+ * Every guard runs BEFORE the first database call (F-23):
+ *  1. NODE_ENV must be exactly "development" or "test" (production and unset are refused).
+ *  2. SEED_PASSWORD must be set (>= 12 chars) — no committed or default password (F-07).
+ *  3. The target database name must end in "_dev" or "_test".
+ * Data is only wiped (including the append-only AuditEvent table) when NODE_ENV=test. In
+ * development the seed refuses to touch a database that already has users, so it never deletes
+ * audit history outside tests.
+ * Passwords are Argon2id (same params as src/server/auth/password.ts) and are never printed.
  */
-if (process.env.NODE_ENV === "production") {
-  console.error("Seed refuses to run when NODE_ENV=production");
+function refuse(message: string): never {
+  console.error(`Seed refused: ${message}`);
   process.exit(1);
 }
 
-const databaseUrl =
-  process.env.DATABASE_MIGRATOR_URL ??
-  process.env.DATABASE_URL ??
-  "postgresql://sf_migrator:test-migrator@127.0.0.1:5433/secureflow_test";
+const mode = process.env.NODE_ENV;
+if (mode === "production") refuse("it never runs when NODE_ENV=production");
+if (mode !== "development" && mode !== "test") {
+  refuse(`NODE_ENV must be "development" or "test" (got ${mode ? `"${mode}"` : "nothing"})`);
+}
+
+const password = process.env.SEED_PASSWORD;
+if (!password || password.length < 12) {
+  refuse("SEED_PASSWORD must be set (min 12 characters) before seeding");
+}
+
+const databaseUrl = process.env.DATABASE_MIGRATOR_URL ?? process.env.DATABASE_URL;
+if (!databaseUrl) refuse("DATABASE_MIGRATOR_URL (or DATABASE_URL) is not set");
+let databaseName = "";
+try {
+  databaseName = decodeURIComponent(new URL(databaseUrl).pathname.replace(/^\//, ""));
+} catch {
+  refuse("the database URL is not a valid URL");
+}
+if (!/_(dev|test)$/.test(databaseName)) {
+  refuse(`the database name must end in "_dev" or "_test" (got "${databaseName}")`);
+}
 
 const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
 
@@ -35,22 +65,25 @@ function nationalId(): string {
 async function main() {
   faker.seed(42);
 
-  await prisma.auditEvent.deleteMany();
-  await prisma.document.deleteMany();
-  await prisma.caseNote.deleteMany();
-  await prisma.statusChange.deleteMany();
-  await prisma.breakGlassGrant.deleteMany();
-  await prisma.session.deleteMany();
-  await prisma.case.deleteMany();
-  await prisma.user.deleteMany();
-
-  // F-07: SEED_PASSWORD is mandatory — never fall back to a committed/default secret.
-  const password = process.env.SEED_PASSWORD;
-  if (!password || password.length < 12) {
-    console.error("SEED_PASSWORD must be set (min 12 characters) before seeding");
-    process.exit(1);
+  if (mode === "test") {
+    // Test databases are disposable: full reset, children before parents.
+    await prisma.auditEvent.deleteMany();
+    await prisma.document.deleteMany();
+    await prisma.caseNote.deleteMany();
+    await prisma.statusChange.deleteMany();
+    await prisma.breakGlassGrant.deleteMany();
+    await prisma.session.deleteMany();
+    await prisma.case.deleteMany();
+    await prisma.user.deleteMany();
+  } else if ((await prisma.user.count()) > 0) {
+    // Development: never delete existing data or audit history.
+    await prisma.$disconnect();
+    refuse(
+      `"${databaseName}" already has users. To start over, reset the local stack (docker compose down -v) and migrate again.`,
+    );
   }
-  const passwordHash = await hashPassword(password);
+
+  const passwordHash = await hashPassword(password!);
 
   const customerA = await prisma.user.create({
     data: {
@@ -91,8 +124,10 @@ async function main() {
   const statuses = Object.values(Status);
   for (const status of statuses) {
     const nid = nationalId();
+    const caseId = randomUUID();
     await prisma.case.create({
       data: {
+        id: caseId,
         ownerId: customerA.id,
         assignedToId: status === Status.DRAFT ? null : teamT1.id,
         status,
@@ -100,7 +135,7 @@ async function main() {
         dateOfBirth: faker.date.birthdate({ min: 18, max: 80, mode: "age" }),
         phone: "+15555550100",
         address: { line1: "1 Test St", city: "Springfield", country: "US" },
-        nationalIdEnc: `v1:seed:${createHash("sha256").update(nid).digest("base64")}:tag`,
+        nationalIdEnc: encrypt(nid, caseId),
         nationalIdLast4: nid.slice(-4),
         reason: "Synthetic seed case",
         documents: {
@@ -120,15 +155,17 @@ async function main() {
 
   // One case for customer B (isolation fixture)
   const nidB = nationalId();
+  const caseBId = randomUUID();
   await prisma.case.create({
     data: {
+      id: caseBId,
       ownerId: customerB.id,
       status: Status.DRAFT,
       fullName: faker.person.fullName(),
       dateOfBirth: faker.date.birthdate({ min: 18, max: 80, mode: "age" }),
       phone: "+15555550101",
       address: { line1: "2 Test St", city: "Shelbyville", country: "US" },
-      nationalIdEnc: `v1:seed:${createHash("sha256").update(nidB).digest("base64")}:tag`,
+      nationalIdEnc: encrypt(nidB, caseBId),
       nationalIdLast4: nidB.slice(-4),
       reason: "Customer B seed case",
     },
@@ -137,7 +174,7 @@ async function main() {
   void teamT2;
   void adminX;
 
-  if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
+  {
     // Never print the password (CodeQL js/clear-text-logging): it is whatever SEED_PASSWORD holds.
     console.log("Seeded synthetic users (sign in with the SEED_PASSWORD you set):");
     console.log("  customer.a@example.test / customer.b@example.test");
