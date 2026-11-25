@@ -229,7 +229,7 @@ describe("H3-T7 no storage writes", () => {
         return jsonResponse(200, {
           id: "11111111-1111-4111-8111-111111111111",
           email: "a@example.test",
-          role: "CUSTOMER",
+          role: "PATIENT",
         });
       }
       if (url.includes("/logout")) {

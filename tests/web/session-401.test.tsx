@@ -46,7 +46,7 @@ describe("H5 mid-session 401", () => {
         return jsonResponse(200, {
           id: "u1",
           email: "a@example.test",
-          role: "CUSTOMER",
+          role: "PATIENT",
         });
       }
       return jsonResponse(404, { error: { code: "NOT_FOUND", message: "x", requestId: "r" } });

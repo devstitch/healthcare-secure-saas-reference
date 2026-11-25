@@ -1,11 +1,29 @@
 import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
+import { getEnv } from "@/server/config/env";
 import { prisma } from "@/server/db/prisma";
+import { write } from "@/server/audit/audit";
 
 export const SESSION_COOKIE = "sf_session";
 export const ABSOLUTE_TTL_MS = 8 * 60 * 60 * 1000;
+/** @deprecated Prefer idleTimeoutMsForRole — default patient idle (30 min). */
 export const IDLE_TTL_MS = 30 * 60 * 1000;
+export const STEP_UP_TTL_MS = 5 * 60 * 1000;
+
+export const WORKFORCE_ROLES = ["FRONT_DESK", "CLINICIAN", "ADMIN", "PRIVACY_OFFICER"] as const;
+
+export function isWorkforceRole(role: string): boolean {
+  return (WORKFORCE_ROLES as readonly string[]).includes(role);
+}
+
+export function idleTimeoutMsForRole(role: string): number {
+  const env = getEnv();
+  const minutes = isWorkforceRole(role)
+    ? env.STAFF_IDLE_TIMEOUT_MIN
+    : env.PATIENT_IDLE_TIMEOUT_MIN;
+  return minutes * 60 * 1000;
+}
 
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -20,6 +38,7 @@ export async function createSession(input: {
   ip?: string | null;
   userAgent?: string | null;
   now?: Date;
+  mfaCompletedAt?: Date | null;
 }): Promise<{ token: string; expiresAt: Date }> {
   const now = input.now ?? new Date();
   const token = mintSessionToken();
@@ -31,6 +50,7 @@ export async function createSession(input: {
       tokenHash,
       expiresAt,
       lastSeenAt: now,
+      mfaCompletedAt: input.mfaCompletedAt ?? null,
       ip: input.ip ?? null,
       userAgent: input.userAgent ?? null,
     },
@@ -44,6 +64,7 @@ export async function rotateSession(input: {
   ip?: string | null;
   userAgent?: string | null;
   now?: Date;
+  mfaCompletedAt?: Date | null;
 }): Promise<{ token: string; expiresAt: Date }> {
   if (input.previousTokenHash) {
     await prisma.session.deleteMany({ where: { tokenHash: input.previousTokenHash } });
@@ -63,7 +84,7 @@ export type ResolvedSession = {
   user: {
     id: string;
     email: string;
-    role: "CUSTOMER" | "TEAM" | "ADMIN";
+    role: "PATIENT" | "FRONT_DESK" | "CLINICIAN" | "ADMIN" | "PRIVACY_OFFICER";
     isActive: boolean;
   };
   session: {
@@ -71,11 +92,13 @@ export type ResolvedSession = {
     tokenHash: string;
     expiresAt: Date;
     lastSeenAt: Date;
+    mfaCompletedAt: Date | null;
+    stepUpAt: Date | null;
   };
 };
 
 /**
- * Validate token: hash → session → absolute + idle expiry + user.isActive.
+ * Validate token: hash → session → absolute + role idle expiry + user.isActive.
  * Touches lastSeenAt on success.
  */
 export async function resolveSessionFromToken(
@@ -93,8 +116,21 @@ export async function resolveSessionFromToken(
     await prisma.session.deleteMany({ where: { id: session.id } });
     return null;
   }
-  if (now.getTime() - session.lastSeenAt.getTime() > IDLE_TTL_MS) {
-    await prisma.session.deleteMany({ where: { id: session.id } });
+  const idleMs = idleTimeoutMsForRole(session.user.role);
+  if (now.getTime() - session.lastSeenAt.getTime() > idleMs) {
+    await prisma.$transaction(async (tx) => {
+      await tx.session.deleteMany({ where: { id: session.id } });
+      await write(tx, {
+        actorId: session.user.id,
+        actorRole: session.user.role,
+        action: "AUTH_SESSION_EXPIRED",
+        resourceType: "session",
+        resourceId: session.id,
+        outcome: "DENY",
+        reason: "idle_timeout",
+        requestId: crypto.randomUUID(),
+      });
+    });
     return null;
   }
   if (!session.user.isActive) {
@@ -116,6 +152,8 @@ export async function resolveSessionFromToken(
       tokenHash: session.tokenHash,
       expiresAt: session.expiresAt,
       lastSeenAt: now,
+      mfaCompletedAt: session.mfaCompletedAt,
+      stepUpAt: session.stepUpAt,
     },
   };
 }

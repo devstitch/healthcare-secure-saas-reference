@@ -4,6 +4,6 @@ import { AppShell } from "@/components/layout/AppShell";
 
 export default async function CustomerLayout({ children }: { children: ReactNode }) {
   const user = await getSessionUser();
-  requireRole(user, ["CUSTOMER"]);
+  requireRole(user, ["PATIENT"]);
   return <AppShell>{children}</AppShell>;
 }

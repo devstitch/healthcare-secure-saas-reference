@@ -27,10 +27,10 @@ export function createSecurityPrisma(): PrismaClient {
 }
 
 export async function seedFixtureUsers(prisma: PrismaClient): Promise<FixtureUsers> {
-  const customerA = (await ensureUser(prisma, { email: "a@sec.example.test", role: "CUSTOMER" })).user;
-  const customerB = (await ensureUser(prisma, { email: "b@sec.example.test", role: "CUSTOMER" })).user;
-  const teamT1 = (await ensureUser(prisma, { email: "t1@sec.example.test", role: "TEAM" })).user;
-  const teamT2 = (await ensureUser(prisma, { email: "t2@sec.example.test", role: "TEAM" })).user;
+  const customerA = (await ensureUser(prisma, { email: "a@sec.example.test", role: "PATIENT" })).user;
+  const customerB = (await ensureUser(prisma, { email: "b@sec.example.test", role: "PATIENT" })).user;
+  const teamT1 = (await ensureUser(prisma, { email: "t1@sec.example.test", role: "CLINICIAN" })).user;
+  const teamT2 = (await ensureUser(prisma, { email: "t2@sec.example.test", role: "CLINICIAN" })).user;
   const adminX = (await ensureUser(prisma, { email: "admin@sec.example.test", role: "ADMIN" })).user;
   return { customerA, customerB, teamT1, teamT2, adminX };
 }
@@ -114,7 +114,6 @@ export function setupSecurityFixtures() {
     await prisma.document.deleteMany();
     await prisma.caseNote.deleteMany();
     await prisma.statusChange.deleteMany();
-    await prisma.breakGlassGrant.deleteMany();
     await prisma.session.deleteMany();
     await prisma.case.deleteMany();
   });

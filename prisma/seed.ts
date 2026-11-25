@@ -1,4 +1,4 @@
-import { PrismaClient, Role, Status, ScanStatus } from "@prisma/client";
+import { PrismaClient, Role, Status, ScanStatus, DocumentCategory } from "@prisma/client";
 import { faker } from "@faker-js/faker";
 import { createHash, randomUUID } from "node:crypto";
 import { hash, argon2id } from "argon2";
@@ -62,16 +62,177 @@ function nationalId(): string {
   return `TEST-${faker.string.numeric(4)}-${faker.string.numeric(4)}`;
 }
 
+const APPOINTMENT_STATUSES = [
+  "REQUESTED",
+  "SCHEDULED",
+  "CHECKED_IN",
+  "COMPLETED",
+  "CANCELLED",
+  "NO_SHOW",
+] as const;
+
+const INTAKE_STATUSES = ["DRAFT", "SUBMITTED", "REVIEWED"] as const;
+
+function canonicalClinical(medications: string): string {
+  return JSON.stringify({
+    allergies: "none recorded",
+    history: "synthetic history",
+    medications,
+    reason: "synthetic visit",
+    symptoms: "synthetic symptoms",
+  });
+}
+
+/** Healthcare personas from docs/healthcare/13 §4. Synthetic only. */
+async function seedHealthcare(passwordHash: string): Promise<void> {
+  const account = (email: string, role: Role, displayName: string) =>
+    prisma.user.create({ data: { email, passwordHash, role, displayName } });
+
+  const ptAUser = await account("pt-a@example.test", Role.PATIENT, "PT-A");
+  const ptBUser = await account("pt-b@example.test", Role.PATIENT, "PT-B");
+  const ptCUser = await account("pt-c@example.test", Role.PATIENT, "PT-C");
+  const fd1 = await account("fd-1@example.test", Role.FRONT_DESK, "FD-1");
+  const cl1 = await account("cl-1@example.test", Role.CLINICIAN, "CL-1");
+  const cl2 = await account("cl-2@example.test", Role.CLINICIAN, "CL-2");
+  const ad1 = await account("ad-1@example.test", Role.ADMIN, "AD-1");
+  await account("po-1@example.test", Role.PRIVACY_OFFICER, "PO-1");
+
+  const personas = [
+    {
+      userId: ptAUser.id,
+      mrn: "MRN-TEST-000001",
+      legalName: "PHI-CANARY-NAME",
+      email: "pt-a@example.test",
+      phone: "+15555550196",
+    },
+    {
+      userId: ptBUser.id,
+      mrn: "MRN-TEST-000002",
+      legalName: "PT-B Synthetic",
+      email: "pt-b@example.test",
+      phone: "+15555550197",
+    },
+    {
+      userId: ptCUser.id,
+      mrn: "MRN-CANARY-000001",
+      legalName: "PT-C Synthetic",
+      email: "pt-c@example.test",
+      phone: "+15555550198",
+    },
+  ];
+
+  const patients = [];
+  for (const p of personas) {
+    const id = randomUUID();
+    const memberId = `TEST-INS-${p.mrn.slice(-4)}`;
+    patients.push(
+      await prisma.patient.create({
+        data: {
+          id,
+          mrn: p.mrn,
+          userId: p.userId,
+          legalName: p.legalName,
+          dateOfBirth: new Date("1990-01-15T00:00:00.000Z"),
+          phone: p.phone,
+          email: p.email,
+          address: { line1: "1 Synthetic Road", city: "Springfield", country: "US" },
+          insuranceMemberIdEnc: encrypt(memberId, id),
+          insuranceMemberIdLast4: memberId.slice(-4),
+          emergencyContactEnc: encrypt(
+            JSON.stringify({ name: "Synthetic Contact", phone: "+15555550199" }),
+            id,
+          ),
+          status: "ACTIVE",
+        },
+      }),
+    );
+  }
+
+  const [ptA, ptB, ptC] = patients;
+  await prisma.careTeamMember.createMany({
+    data: [
+      { patientId: ptA!.id, staffUserId: cl1.id, relation: "TREATING", assignedById: ad1.id },
+      { patientId: ptB!.id, staffUserId: cl1.id, relation: "TREATING", assignedById: ad1.id },
+      { patientId: ptC!.id, staffUserId: cl2.id, relation: "TREATING", assignedById: ad1.id },
+    ],
+  });
+
+  const appointments = [];
+  for (const [index, status] of APPOINTMENT_STATUSES.entries()) {
+    appointments.push(
+      await prisma.appointment.create({
+        data: {
+          patientId: ptA!.id,
+          clinicianId: cl1.id,
+          scheduledAt: new Date(Date.UTC(2026, 0, 10 + index, 15, 0, 0)),
+          durationMin: 30,
+          visitType: "FOLLOW_UP",
+          status,
+        },
+      }),
+    );
+  }
+
+  for (const [index, status] of INTAKE_STATUSES.entries()) {
+    const id = randomUUID();
+    const appointment = appointments[index]!;
+    const clinical = canonicalClinical(index === 1 ? "PHI-CANARY-MED-7731" : "synthetic-med");
+    await prisma.intakeForm.create({
+      data: {
+        id,
+        patientId: ptA!.id,
+        appointmentId: appointment.id,
+        versionNo: 1,
+        status,
+        clinicalEnc: encrypt(clinical, id),
+        contentHash: createHash("sha256").update(clinical).digest("hex"),
+        submittedAt: status === "DRAFT" ? null : new Date(),
+        reviewedById: status === "REVIEWED" ? cl1.id : null,
+        reviewedAt: status === "REVIEWED" ? new Date() : null,
+      },
+    });
+  }
+
+  await prisma.clinicalDocument.createMany({
+    data: Object.values(DocumentCategory).map((category) => ({
+      patientId: ptA!.id,
+      category,
+      storageKey: `patients/${ptA!.id}/${category}/${randomUUID()}`,
+      sha256: createHash("sha256").update(category).digest("hex"),
+      sizeBytes: 128,
+      mimeType: "application/pdf",
+      originalNameSanitised: "synthetic.pdf",
+      scanStatus: "CLEAN",
+      uploadedById: category === "LAB_RESULT" ? cl1.id : ptAUser.id,
+      sharedWithPatient: false,
+    })),
+  });
+
+  void fd1;
+  void ptBUser;
+  void ptCUser;
+}
+
 async function main() {
   faker.seed(42);
 
   if (mode === "test") {
     // Test databases are disposable: full reset, children before parents.
     await prisma.auditEvent.deleteMany();
+    await prisma.vendorDisclosure.deleteMany();
+    await prisma.aiSummary.deleteMany();
+    await prisma.clinicalDocument.deleteMany();
+    await prisma.clinicalNote.deleteMany({ where: { amendsId: { not: null } } });
+    await prisma.clinicalNote.deleteMany();
+    await prisma.intakeForm.deleteMany({ where: { supersedesId: { not: null } } });
+    await prisma.intakeForm.deleteMany();
+    await prisma.appointment.deleteMany();
+    await prisma.emergencyAccessGrant.deleteMany();
+    await prisma.careTeamMember.deleteMany();
+    await prisma.patient.deleteMany();
     await prisma.document.deleteMany();
     await prisma.caseNote.deleteMany();
     await prisma.statusChange.deleteMany();
-    await prisma.breakGlassGrant.deleteMany();
     await prisma.session.deleteMany();
     await prisma.case.deleteMany();
     await prisma.user.deleteMany();
@@ -89,28 +250,32 @@ async function main() {
     data: {
       email: "customer.a@example.test",
       passwordHash,
-      role: Role.CUSTOMER,
+      role: Role.PATIENT,
+      displayName: "Customer A",
     },
   });
   const customerB = await prisma.user.create({
     data: {
       email: "customer.b@example.test",
       passwordHash,
-      role: Role.CUSTOMER,
+      role: Role.PATIENT,
+      displayName: "Customer B",
     },
   });
   const teamT1 = await prisma.user.create({
     data: {
       email: "team.t1@example.test",
       passwordHash,
-      role: Role.TEAM,
+      role: Role.CLINICIAN,
+      displayName: "Team T1",
     },
   });
   const teamT2 = await prisma.user.create({
     data: {
       email: "team.t2@example.test",
       passwordHash,
-      role: Role.TEAM,
+      role: Role.CLINICIAN,
+      displayName: "Team T2",
     },
   });
   const adminX = await prisma.user.create({
@@ -118,6 +283,7 @@ async function main() {
       email: "admin.x@example.test",
       passwordHash,
       role: Role.ADMIN,
+      displayName: "Admin X",
     },
   });
 
@@ -174,12 +340,17 @@ async function main() {
   void teamT2;
   void adminX;
 
+  await seedHealthcare(passwordHash);
+
   {
     // Never print the password (CodeQL js/clear-text-logging): it is whatever SEED_PASSWORD holds.
     console.log("Seeded synthetic users (sign in with the SEED_PASSWORD you set):");
     console.log("  customer.a@example.test / customer.b@example.test");
     console.log("  team.t1@example.test / team.t2@example.test");
     console.log("  admin.x@example.test");
+    console.log("  pt-a@example.test / pt-b@example.test / pt-c@example.test");
+    console.log("  fd-1@example.test / cl-1@example.test / cl-2@example.test");
+    console.log("  ad-1@example.test / po-1@example.test");
     console.log(`  sample national ID format: ${nationalId()}`);
   }
 }

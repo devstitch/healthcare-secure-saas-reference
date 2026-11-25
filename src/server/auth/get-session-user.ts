@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import type { SessionUser } from "@/server/http/with-api";
 import { loginRedirectUrl } from "@/shared/security/safe-next-path";
-import { resolveSessionFromToken, SESSION_COOKIE } from "./session";
+import { isWorkforceRole, resolveSessionFromToken, SESSION_COOKIE } from "./session";
 
 /** The signed-in user, or null (no redirect). For layouts that render for everyone. */
 export async function getOptionalSessionUser(now = new Date()): Promise<SessionUser | null> {
@@ -17,6 +17,9 @@ export async function getOptionalSessionUser(now = new Date()): Promise<SessionU
     email: resolved.user.email,
     role: resolved.user.role,
     isActive: resolved.user.isActive,
+    mfaCompletedAt: resolved.session.mfaCompletedAt,
+    stepUpAt: resolved.session.stepUpAt,
+    sessionId: resolved.session.id,
   };
 }
 
@@ -26,12 +29,15 @@ export async function getSessionUser(now = new Date()): Promise<SessionUser> {
     const pathname = (await headers()).get("x-pathname");
     redirect(loginRedirectUrl({ expired: true, next: pathname }));
   }
+  if (isWorkforceRole(user.role) && !user.mfaCompletedAt) {
+    redirect("/mfa");
+  }
   return user;
 }
 
 export function requireRole(
   user: SessionUser,
-  roles: Array<"CUSTOMER" | "TEAM" | "ADMIN">,
+  roles: Array<"PATIENT" | "FRONT_DESK" | "CLINICIAN" | "ADMIN" | "PRIVACY_OFFICER">,
 ): SessionUser {
   if (!roles.includes(user.role)) {
     notFound();

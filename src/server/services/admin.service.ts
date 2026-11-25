@@ -40,7 +40,7 @@ export async function assignCase(
   const c = await prisma.case.findUnique({ where: { id: caseId } });
   if (!c) throw new NotFoundError();
   const assignee = await prisma.user.findUnique({ where: { id: assigneeId } });
-  if (!assignee || assignee.role !== "TEAM" || !assignee.isActive) {
+  if (!assignee || assignee.role !== "CLINICIAN" || !assignee.isActive) {
     throw new ValidationFailedError([{ path: "assigneeId", issue: "must_be_active_team" }]);
   }
   await prisma.$transaction(async (tx) => {

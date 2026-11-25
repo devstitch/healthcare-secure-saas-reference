@@ -1,10 +1,19 @@
 import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "@/server/auth/password";
-import { SESSION_COOKIE, createSession } from "@/server/auth/session";
+import {
+  SESSION_COOKIE,
+  createSession,
+  hashToken,
+  isWorkforceRole,
+} from "@/server/auth/session";
 import { POST as loginPost } from "@/app/api/auth/login/route";
 import { callRoute } from "./call-route";
 
 export const ORIGIN = "http://localhost:3000";
+
+const prisma = new PrismaClient({
+  datasources: { db: { url: process.env.DATABASE_MIGRATOR_URL ?? process.env.DATABASE_URL } },
+});
 
 export function cookieHeader(token: string): string {
   return `${SESSION_COOKIE}=${encodeURIComponent(token)}`;
@@ -18,28 +27,49 @@ export function tokenFromSetCookie(res: Response): string {
 }
 
 export async function ensureUser(
-  prisma: PrismaClient,
-  input: { email: string; role: "CUSTOMER" | "TEAM" | "ADMIN"; password?: string },
+  prismaClient: PrismaClient,
+  input: {
+    email: string;
+    role: "PATIENT" | "FRONT_DESK" | "CLINICIAN" | "ADMIN" | "PRIVACY_OFFICER";
+    password?: string;
+  },
 ) {
   const password = input.password ?? "CorrectHorseBattery!";
-  const existing = await prisma.user.findUnique({ where: { email: input.email } });
+  const existing = await prismaClient.user.findUnique({ where: { email: input.email } });
   if (existing) {
     return { user: existing, password };
   }
-  const user = await prisma.user.create({
+  const user = await prismaClient.user.create({
     data: {
       email: input.email,
       passwordHash: await hashPassword(password),
       role: input.role,
+      displayName: input.email.split("@")[0] ?? "user",
     },
   });
   return { user, password };
 }
 
+/** Mark the session MFA-complete so Week 1 suites can call PHI routes. */
+async function completeMfaForToken(token: string): Promise<void> {
+  const session = await prisma.session.findUnique({
+    where: { tokenHash: hashToken(token) },
+    include: { user: true },
+  });
+  if (!session) return;
+  if (!isWorkforceRole(session.user.role)) return;
+  await prisma.session.update({
+    where: { id: session.id },
+    data: { mfaCompletedAt: new Date() },
+  });
+}
+
 export async function loginAs(
   email: string,
   password = "CorrectHorseBattery!",
+  opts: { completeMfa?: boolean } = {},
 ): Promise<{ token: string; cookie: string }> {
+  const completeMfa = opts.completeMfa !== false;
   const res = await callRoute(loginPost, {
     method: "POST",
     headers: { "content-type": "application/json", origin: ORIGIN },
@@ -49,10 +79,18 @@ export async function loginAs(
     throw new Error(`login failed: ${res.status} ${await res.text()}`);
   }
   const token = tokenFromSetCookie(res);
+  if (completeMfa) await completeMfaForToken(token);
   return { token, cookie: cookieHeader(token) };
 }
 
-export async function sessionFor(userId: string): Promise<{ token: string; cookie: string }> {
-  const { token } = await createSession({ userId });
+export async function sessionFor(
+  userId: string,
+  opts: { completeMfa?: boolean } = {},
+): Promise<{ token: string; cookie: string }> {
+  const completeMfa = opts.completeMfa !== false;
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const mfaCompletedAt =
+    completeMfa || !user || !isWorkforceRole(user.role) ? new Date() : null;
+  const { token } = await createSession({ userId, mfaCompletedAt });
   return { token, cookie: cookieHeader(token) };
 }

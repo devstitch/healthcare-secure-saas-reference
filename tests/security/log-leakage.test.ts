@@ -26,7 +26,7 @@ describe("AC log leakage", () => {
     try {
       await ensureUser(fx.prisma, {
         email: CANARY_EMAIL,
-        role: "CUSTOMER",
+        role: "PATIENT",
         password: "CorrectHorseBattery!",
       });
 

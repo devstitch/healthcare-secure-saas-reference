@@ -8,9 +8,21 @@ datasource db {
 }
 
 enum Role {
-  CUSTOMER
-  TEAM
+  PATIENT
+  FRONT_DESK
+  CLINICIAN
   ADMIN
+  PRIVACY_OFFICER
+}
+
+enum DocumentCategory {
+  ID_CARD
+  INSURANCE_CARD
+  LAB_RESULT
+  REFERRAL
+  IMAGING_REPORT
+  CONSENT
+  OTHER_CLINICAL
 }
 
 enum Status {
@@ -53,35 +65,91 @@ enum AuditAction {
   USER_ROLE_CHANGED
   USER_DEACTIVATED
   ACCESS_DENIED
+  MFA_ENROLLED
+  MFA_CHALLENGE_FAILED
+  MFA_RESET
+  STEP_UP_SUCCESS
+  AUTH_SESSION_EXPIRED
+  /// Healthcare PHI access (docs/healthcare/06 §1)
+  PHI_VIEWED
+  PHI_LISTED
+  PATIENT_SEARCHED
+  INSURANCE_REVEALED
+  ACCESS_REPORT_VIEWED
+  PATIENT_CREATED
+  PATIENT_UPDATED
+  APPOINTMENT_CREATED
+  APPOINTMENT_UPDATED
+  APPOINTMENT_STATUS_CHANGED
+  INTAKE_CREATED
+  INTAKE_UPDATED
+  INTAKE_SUBMITTED
+  INTAKE_REVIEWED
+  INTAKE_AMENDED
+  NOTE_CREATED
+  NOTE_AMENDED
+  DOCUMENT_VIEWED
+  DOCUMENT_DOWNLOADED
+  DOCUMENT_SHARED
+  DOCUMENT_UNSHARED
+  DOCUMENT_INTEGRITY_FAILED
+  CARE_TEAM_ASSIGNED
+  CARE_TEAM_REMOVED
+  EMERGENCY_ACCESS_STARTED
+  EMERGENCY_ACCESS_ENDED
+  EMERGENCY_ACCESS_REVIEWED
+  VENDOR_DISCLOSURE
+  VENDOR_DISCLOSURE_BLOCKED
+  AI_SUMMARY_ACCEPTED
+  AI_SUMMARY_REJECTED
+  RECORD_RETENTION_DELETED
+  LEGAL_HOLD_SET
+  LEGAL_HOLD_RELEASED
 }
 
 model User {
-  id           String    @id @default(uuid()) /// Public
-  email        String    @unique /// PII, lower-cased
-  passwordHash String /// Secret (Argon2id)
-  role         Role /// Internal
-  isActive     Boolean   @default(true) /// Internal
-  createdAt    DateTime  @default(now()) /// Internal
-  lastLoginAt  DateTime? /// Internal
+  id                 String    @id @default(uuid()) /// Public
+  email              String    @unique /// PII, lower-cased
+  passwordHash       String /// Secret (Argon2id)
+  role               Role /// Internal
+  isActive           Boolean   @default(true) /// Internal
+  displayName        String    @default("") /// PHI when it names a patient; synthetic in seed
+  mfaSecretEnc       String? /// Secret (AES-256-GCM)
+  mfaEnabledAt       DateTime? /// Internal
+  recoveryCodeHashes String[]  @default([]) /// Secret (Argon2id)
+  createdAt          DateTime  @default(now()) /// Internal
+  lastLoginAt        DateTime? /// Internal
 
-  sessions          Session[]
-  ownedCases        Case[]            @relation("CaseOwner")
-  assignedCases     Case[]            @relation("CaseAssignee")
-  notes             CaseNote[]
-  statusChanges     StatusChange[]
-  breakGlassGrants  BreakGlassGrant[]
-  uploadedDocuments Document[]
-  auditEvents       AuditEvent[]
+  sessions              Session[]
+  ownedCases            Case[]               @relation("CaseOwner")
+  assignedCases         Case[]               @relation("CaseAssignee")
+  notes                 CaseNote[]
+  statusChanges         StatusChange[]
+  uploadedDocuments     Document[]
+  auditEvents           AuditEvent[]
+  patientProfile        Patient?             @relation("PatientAccount")
+  careTeamMemberships   CareTeamMember[]     @relation("CareTeamStaff")
+  careTeamAssignments   CareTeamMember[]     @relation("CareTeamAssigner")
+  clinicianAppointments Appointment[]        @relation("AppointmentClinician")
+  reviewedIntakes       IntakeForm[]         @relation("IntakeReviewer")
+  clinicalNotes         ClinicalNote[]       @relation("NoteAuthor")
+  uploadedClinicalDocs  ClinicalDocument[]   @relation("ClinicalDocUploader")
+  requestedSummaries    AiSummary[]          @relation("SummaryRequester")
+  decidedSummaries      AiSummary[]          @relation("SummaryDecider")
+  emergencyGrants       EmergencyAccessGrant[] @relation("EmergencyGrantee")
+  reviewedEmergency     EmergencyAccessGrant[] @relation("EmergencyReviewer")
 }
 
 model Session {
-  id         String   @id @default(uuid()) /// Internal
-  userId     String /// Internal
-  tokenHash  String   @unique /// Secret (SHA-256 of token)
-  expiresAt  DateTime /// Internal
-  lastSeenAt DateTime /// Internal
-  ip         String? /// Internal
-  userAgent  String? /// Internal
+  id              String    @id @default(uuid()) /// Internal
+  userId          String /// Internal
+  tokenHash       String    @unique /// Secret (SHA-256 of token)
+  expiresAt       DateTime /// Internal
+  lastSeenAt      DateTime /// Internal
+  mfaCompletedAt  DateTime? /// Internal — null until workforce MFA challenge
+  stepUpAt        DateTime? /// Internal — password+TOTP within 5 min
+  ip              String? /// Internal
+  userAgent       String? /// Internal
 
   user User @relation(fields: [userId], references: [id])
 }
@@ -103,10 +171,9 @@ model Case {
 
   owner       User              @relation("CaseOwner", fields: [ownerId], references: [id])
   assignee    User?             @relation("CaseAssignee", fields: [assignedToId], references: [id])
-  notes       CaseNote[]
+  notes         CaseNote[]
   statusHistory StatusChange[]
-  documents   Document[]
-  breakGlass  BreakGlassGrant[]
+  documents     Document[]
 
   @@index([ownerId])
   @@index([assignedToId])
@@ -136,18 +203,6 @@ model StatusChange {
   actor User @relation(fields: [actorId], references: [id])
 }
 
-model BreakGlassGrant {
-  id        String   @id @default(uuid()) /// Internal
-  caseId    String /// Internal
-  adminId   String /// Internal
-  reason    String /// Internal
-  expiresAt DateTime /// Internal
-  createdAt DateTime @default(now()) /// Internal
-
-  case  Case @relation(fields: [caseId], references: [id])
-  admin User @relation(fields: [adminId], references: [id])
-}
-
 model Document {
   id                    String     @id @default(uuid()) /// Public
   caseId                String /// Internal
@@ -166,6 +221,203 @@ model Document {
   @@index([caseId])
 }
 
+/// Healthcare root. Week 1 Case rows are not converted into patients (ADR-006).
+model Patient {
+  id                     String   @id @default(uuid())
+  mrn                    String   @unique
+  userId                 String?  @unique
+  legalName              String
+  dateOfBirth            DateTime
+  phone                  String?
+  email                  String?
+  address                Json?
+  insuranceMemberIdEnc   String?
+  insuranceMemberIdLast4 String?
+  emergencyContactEnc    String?
+  legalHold              Boolean  @default(false)
+  legalHoldReason        String?
+  status                 String   @default("ACTIVE")
+  version                Int      @default(1)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  user            User?                  @relation("PatientAccount", fields: [userId], references: [id], onDelete: Restrict)
+  careTeam        CareTeamMember[]
+  appointments    Appointment[]
+  intakes         IntakeForm[]
+  notes           ClinicalNote[]
+  documents       ClinicalDocument[]
+  summaries       AiSummary[]
+  emergencyGrants EmergencyAccessGrant[]
+  disclosures     VendorDisclosure[]
+  auditEvents     AuditEvent[]
+
+  @@index([legalName])
+}
+
+model CareTeamMember {
+  id           String    @id @default(uuid())
+  patientId    String
+  staffUserId  String
+  relation     String
+  active       Boolean   @default(true)
+  startsAt     DateTime  @default(now())
+  endsAt       DateTime?
+  assignedById String
+  createdAt    DateTime  @default(now())
+
+  patient    Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  staff      User    @relation("CareTeamStaff", fields: [staffUserId], references: [id], onDelete: Restrict)
+  assignedBy User    @relation("CareTeamAssigner", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  // One active row per pair is a partial unique index in the J16 migration.
+  @@index([patientId, staffUserId])
+  @@index([staffUserId])
+}
+
+model Appointment {
+  id          String   @id @default(uuid())
+  patientId   String
+  clinicianId String
+  scheduledAt DateTime
+  durationMin Int
+  visitType   String
+  status      String
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  patient   Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  clinician User         @relation("AppointmentClinician", fields: [clinicianId], references: [id], onDelete: Restrict)
+  intakes   IntakeForm[]
+
+  @@index([patientId])
+  @@index([clinicianId])
+}
+
+model IntakeForm {
+  id            String    @id @default(uuid())
+  patientId     String
+  appointmentId String
+  versionNo     Int
+  status        String
+  clinicalEnc   String
+  contentHash   String
+  supersedesId  String?
+  submittedAt   DateTime?
+  reviewedById  String?
+  reviewedAt    DateTime?
+  amendReason   String?
+  createdAt     DateTime  @default(now())
+
+  patient      Patient            @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  appointment  Appointment        @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  supersedes   IntakeForm?        @relation("IntakeSupersedes", fields: [supersedesId], references: [id], onDelete: Restrict)
+  supersededBy IntakeForm[]       @relation("IntakeSupersedes")
+  reviewer     User?              @relation("IntakeReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  summaries    AiSummary[]
+  disclosures  VendorDisclosure[]
+
+  @@index([patientId])
+  @@index([appointmentId])
+}
+
+model ClinicalNote {
+  id        String   @id @default(uuid())
+  patientId String
+  authorId  String
+  bodyEnc   String
+  amendsId  String?
+  createdAt DateTime @default(now())
+
+  patient   Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  author    User           @relation("NoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  amends    ClinicalNote?  @relation("NoteAmends", fields: [amendsId], references: [id], onDelete: Restrict)
+  amendedBy ClinicalNote[] @relation("NoteAmends")
+
+  @@index([patientId])
+}
+
+model ClinicalDocument {
+  id                    String           @id @default(uuid())
+  patientId             String
+  category              DocumentCategory
+  storageKey            String           @unique
+  sha256                String
+  sizeBytes             Int
+  mimeType              String
+  originalNameSanitised String
+  scanStatus            String
+  uploadedById          String
+  sharedWithPatient     Boolean          @default(false)
+  createdAt             DateTime         @default(now())
+
+  patient    Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  uploadedBy User    @relation("ClinicalDocUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([patientId])
+  @@index([patientId, category])
+}
+
+model AiSummary {
+  id            String    @id @default(uuid())
+  intakeId      String
+  patientId     String
+  summaryEnc    String
+  vendor        String
+  status        String
+  requestedById String
+  decidedById   String?
+  createdAt     DateTime  @default(now())
+  decidedAt     DateTime?
+
+  intake      IntakeForm @relation(fields: [intakeId], references: [id], onDelete: Restrict)
+  patient     Patient    @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  requestedBy User       @relation("SummaryRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedBy   User?      @relation("SummaryDecider", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([intakeId])
+  @@index([patientId])
+}
+
+model EmergencyAccessGrant {
+  id           String    @id @default(uuid())
+  userId       String
+  patientId    String
+  reason       String
+  expiresAt    DateTime
+  reviewStatus String    @default("PENDING")
+  reviewedById String?
+  reviewNotes  String?
+  createdAt    DateTime  @default(now())
+
+  user       User    @relation("EmergencyGrantee", fields: [userId], references: [id], onDelete: Restrict)
+  patient    Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  reviewedBy User?   @relation("EmergencyReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@index([userId, patientId])
+  @@index([patientId])
+}
+
+model VendorDisclosure {
+  id           String   @id @default(uuid())
+  vendor       String
+  purpose      String
+  patientId    String?
+  intakeId     String?
+  fieldsSent   String[]
+  payloadHash  String
+  baaReference String
+  status       String
+  requestId    String
+  createdAt    DateTime @default(now())
+
+  patient Patient?    @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  intake  IntakeForm? @relation(fields: [intakeId], references: [id], onDelete: Restrict)
+
+  @@index([patientId])
+}
+
 model AuditEvent {
   id           String      @id @default(uuid()) /// Internal
   at           DateTime    @default(now()) /// Internal
@@ -174,13 +426,43 @@ model AuditEvent {
   action       AuditAction /// Internal
   resourceType String /// Internal
   resourceId   String? /// Internal
+  patientId    String? /// Internal — set on PHI events (J20 writes the chain)
   outcome      Outcome /// Internal
+  emergency    Boolean     @default(false) /// Internal
   reason       String? /// Internal
+  sections     String[]    @default([]) /// Internal
+  fieldNames   String[]    @default([]) /// Internal
   ip           String? /// Internal
   requestId    String /// Internal
+  prevHash     String? /// Internal — hash chain filled in J20
+  hash         String?     @unique /// Internal
 
-  actor User? @relation(fields: [actorId], references: [id])
+  actor   User?    @relation(fields: [actorId], references: [id])
+  patient Patient? @relation(fields: [patientId], references: [id], onDelete: SetNull)
 
   @@index([resourceType, resourceId])
   @@index([at])
+  @@index([patientId, at])
+  @@index([actorId, at])
+}
+
+model AlertEvent {
+  id      String   @id @default(uuid())
+  rule    String
+  actorId String?
+  detail  String
+  at      DateTime @default(now())
+
+  @@index([at])
+  @@index([rule])
+}
+
+model DeletionRecord {
+  id        String   @id @default(uuid())
+  batchId   String
+  patientId String
+  counts    Json
+  at        DateTime @default(now())
+
+  @@index([batchId])
 }

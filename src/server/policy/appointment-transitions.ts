@@ -1,0 +1,78 @@
+import "server-only";
+
+import type { SessionUser } from "@/server/http/with-api";
+
+export type AppointmentStatus =
+  | "REQUESTED"
+  | "SCHEDULED"
+  | "CHECKED_IN"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "NO_SHOW";
+
+export type AppointmentAction = "SCHEDULE" | "CHECK_IN" | "COMPLETE" | "CANCEL" | "NO_SHOW";
+
+const TABLE: Record<
+  AppointmentAction,
+  { from: AppointmentStatus[]; to: AppointmentStatus; roles: SessionUser["role"][] }
+> = {
+  SCHEDULE: {
+    from: ["REQUESTED"],
+    to: "SCHEDULED",
+    roles: ["FRONT_DESK"],
+  },
+  CHECK_IN: {
+    from: ["SCHEDULED"],
+    to: "CHECKED_IN",
+    roles: ["FRONT_DESK"],
+  },
+  COMPLETE: {
+    from: ["CHECKED_IN"],
+    to: "COMPLETED",
+    roles: ["CLINICIAN"],
+  },
+  CANCEL: {
+    from: ["REQUESTED", "SCHEDULED"],
+    to: "CANCELLED",
+    roles: ["FRONT_DESK", "PATIENT"],
+  },
+  NO_SHOW: {
+    from: ["SCHEDULED"],
+    to: "NO_SHOW",
+    roles: ["FRONT_DESK"],
+  },
+};
+
+export function nextAppointmentStatus(
+  status: AppointmentStatus,
+  action: AppointmentAction,
+  role: SessionUser["role"],
+): AppointmentStatus | null {
+  const rule = TABLE[action];
+  if (!rule) return null;
+  if (!rule.roles.includes(role)) return null;
+  if (!rule.from.includes(status)) return null;
+  return rule.to;
+}
+
+export function allTransitionPairs(): Array<{
+  action: AppointmentAction;
+  from: AppointmentStatus;
+  to: AppointmentStatus;
+  roles: SessionUser["role"][];
+}> {
+  const out: Array<{
+    action: AppointmentAction;
+    from: AppointmentStatus;
+    to: AppointmentStatus;
+    roles: SessionUser["role"][];
+  }> = [];
+  for (const [action, rule] of Object.entries(TABLE) as Array<
+    [AppointmentAction, (typeof TABLE)[AppointmentAction]]
+  >) {
+    for (const from of rule.from) {
+      out.push({ action, from, to: rule.to, roles: rule.roles });
+    }
+  }
+  return out;
+}

@@ -75,7 +75,7 @@ export type AuditEventView = {
 export type UserView = {
   id: string;
   email: string;
-  role: "CUSTOMER" | "TEAM" | "ADMIN";
+  role: "PATIENT" | "FRONT_DESK" | "CLINICIAN" | "ADMIN" | "PRIVACY_OFFICER";
   isActive: boolean;
   createdAt: string;
   lastLoginAt: string | null;

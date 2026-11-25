@@ -1,5 +1,11 @@
 export { Login, Register, type LoginInput, type RegisterInput } from "./auth";
 export {
+  MfaCode,
+  StepUp,
+  type MfaCodeInput,
+  type StepUpInput,
+} from "./mfa";
+export {
   IdParam,
   Pagination,
   RoleEnum,
@@ -28,3 +34,5 @@ export {
   type UpdateCaseInput,
   type UpdateUserInput,
 } from "./case";
+export * from "./healthcare";
+

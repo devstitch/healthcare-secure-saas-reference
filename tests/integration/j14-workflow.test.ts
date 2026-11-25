@@ -67,10 +67,10 @@ describe("J14 workflow, admin, retention, RLS", () => {
         encoding: "utf8",
       },
     );
-    customerA = (await ensureUser(prisma, { email: "a@j14.example.test", role: "CUSTOMER" })).user;
-    customerB = (await ensureUser(prisma, { email: "b@j14.example.test", role: "CUSTOMER" })).user;
-    teamT1 = (await ensureUser(prisma, { email: "t1@j14.example.test", role: "TEAM" })).user;
-    teamT2 = (await ensureUser(prisma, { email: "t2@j14.example.test", role: "TEAM" })).user;
+    customerA = (await ensureUser(prisma, { email: "a@j14.example.test", role: "PATIENT" })).user;
+    customerB = (await ensureUser(prisma, { email: "b@j14.example.test", role: "PATIENT" })).user;
+    teamT1 = (await ensureUser(prisma, { email: "t1@j14.example.test", role: "CLINICIAN" })).user;
+    teamT2 = (await ensureUser(prisma, { email: "t2@j14.example.test", role: "CLINICIAN" })).user;
     adminX = (await ensureUser(prisma, { email: "admin@j14.example.test", role: "ADMIN" })).user;
   }, 60_000);
 
@@ -85,7 +85,6 @@ describe("J14 workflow, admin, retention, RLS", () => {
     await prisma.document.deleteMany();
     await prisma.statusChange.deleteMany();
     await prisma.caseNote.deleteMany();
-    await prisma.breakGlassGrant.deleteMany();
     await prisma.session.deleteMany();
     await prisma.case.deleteMany();
   });
@@ -256,7 +255,7 @@ describe("J14 workflow, admin, retention, RLS", () => {
       url: `http://localhost:3000/api/admin/users/${adminX.id}`,
       headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
       params: { id: adminX.id },
-      body: JSON.stringify({ role: "CUSTOMER" }),
+      body: JSON.stringify({ role: "PATIENT" }),
     });
     expect(res.status).toBe(403);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: adminX.id } })).role).toBe(before);
@@ -280,7 +279,7 @@ describe("J14 workflow, admin, retention, RLS", () => {
     expect(
       await prisma.auditEvent.findFirst({ where: { action: "USER_ROLE_CHANGED" } }),
     ).toBeTruthy();
-    await prisma.user.update({ where: { id: teamT1.id }, data: { role: "TEAM" } });
+    await prisma.user.update({ where: { id: teamT1.id }, data: { role: "CLINICIAN" } });
   });
 
   it("J14-T10 /api/admin/users never returns passwordHash", async () => {
@@ -507,7 +506,7 @@ describe("J14 workflow, admin, retention, RLS", () => {
       try {
         await client.query("BEGIN");
         await client.query(`SELECT set_config('app.user_id', $1, true)`, [customerA.id]);
-        await client.query(`SELECT set_config('app.role', $1, true)`, ["CUSTOMER"]);
+        await client.query(`SELECT set_config('app.role', $1, true)`, ["PATIENT"]);
         const rows = await client.query<{ id: string }>(`SELECT id FROM "Case"`);
         await client.query("COMMIT");
         const ids = rows.rows.map((r) => r.id);

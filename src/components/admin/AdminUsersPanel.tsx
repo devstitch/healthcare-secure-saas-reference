@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { UserView } from "@/shared/types/dto";
 
-const ROLES = ["CUSTOMER", "TEAM", "ADMIN"] as const;
+const ROLES = ["PATIENT", "FRONT_DESK", "CLINICIAN", "ADMIN", "PRIVACY_OFFICER"] as const;
 
 export function AdminUsersPanel({ initialItems }: { initialItems?: UserView[] }) {
   const { user: me } = useSession();

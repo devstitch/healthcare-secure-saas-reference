@@ -20,7 +20,7 @@ import {
   resetKeyringForTests,
   setKeyringForTests,
 } from "@/server/crypto";
-import { getEnv, resetEnvCache } from "@/server/config/env";
+import { resetEnvCache } from "@/server/config/env";
 
 const root = path.resolve(__dirname, "../..");
 
@@ -55,7 +55,7 @@ describe("J10 schemas & field encryption", () => {
         reason: "Incident response requires full access now",
       }).success,
     ).toBe(true);
-    expect(UpdateUser.safeParse({ role: "TEAM" }).success).toBe(true);
+    expect(UpdateUser.safeParse({ role: "CLINICIAN" }).success).toBe(true);
     expect(Login.safeParse({ email: "a@example.test", password: "CorrectHorse1!" }).success).toBe(
       true,
     );
@@ -139,18 +139,24 @@ describe("J10 schemas & field encryption", () => {
 
   it("J10-T11 v1 value still decrypts after the current version becomes v2", () => {
     const caseId = "11111111-1111-4111-8111-111111111111";
-    const v1Key = Buffer.from(getEnv().FIELD_ENCRYPTION_KEY, "base64");
+    const v1Key = Buffer.alloc(32, 7);
+    const v2Key = Buffer.alloc(32, 9);
+    process.env.FIELD_ENCRYPTION_KEYRING = JSON.stringify({
+      v1: v1Key.toString("base64"),
+      v2: v2Key.toString("base64"),
+    });
+    process.env.FIELD_ENCRYPTION_KEY_VERSION = "v1";
+    process.env.AUDIT_SEARCH_HMAC_KEY = v1Key.toString("base64");
+    resetEnvCache();
     const ct = encrypt("LEGACY", caseId);
     expect(ct.startsWith("v1:")).toBe(true);
 
     process.env.FIELD_ENCRYPTION_KEY_VERSION = "v2";
-    process.env.FIELD_ENCRYPTION_KEY = Buffer.alloc(32, 9).toString("base64");
     resetEnvCache();
     setKeyringForTests({ v1: v1Key });
     expect(decrypt(ct, caseId)).toBe("LEGACY");
 
     process.env.FIELD_ENCRYPTION_KEY_VERSION = "v1";
-    process.env.FIELD_ENCRYPTION_KEY = v1Key.toString("base64");
     resetEnvCache();
   });
 

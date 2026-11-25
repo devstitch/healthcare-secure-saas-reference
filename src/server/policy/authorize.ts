@@ -83,7 +83,7 @@ export async function denyAccess(
 }
 
 export function listWhereFor(user: SessionUser): Record<string, string> | object {
-  if (user.role === "CUSTOMER") return { ownerId: user.id };
-  if (user.role === "TEAM") return { assignedToId: user.id };
+  if (user.role === "PATIENT") return { ownerId: user.id };
+  if (user.role === "CLINICIAN") return { assignedToId: user.id };
   return {};
 }

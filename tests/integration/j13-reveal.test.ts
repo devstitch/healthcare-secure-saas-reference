@@ -27,10 +27,10 @@ describe("J13 reveal & break-glass", () => {
 
   beforeAll(async () => {
     await prisma.$connect();
-    customerA = (await ensureUser(prisma, { email: "a@j13.example.test", role: "CUSTOMER" })).user;
-    customerB = (await ensureUser(prisma, { email: "b@j13.example.test", role: "CUSTOMER" })).user;
-    teamT1 = (await ensureUser(prisma, { email: "t1@j13.example.test", role: "TEAM" })).user;
-    teamT2 = (await ensureUser(prisma, { email: "t2@j13.example.test", role: "TEAM" })).user;
+    customerA = (await ensureUser(prisma, { email: "a@j13.example.test", role: "PATIENT" })).user;
+    customerB = (await ensureUser(prisma, { email: "b@j13.example.test", role: "PATIENT" })).user;
+    teamT1 = (await ensureUser(prisma, { email: "t1@j13.example.test", role: "CLINICIAN" })).user;
+    teamT2 = (await ensureUser(prisma, { email: "t2@j13.example.test", role: "CLINICIAN" })).user;
     adminX = (await ensureUser(prisma, { email: "admin@j13.example.test", role: "ADMIN" })).user;
   });
 
@@ -44,7 +44,6 @@ describe("J13 reveal & break-glass", () => {
     await prisma.document.deleteMany();
     await prisma.statusChange.deleteMany();
     await prisma.caseNote.deleteMany();
-    await prisma.breakGlassGrant.deleteMany();
     await prisma.session.deleteMany();
     await prisma.case.deleteMany();
   });
@@ -165,7 +164,7 @@ describe("J13 reveal & break-glass", () => {
     expect(dl.status).toBe(403);
   });
 
-  it("J13-T6 ADMIN with grant → allowed; both audited", async () => {
+  it("J13-T6 (ADR-007) ADMIN break-glass is retired → 403; reveal stays denied", async () => {
     const c = await makeCase(customerA.id, teamT1.id);
     const { cookie } = await loginAs(adminX.email);
     const bg = await callRoute(breakGlassPost, {
@@ -176,35 +175,7 @@ describe("J13 reveal & break-glass", () => {
         reason: "Incident response requires full access now",
       }),
     });
-    expect(bg.status).toBe(201);
-    const reveal = await callRoute(revealPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/reveal`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ field: "nationalId", reason: "Need to verify identity" }),
-    });
-    expect(reveal.status).toBe(200);
-    expect((await reveal.json()).value).toBe(NID);
-    expect(await prisma.auditEvent.count({ where: { action: "BREAK_GLASS_STARTED" } })).toBe(1);
-    expect(await prisma.auditEvent.count({ where: { action: "FIELD_REVEALED" } })).toBe(1);
-  });
-
-  it("J13-T7 grant expires after 15 min → 403 again; BREAK_GLASS_ENDED written once", async () => {
-    const c = await makeCase(customerA.id, teamT1.id);
-    const { cookie } = await loginAs(adminX.email);
-    await callRoute(breakGlassPost, {
-      method: "POST",
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      body: JSON.stringify({
-        caseId: c.id,
-        reason: "Incident response requires full access now",
-      }),
-    });
-    await prisma.breakGlassGrant.updateMany({
-      where: { caseId: c.id },
-      data: { expiresAt: new Date(Date.now() - 1000) },
-    });
+    expect(bg.status).toBe(403);
     const reveal = await callRoute(revealPost, {
       method: "POST",
       url: `http://localhost:3000/api/cases/${c.id}/reveal`,
@@ -213,15 +184,34 @@ describe("J13 reveal & break-glass", () => {
       body: JSON.stringify({ field: "nationalId", reason: "Need to verify identity" }),
     });
     expect(reveal.status).toBe(403);
-    // Trigger end-expired via activeFor path used in authorize
-    const { activeFor, endExpiredOnce } = await import("@/server/repos/break-glass.repo");
-    await endExpiredOnce(c.id, adminX.id, "test-req");
-    await endExpiredOnce(c.id, adminX.id, "test-req-2");
-    expect(await prisma.auditEvent.count({ where: { action: "BREAK_GLASS_ENDED" } })).toBe(1);
-    void activeFor;
+    expect(await prisma.auditEvent.count({ where: { action: "BREAK_GLASS_STARTED" } })).toBe(0);
+    expect(
+      await prisma.auditEvent.count({
+        where: { action: "ACCESS_DENIED", reason: "breakglass:start", resourceId: c.id },
+      }),
+    ).toBe(1);
   });
 
-  it("J13-T8 second grant while active → 409", async () => {
+  it("J13-T7 (ADR-007) retired break-glass stubs never grant access", async () => {
+    const c = await makeCase(customerA.id, teamT1.id);
+    const { cookie } = await loginAs(adminX.email);
+    const { activeFor, endExpiredOnce } = await import("@/server/repos/break-glass.repo");
+    expect(await activeFor({ id: adminX.id, role: "ADMIN" }, c.id)).toEqual({
+      activeBreakGlass: false,
+    });
+    await endExpiredOnce(c.id, adminX.id, "test-req");
+    const reveal = await callRoute(revealPost, {
+      method: "POST",
+      url: `http://localhost:3000/api/cases/${c.id}/reveal`,
+      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+      params: { id: c.id },
+      body: JSON.stringify({ field: "nationalId", reason: "Need to verify identity" }),
+    });
+    expect(reveal.status).toBe(403);
+    expect(await prisma.auditEvent.count({ where: { action: "BREAK_GLASS_ENDED" } })).toBe(0);
+  });
+
+  it("J13-T8 (ADR-007) every admin break-glass attempt → 403", async () => {
     const c = await makeCase(customerA.id, teamT1.id);
     const { cookie } = await loginAs(adminX.email);
     const body = {
@@ -236,13 +226,13 @@ describe("J13 reveal & break-glass", () => {
           body: JSON.stringify(body),
         })
       ).status,
-    ).toBe(201);
+    ).toBe(403);
     const second = await callRoute(breakGlassPost, {
       method: "POST",
       headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    expect(second.status).toBe(409);
+    expect(second.status).toBe(403);
   });
 
   it("J13-T9 audit write throws → 500 and the value is NOT in the response (fail closed)", async () => {
@@ -314,24 +304,23 @@ describe("J13 reveal & break-glass", () => {
       const { cookie } = await loginAs(email);
       expect((await startGrant(cookie, c.id)).status).toBe(403);
     }
-    expect(await prisma.breakGlassGrant.count()).toBe(0);
     const denied = await prisma.auditEvent.findMany({
       where: { action: "ACCESS_DENIED", reason: "breakglass:start", resourceId: c.id },
     });
     expect(denied.map((d) => d.actorId).sort()).toEqual([teamT1.id, customerA.id].sort());
   });
 
-  it("J13-T13 (M-03) one active grant per case: a second admin gets 409", async () => {
+  it("J13-T13 (ADR-007) every admin break-glass start is denied", async () => {
     const adminY = (await ensureUser(prisma, { email: "admin-y@j13.example.test", role: "ADMIN" })).user;
     const c = await makeCase(customerA.id, teamT1.id);
     const x = await loginAs(adminX.email);
     const y = await loginAs(adminY.email);
-    expect((await startGrant(x.cookie, c.id)).status).toBe(201);
-    expect((await startGrant(y.cookie, c.id)).status).toBe(409);
-    expect(await prisma.breakGlassGrant.count({ where: { caseId: c.id } })).toBe(1);
+    expect((await startGrant(x.cookie, c.id)).status).toBe(403);
+    expect((await startGrant(y.cookie, c.id)).status).toBe(403);
+    expect(await prisma.auditEvent.count({ where: { action: "BREAK_GLASS_STARTED" } })).toBe(0);
   });
 
-  it("J13-T14 (M-03) concurrent starts on one case → exactly one grant (check is inside the transaction)", async () => {
+  it("J13-T14 (ADR-007) concurrent admin break-glass starts are all denied", async () => {
     const adminY = (await ensureUser(prisma, { email: "admin-y@j13.example.test", role: "ADMIN" })).user;
     const x = await loginAs(adminX.email);
     const y = await loginAs(adminY.email);
@@ -340,11 +329,13 @@ describe("J13 reveal & break-glass", () => {
       const statuses = (
         await Promise.all([startGrant(x.cookie, c.id), startGrant(y.cookie, c.id)])
       ).map((r) => r.status);
-      expect(statuses.sort()).toEqual([201, 409]);
-      expect(await prisma.breakGlassGrant.count({ where: { caseId: c.id } })).toBe(1);
+      expect(statuses.sort()).toEqual([403, 403]);
+      expect(await prisma.auditEvent.count({ where: { action: "BREAK_GLASS_STARTED" } })).toBe(0);
       expect(
-        await prisma.auditEvent.count({ where: { action: "BREAK_GLASS_STARTED", reason: BG_REASON } }),
-      ).toBe(round + 1);
+        await prisma.auditEvent.count({
+          where: { action: "ACCESS_DENIED", reason: "breakglass:start", resourceId: c.id },
+        }),
+      ).toBe(2);
     }
   });
 

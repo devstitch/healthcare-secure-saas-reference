@@ -237,7 +237,7 @@ export const handlers = [
       id: `audit-${i + 1}`,
       at: `2026-01-${String((i % 28) + 1).padStart(2, "0")}T10:00:00.000Z`,
       actorId: mockMeTeam.id,
-      actorRole: "TEAM",
+      actorRole: "CLINICIAN",
       action: i === 0 ? "ACCESS_DENIED" : i === 1 ? "BREAK_GLASS_STARTED" : "CASE_UPDATED",
       resourceType: "case",
       resourceId: mockTeamCase.id,

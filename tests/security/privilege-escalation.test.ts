@@ -60,7 +60,7 @@ describe("AC privilege escalation", () => {
       url: `http://localhost:3000/api/admin/users/${fx.users.adminX.id}`,
       headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
       params: { id: fx.users.adminX.id },
-      body: JSON.stringify({ role: "CUSTOMER" }),
+      body: JSON.stringify({ role: "PATIENT" }),
     });
     expect(roleRes.status).toBe(403);
 

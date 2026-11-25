@@ -16,5 +16,8 @@ export async function resolveUserFromRequest(
     email: resolved.user.email,
     role: resolved.user.role,
     isActive: resolved.user.isActive,
+    mfaCompletedAt: resolved.session.mfaCompletedAt,
+    stepUpAt: resolved.session.stepUpAt,
+    sessionId: resolved.session.id,
   };
 }

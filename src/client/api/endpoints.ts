@@ -25,7 +25,7 @@ import { apiRequest } from "./client";
 export type MeResponse = {
   id: string;
   email: string;
-  role: "CUSTOMER" | "TEAM" | "ADMIN";
+  role: "PATIENT" | "FRONT_DESK" | "CLINICIAN" | "ADMIN" | "PRIVACY_OFFICER";
 };
 
 export type CaseView = CustomerCaseView | TeamCaseView | AdminCaseView;

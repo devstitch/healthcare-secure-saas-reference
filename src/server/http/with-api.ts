@@ -7,7 +7,9 @@ import { clientIp } from "./client-ip";
 import {
   AppError,
   ForbiddenError,
+  MfaRequiredError,
   PayloadTooLargeError,
+  StepUpRequiredError,
   UnauthenticatedError,
   ValidationFailedError,
   toErrorResponse,
@@ -15,12 +17,16 @@ import {
 import { json } from "./json";
 import { applyNamedRateLimit, isRateLimitName } from "./rate-limit";
 import { resolveUserFromRequest } from "@/server/auth/resolve-user";
+import { isWorkforceRole, STEP_UP_TTL_MS } from "@/server/auth/session";
 
 export type SessionUser = {
   id: string;
   email: string;
-  role: "CUSTOMER" | "TEAM" | "ADMIN";
+  role: "PATIENT" | "FRONT_DESK" | "CLINICIAN" | "ADMIN" | "PRIVACY_OFFICER";
   isActive: boolean;
+  mfaCompletedAt?: Date | null;
+  stepUpAt?: Date | null;
+  sessionId?: string;
 };
 
 export type WithApiOptions<
@@ -29,13 +35,15 @@ export type WithApiOptions<
   TBody extends z.ZodTypeAny | undefined = undefined,
 > = {
   /** false = public; true = any authenticated; roles[] = role gate (403). */
-  auth?: boolean | Array<"CUSTOMER" | "TEAM" | "ADMIN">;
+  auth?: boolean | Array<"PATIENT" | "FRONT_DESK" | "CLINICIAN" | "ADMIN" | "PRIVACY_OFFICER">;
   params?: TParams;
   query?: TQuery;
   body?: TBody;
   rateLimit?: string;
   bodyLimit?: number;
   multipart?: boolean;
+  /** Require step-up (password+TOTP) within the last 5 minutes. */
+  stepUp?: boolean;
   /** Optional explicit route template; otherwise UUIDs in the path become `[id]`. */
   route?: string;
 };
@@ -168,10 +176,32 @@ export function withApi<
         if (Array.isArray(authOpt) && !authOpt.includes(user.role)) {
           throw new ForbiddenError();
         }
+        // Prefer options.route (reliable in unit/integration callRoute) over request URL.
+        const path = options.route ?? new URL(request.url).pathname;
+        const mfaExempt =
+          path.startsWith("/api/auth/mfa/") || path === "/api/auth/logout";
+        if (
+          isWorkforceRole(user.role) &&
+          !user.mfaCompletedAt &&
+          !mfaExempt
+        ) {
+          throw new MfaRequiredError();
+        }
+        if (options.stepUp) {
+          const stepUpAt = user.stepUpAt?.getTime() ?? 0;
+          if (!stepUpAt || Date.now() - stepUpAt > STEP_UP_TTL_MS) {
+            throw new StepUpRequiredError();
+          }
+        }
       }
 
       // 4b. User-keyed rate limits (after identity is known)
-      if (rateName === "reveal" || rateName === "downloadUrl" || rateName === "default") {
+      if (
+        rateName === "reveal" ||
+        rateName === "downloadUrl" ||
+        rateName === "default" ||
+        rateName === "mfaChallenge"
+      ) {
         applyNamedRateLimit(rateName, { ip, userId: user?.id ?? "anonymous" });
       }
 

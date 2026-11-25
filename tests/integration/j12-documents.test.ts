@@ -34,10 +34,10 @@ describe("J12 documents", () => {
 
   beforeAll(async () => {
     await prisma.$connect();
-    customerA = (await ensureUser(prisma, { email: "a@j12.example.test", role: "CUSTOMER" })).user;
-    customerB = (await ensureUser(prisma, { email: "b@j12.example.test", role: "CUSTOMER" })).user;
-    teamT1 = (await ensureUser(prisma, { email: "t1@j12.example.test", role: "TEAM" })).user;
-    teamT2 = (await ensureUser(prisma, { email: "t2@j12.example.test", role: "TEAM" })).user;
+    customerA = (await ensureUser(prisma, { email: "a@j12.example.test", role: "PATIENT" })).user;
+    customerB = (await ensureUser(prisma, { email: "b@j12.example.test", role: "PATIENT" })).user;
+    teamT1 = (await ensureUser(prisma, { email: "t1@j12.example.test", role: "CLINICIAN" })).user;
+    teamT2 = (await ensureUser(prisma, { email: "t2@j12.example.test", role: "CLINICIAN" })).user;
   });
 
   afterAll(async () => {
@@ -50,7 +50,6 @@ describe("J12 documents", () => {
     await prisma.document.deleteMany();
     await prisma.statusChange.deleteMany();
     await prisma.caseNote.deleteMany();
-    await prisma.breakGlassGrant.deleteMany();
     await prisma.session.deleteMany();
     await prisma.case.deleteMany();
   });

@@ -33,10 +33,10 @@ describe("J11 cases API", () => {
 
   beforeAll(async () => {
     await prisma.$connect();
-    customerA = (await ensureUser(prisma, { email: "a@j11.example.test", role: "CUSTOMER" })).user;
-    customerB = (await ensureUser(prisma, { email: "b@j11.example.test", role: "CUSTOMER" })).user;
-    teamT1 = (await ensureUser(prisma, { email: "t1@j11.example.test", role: "TEAM" })).user;
-    teamT2 = (await ensureUser(prisma, { email: "t2@j11.example.test", role: "TEAM" })).user;
+    customerA = (await ensureUser(prisma, { email: "a@j11.example.test", role: "PATIENT" })).user;
+    customerB = (await ensureUser(prisma, { email: "b@j11.example.test", role: "PATIENT" })).user;
+    teamT1 = (await ensureUser(prisma, { email: "t1@j11.example.test", role: "CLINICIAN" })).user;
+    teamT2 = (await ensureUser(prisma, { email: "t2@j11.example.test", role: "CLINICIAN" })).user;
   });
 
   afterAll(async () => {
@@ -49,7 +49,6 @@ describe("J11 cases API", () => {
     await prisma.document.deleteMany();
     await prisma.caseNote.deleteMany();
     await prisma.statusChange.deleteMany();
-    await prisma.breakGlassGrant.deleteMany();
     await prisma.session.deleteMany();
     await prisma.case.deleteMany();
   });
@@ -290,7 +289,7 @@ describe("J11 cases API", () => {
     const { getCaseForViewer: viewer } = await import("@/server/queries/cases");
     await expect(
       viewer(
-        { id: customerA.id, email: customerA.email, role: "CUSTOMER", isActive: true },
+        { id: customerA.id, email: customerA.email, role: "PATIENT", isActive: true },
         bCase.id,
       ),
     ).rejects.toThrow(/NEXT_NOT_FOUND/);

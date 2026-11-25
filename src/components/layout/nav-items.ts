@@ -16,9 +16,9 @@ export type NavItem = {
 /** Role-aware nav — UI only; API still enforces access. */
 export function navItemsForRole(role: SessionRole): NavItem[] {
   switch (role) {
-    case "CUSTOMER":
+    case "PATIENT":
       return [{ href: "/cases", label: "My cases", icon: FolderOpen }];
-    case "TEAM":
+    case "CLINICIAN":
       return [{ href: "/review", label: "Assigned cases", icon: ClipboardCheck }];
     case "ADMIN":
       return [
@@ -26,6 +26,9 @@ export function navItemsForRole(role: SessionRole): NavItem[] {
         { href: "/admin/cases", label: "Cases", icon: FolderOpen },
         { href: "/admin/audit", label: "Audit log", icon: ScrollText },
       ];
+    case "FRONT_DESK":
+    case "PRIVACY_OFFICER":
+      return [];
     default:
       return [];
   }
@@ -33,12 +36,16 @@ export function navItemsForRole(role: SessionRole): NavItem[] {
 
 export function workspaceLabelForRole(role: SessionRole): string {
   switch (role) {
-    case "CUSTOMER":
+    case "PATIENT":
       return "Customer workspace";
-    case "TEAM":
+    case "CLINICIAN":
       return "Team review";
     case "ADMIN":
       return "Admin console";
+    case "FRONT_DESK":
+      return "Front desk";
+    case "PRIVACY_OFFICER":
+      return "Privacy office";
     default:
       return "Workspace";
   }

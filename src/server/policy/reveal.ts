@@ -19,7 +19,7 @@ export function revealModeFor(
   ctx?: PolicyCtx,
 ): RevealMode {
   if (can(user, "case:reveal", c, ctx)) return "FULL";
-  const ownerCanRead = user.role === "CUSTOMER" && can(user, "case:read", c, ctx);
+  const ownerCanRead = user.role === "PATIENT" && can(user, "case:read", c, ctx);
   if (ownerCanRead && field === "nationalId") return "LAST4";
   return "DENY";
 }

@@ -5,26 +5,28 @@ import type { Action, PolicyCase, PolicyCtx, PolicyUser } from "./types";
 
 const EDITABLE_STATUSES: readonly string[] = ["DRAFT", "INFO_REQUESTED"];
 
-const isOwner = (u: PolicyUser, c: PolicyCase) => u.role === "CUSTOMER" && c.ownerId === u.id;
-const isAssignee = (u: PolicyUser, c: PolicyCase) => u.role === "TEAM" && c.assignedToId === u.id;
+const isOwner = (u: PolicyUser, c: PolicyCase) => u.role === "PATIENT" && c.ownerId === u.id;
+const isAssignee = (u: PolicyUser, c: PolicyCase) => u.role === "CLINICIAN" && c.assignedToId === u.id;
 
 /**
  * Central authorization decision (docs/06 §4). Pure: no DB, no I/O.
  * Case-scoped actions require `c`; without it they are denied. Unknown actions are denied.
  */
 export function can(user: PolicyUser, action: Action, c?: PolicyCase, ctx?: PolicyCtx): boolean {
+  void ctx; // Week 1 break-glass context is ignored (ADR-007).
   switch (action) {
     // Collection / role-level actions (lists are scoped by the query, not by this check).
     case "case:list":
       return true;
     case "case:create":
-      return user.role === "CUSTOMER";
+      return user.role === "PATIENT";
     case "case:assign":
     case "case:close":
     case "user:manage":
     case "audit:read":
-    case "breakglass:start":
       return user.role === "ADMIN";
+    case "breakglass:start":
+      return false;
 
     // Resource-scoped actions.
     case "case:read":
@@ -40,11 +42,11 @@ export function can(user: PolicyUser, action: Action, c?: PolicyCase, ctx?: Poli
     case "document:download":
       return (
         !!c &&
-        (isOwner(user, c) || isAssignee(user, c) || (user.role === "ADMIN" && !!ctx?.activeBreakGlass))
+        (isOwner(user, c) || isAssignee(user, c))
       );
 
     case "case:reveal":
-      return !!c && (isAssignee(user, c) || (user.role === "ADMIN" && !!ctx?.activeBreakGlass));
+      return !!c && isAssignee(user, c);
 
     case "case:note":
       return !!c && (user.role === "ADMIN" || isAssignee(user, c));
