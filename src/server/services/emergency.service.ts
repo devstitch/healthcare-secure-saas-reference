@@ -1,6 +1,7 @@
 import "server-only";
 
 import { write } from "@/server/audit/audit";
+import { auditList, withAuditedPhiRead } from "@/server/audit/phi-read";
 import { prisma } from "@/server/db/prisma";
 import {
   ConflictError,
@@ -108,7 +109,15 @@ export async function endExpiredGrants(now = new Date()): Promise<number> {
   return ended;
 }
 
-export async function listEmergencyQueue(user: SessionUser) {
+/**
+ * Privacy-officer review queue. It shows patient name + MRN, so it is a PHI list: one PHI_LISTED
+ * per patient is written BEFORE the rows are returned, and a failed audit returns nothing
+ * (docs/healthcare/06, FH-03).
+ */
+export async function listEmergencyQueue(
+  user: SessionUser,
+  opts: { requestId: string; ip?: string | null },
+) {
   if (user.role !== "PRIVACY_OFFICER") throw new ForbiddenError();
   await endExpiredGrants();
   const rows = await prisma.emergencyAccessGrant.findMany({
@@ -119,16 +128,30 @@ export async function listEmergencyQueue(user: SessionUser) {
       patient: { select: { id: true, mrn: true, legalName: true } },
     },
   });
-  return rows.map((r) => ({
-    id: r.id,
-    actorDisplayName: r.user.displayName,
-    actorRole: r.user.role,
-    patient: { id: r.patient.id, mrn: r.patient.mrn, legalName: r.patient.legalName },
-    reason: r.reason,
-    expiresAt: r.expiresAt.toISOString(),
-    createdAt: r.createdAt.toISOString(),
-    reviewStatus: r.reviewStatus,
-  }));
+  return withAuditedPhiRead(
+    () =>
+      auditList(
+        user,
+        rows.map((r) => r.patient.id),
+        ["demographics"],
+        {
+          requestId: opts.requestId,
+          ip: opts.ip,
+          resourceType: "emergency_access",
+        },
+      ),
+    async () =>
+      rows.map((r) => ({
+        id: r.id,
+        actorDisplayName: r.user.displayName,
+        actorRole: r.user.role,
+        patient: { id: r.patient.id, mrn: r.patient.mrn, legalName: r.patient.legalName },
+        reason: r.reason,
+        expiresAt: r.expiresAt.toISOString(),
+        createdAt: r.createdAt.toISOString(),
+        reviewStatus: r.reviewStatus,
+      })),
+  );
 }
 
 export async function reviewEmergency(

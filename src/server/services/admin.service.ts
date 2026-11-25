@@ -65,7 +65,12 @@ export async function listUsers(
   opts: { requestId: string; ip?: string | null },
 ) {
   await requireAdminAction(user, "user:manage", "user", null, opts);
-  const users = await prisma.user.findMany({ orderBy: { createdAt: "desc" } });
+  // FH-02: admins manage workforce accounts only (docs/healthcare/04). Patient accounts are
+  // patient identifiers (email = PHI) and never appear in the admin list.
+  const users = await prisma.user.findMany({
+    where: { role: { not: "PATIENT" } },
+    orderBy: { createdAt: "desc" },
+  });
   return users.map((u) => ({
     id: u.id,
     email: u.email,
@@ -101,7 +106,8 @@ export async function updateUser(
   }
 
   const target = await prisma.user.findUnique({ where: { id: targetId } });
-  if (!target) throw new NotFoundError();
+  // Patient accounts are outside admin scope (FH-02): same 404 as a missing user (audited by withApi).
+  if (!target || target.role === "PATIENT") throw new NotFoundError();
 
   await prisma.$transaction(async (tx) => {
     const data: { role?: Role; isActive?: boolean } = {};

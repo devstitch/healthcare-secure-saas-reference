@@ -1,10 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
-import { POST as transitionPost } from "@/app/api/cases/[id]/transitions/route";
-import { POST as notesPost } from "@/app/api/cases/[id]/notes/route";
-import { GET as caseGet } from "@/app/api/cases/[id]/route";
-import { GET as casesList } from "@/app/api/cases/route";
-import { POST as assignPost } from "@/app/api/admin/cases/[id]/assign/route";
 import { GET as usersGet } from "@/app/api/admin/users/route";
 import { PATCH as usersPatch } from "@/app/api/admin/users/[id]/route";
 import { GET as auditGet } from "@/app/api/admin/audit/route";
@@ -46,6 +41,11 @@ async function objectExists(key: string): Promise<boolean> {
   }
 }
 
+/**
+ * J14 platform controls that survive Week 2. The Week 1 case workflow tests (J14-T1..T7, T16,
+ * T17, notes, INFO_REQUESTED) were removed with the retired /api/cases and assign endpoints
+ * (docs/10 §2, FE review FH-01); healthcare equivalents live in J21–J29 and the AC suite.
+ */
 describe("J14 workflow, admin, retention, RLS", () => {
   let customerA: { id: string; email: string };
   let customerB: { id: string; email: string };
@@ -134,119 +134,6 @@ describe("J14 workflow, admin, retention, RLS", () => {
     return c;
   }
 
-  it("J14-T1 customer SUBMITTED→APPROVED → 403 + ACCESS_DENIED (AC-06)", async () => {
-    const c = await makeCase(customerA.id, "SUBMITTED", teamT1.id);
-    const { cookie } = await loginAs(customerA.email);
-    const res = await callRoute(transitionPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/transitions`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ to: "APPROVED", reason: "I approve myself!!" }),
-    });
-    expect(res.status).toBe(403);
-    const denied = await prisma.auditEvent.findFirst({ where: { action: "ACCESS_DENIED" } });
-    expect(denied?.actorId).toBe(customerA.id);
-    expect(denied?.resourceId).toBe(c.id);
-    expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("SUBMITTED");
-  });
-
-  it("J14-T2 assigned TEAM SUBMITTED→IN_REVIEW → 200 + StatusChange + audit", async () => {
-    const c = await makeCase(customerA.id, "SUBMITTED", teamT1.id);
-    const { cookie } = await loginAs(teamT1.email);
-    const res = await callRoute(transitionPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/transitions`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ to: "IN_REVIEW" }),
-    });
-    expect(res.status).toBe(200);
-    expect(await prisma.statusChange.count({ where: { caseId: c.id } })).toBe(1);
-    expect(await prisma.auditEvent.findFirst({ where: { action: "CASE_STATUS_CHANGED" } })).toBeTruthy();
-  });
-
-  it("J14-T3 assigned TEAM DRAFT→APPROVED → 409", async () => {
-    const c = await makeCase(customerA.id, "DRAFT", teamT1.id);
-    const { cookie } = await loginAs(teamT1.email);
-    const res = await callRoute(transitionPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/transitions`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ to: "APPROVED", reason: "nope this is wrong" }),
-    });
-    expect(res.status).toBe(409);
-  });
-
-  it("J14-T4 IN_REVIEW→APPROVED without reason → 400", async () => {
-    const c = await makeCase(customerA.id, "IN_REVIEW", teamT1.id);
-    const { cookie } = await loginAs(teamT1.email);
-    const res = await callRoute(transitionPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/transitions`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ to: "APPROVED" }),
-    });
-    expect(res.status).toBe(400);
-  });
-
-  it("J14-T5 DRAFT→SUBMITTED with zero documents → 409", async () => {
-    const c = await makeCase(customerA.id, "DRAFT");
-    const { cookie } = await loginAs(customerA.email);
-    const res = await callRoute(transitionPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/transitions`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ to: "SUBMITTED" }),
-    });
-    expect(res.status).toBe(409);
-  });
-
-  it("J14-T6 TEAM calls /api/admin/cases/[id]/assign → 403 + ACCESS_DENIED (AC-07)", async () => {
-    const c = await makeCase(customerA.id, "SUBMITTED");
-    const { cookie } = await loginAs(teamT1.email);
-    const res = await callRoute(assignPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/admin/cases/${c.id}/assign`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ assigneeId: teamT1.id }),
-    });
-    expect(res.status).toBe(403);
-    expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).assignedToId).toBeNull();
-    const denied = await prisma.auditEvent.findFirst({ where: { action: "ACCESS_DENIED" } });
-    expect(denied?.actorId).toBe(teamT1.id);
-    expect(denied?.resourceId).toBe(c.id);
-    expect(denied?.reason).toContain("case:assign");
-  });
-
-  it("J14-T7 assign to a CUSTOMER or inactive user → 400/409", async () => {
-    const c = await makeCase(customerA.id, "SUBMITTED");
-    const { cookie } = await loginAs(adminX.email);
-    const res = await callRoute(assignPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/admin/cases/${c.id}/assign`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ assigneeId: customerA.id }),
-    });
-    expect(res.status).toBe(400);
-
-    await prisma.user.update({ where: { id: teamT2.id }, data: { isActive: false } });
-    const inactive = await callRoute(assignPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/admin/cases/${c.id}/assign`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ assigneeId: teamT2.id }),
-    });
-    expect(inactive.status).toBe(400);
-    await prisma.user.update({ where: { id: teamT2.id }, data: { isActive: true } });
-  });
-
   it("J14-T8 ADMIN PATCH own role → 403 + ACCESS_DENIED (AC-09)", async () => {
     const before = (await prisma.user.findUniqueOrThrow({ where: { id: adminX.id } })).role;
     const { cookie } = await loginAs(adminX.email);
@@ -289,6 +176,35 @@ describe("J14 workflow, admin, retention, RLS", () => {
     const text = await res.text();
     expect(text).not.toContain("passwordHash");
     expect(text).not.toContain("$argon2");
+  });
+
+  it("J14-T18 (FH-02) admin user list holds workforce accounts only; patient accounts are 404 to admin", async () => {
+    const { cookie } = await loginAs(adminX.email);
+    const res = await callRoute(usersGet, { headers: { cookie } });
+    expect(res.status).toBe(200);
+    const { items: list } = (await res.json()) as { items: Array<{ id: string; email: string; role: string }> };
+    expect(list.some((u) => u.id === teamT1.id)).toBe(true);
+    expect(list.filter((u) => u.role === "PATIENT")).toEqual([]);
+    const patients = await prisma.user.findMany({ where: { role: "PATIENT" }, select: { email: true } });
+    expect(patients.length).toBeGreaterThan(0);
+    const text = JSON.stringify(list);
+    for (const p of patients) expect(text).not.toContain(p.email);
+
+    const patch = await callRoute(usersPatch, {
+      method: "PATCH",
+      url: `http://localhost:3000/api/admin/users/${customerA.id}`,
+      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+      params: { id: customerA.id },
+      body: JSON.stringify({ isActive: false }),
+    });
+    expect(patch.status).toBe(404);
+    expect(await patch.text()).not.toContain(customerA.email);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: customerA.id } })).isActive).toBe(true);
+    expect(
+      await prisma.auditEvent.findFirst({
+        where: { action: "ACCESS_DENIED", actorId: adminX.id, resourceId: customerA.id },
+      }),
+    ).toBeTruthy();
   });
 
   it("J14-T11 no PUT/PATCH/DELETE audit route exists (404) (AC-09)", async () => {
@@ -450,48 +366,6 @@ describe("J14 workflow, admin, retention, RLS", () => {
     30_000,
   );
 
-  it(
-    "J14-T16 concurrent APPROVED and REJECTED → one 200, one 409, one StatusChange (F-02)",
-    async () => {
-      const { cookie } = await loginAs(teamT1.email);
-      const send = (caseId: string, to: "APPROVED" | "REJECTED") =>
-        callRoute(transitionPost, {
-          method: "POST",
-          url: `http://localhost:3000/api/cases/${caseId}/transitions`,
-          headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-          params: { id: caseId },
-          body: JSON.stringify({ to, reason: `concurrent ${to.toLowerCase()} decision` }),
-        });
-
-      // Several independent races at once so at least some pairs both pass the pre-check
-      // and only the conditional updateMany (WHERE status = IN_REVIEW) can stop the loser.
-      const cases = await Promise.all(
-        Array.from({ length: 5 }, () => makeCase(customerA.id, "IN_REVIEW", teamT1.id)),
-      );
-      const results = await Promise.all(
-        cases.map(async (c) => {
-          const [a, r] = await Promise.all([send(c.id, "APPROVED"), send(c.id, "REJECTED")]);
-          return { c, statuses: [a.status, r.status].sort() };
-        }),
-      );
-
-      for (const { c, statuses } of results) {
-        expect(statuses).toEqual([200, 409]);
-        expect(await prisma.statusChange.count({ where: { caseId: c.id } })).toBe(1);
-        expect(
-          await prisma.auditEvent.count({
-            where: { action: "CASE_STATUS_CHANGED", resourceId: c.id },
-          }),
-        ).toBe(1);
-        const final = (await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).status;
-        const change = await prisma.statusChange.findFirstOrThrow({ where: { caseId: c.id } });
-        expect(["APPROVED", "REJECTED"]).toContain(final);
-        expect(change.to).toBe(final);
-      }
-    },
-    30_000,
-  );
-
   it("J14-T14 with RLS on, a raw query in Customer A's context returns none of B's cases", async () => {
     const prev = process.env.RLS_ENABLED;
     process.env.RLS_ENABLED = "true";
@@ -520,67 +394,6 @@ describe("J14 workflow, admin, retention, RLS", () => {
     }
   });
 
-  it("J14 notes: customer owner 403 / customer B 404 / T2 404 / T1 201 / admin 201", async () => {
-    const c = await makeCase(customerA.id, "IN_REVIEW", teamT1.id);
-
-    const owner = await loginAs(customerA.email);
-    const ownerRes = await callRoute(notesPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/notes`,
-      headers: { cookie: owner.cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ body: "owner note" }),
-    });
-    expect(ownerRes.status).toBe(403);
-    expect(
-      await prisma.auditEvent.findFirst({
-        where: { action: "ACCESS_DENIED", actorId: customerA.id, resourceId: c.id },
-      }),
-    ).toBeTruthy();
-
-    await prisma.auditEvent.deleteMany();
-    const b = await loginAs(customerB.email);
-    const bRes = await callRoute(notesPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/notes`,
-      headers: { cookie: b.cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ body: "other customer" }),
-    });
-    expect(bRes.status).toBe(404);
-
-    await prisma.auditEvent.deleteMany();
-    const t2 = await loginAs(teamT2.email);
-    const t2Res = await callRoute(notesPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/notes`,
-      headers: { cookie: t2.cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ body: "unassigned team" }),
-    });
-    expect(t2Res.status).toBe(404);
-
-    const t1 = await loginAs(teamT1.email);
-    const t1Res = await callRoute(notesPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/notes`,
-      headers: { cookie: t1.cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ body: "assignee note" }),
-    });
-    expect(t1Res.status).toBe(201);
-
-    const adm = await loginAs(adminX.email);
-    const admRes = await callRoute(notesPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/notes`,
-      headers: { cookie: adm.cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ body: "admin note" }),
-    });
-    expect(admRes.status).toBe(201);
-  });
-
   it("J14 non-admin GET /api/admin/audit → 403 + ACCESS_DENIED", async () => {
     const { cookie } = await loginAs(teamT1.email);
     const res = await callRoute(auditGet, {
@@ -593,80 +406,4 @@ describe("J14 workflow, admin, retention, RLS", () => {
     expect(denied?.reason).toContain("audit:read");
   });
 
-  it("J14 INFO_REQUESTED→IN_REVIEW without response or new document → 400", async () => {
-    const c = await makeCase(customerA.id, "INFO_REQUESTED", teamT1.id);
-    await prisma.statusChange.create({
-      data: {
-        caseId: c.id,
-        from: "IN_REVIEW",
-        to: "INFO_REQUESTED",
-        actorId: teamT1.id,
-        reason: "Need more docs please",
-      },
-    });
-    const { cookie } = await loginAs(customerA.email);
-    const res = await callRoute(transitionPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/transitions`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ to: "IN_REVIEW" }),
-    });
-    expect(res.status).toBe(400);
-
-    const ok = await callRoute(transitionPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/transitions`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ to: "IN_REVIEW", reason: "Here is my written response" }),
-    });
-    expect(ok.status).toBe(200);
-  });
-
-  it("J14-T17 (FE F-04) internalNotes: assigned TEAM and ADMIN see them in order; the customer never does", async () => {
-    const c = await makeCase(customerA.id, "IN_REVIEW", teamT1.id);
-    const t1 = await loginAs(teamT1.email);
-    const admin = await loginAs(adminX.email);
-    const post = (cookie: string, body: string) =>
-      callRoute(notesPost, {
-        method: "POST",
-        url: `http://localhost:3000/api/cases/${c.id}/notes`,
-        headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-        params: { id: c.id },
-        body: JSON.stringify({ body }),
-      });
-    expect((await post(t1.cookie, "NOTE-CANARY first from team")).status).toBe(201);
-    expect((await post(admin.cookie, "NOTE-CANARY second from admin")).status).toBe(201);
-
-    const view = async (cookie: string) =>
-      callRoute(caseGet, {
-        url: `http://localhost:3000/api/cases/${c.id}`,
-        headers: { cookie },
-        params: { id: c.id },
-      });
-
-    for (const cookie of [t1.cookie, admin.cookie]) {
-      const res = await view(cookie);
-      expect(res.status).toBe(200);
-      const body = (await res.json()) as { internalNotes?: { id: string; body: string; createdAt: string }[] };
-      expect(body.internalNotes?.map((n) => n.body)).toEqual([
-        "NOTE-CANARY first from team",
-        "NOTE-CANARY second from admin",
-      ]);
-      for (const n of body.internalNotes ?? []) {
-        expect(Object.keys(n).sort()).toEqual(["body", "createdAt", "id"]); // no authorId / caseId
-      }
-    }
-
-    // Customer owner: neither the field nor any note text, in the detail or the list.
-    const owner = await loginAs(customerA.email);
-    const ownerText = await (await view(owner.cookie)).text();
-    expect(ownerText).not.toContain("internalNotes");
-    expect(ownerText).not.toContain("NOTE-CANARY");
-    const listText = await (
-      await callRoute(casesList, { url: "http://localhost:3000/api/cases", headers: { cookie: owner.cookie } })
-    ).text();
-    expect(listText).not.toContain("NOTE-CANARY");
-  });
 });
