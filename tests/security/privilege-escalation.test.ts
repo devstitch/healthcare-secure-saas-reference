@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { POST as assignPost } from "@/app/api/admin/cases/[id]/assign/route";
+import { POST as careTeamPost } from "@/app/api/admin/care-team/route";
 import { PATCH as usersPatch } from "@/app/api/admin/users/[id]/route";
 import { GET as downloadUrl } from "@/app/api/documents/[id]/download-url/route";
 import { callRoute } from "../helpers/call-route";
 import {
   ORIGIN,
+  deniedFor,
   loginAs,
-  makeCase,
-  makeCleanDocument,
+  makeClinicalDocument,
   setupSecurityFixtures,
 } from "./helpers/fixtures";
 
@@ -25,32 +25,38 @@ function collectRouteFiles(dir: string, out: string[] = []): string[] {
 }
 
 describe("AC privilege escalation", () => {
-  it("AC-07 Team member calls assign endpoint → 403", async () => {
-    const c = await makeCase(fx.prisma, fx.users.customerA.id, { status: "SUBMITTED" });
-    const { cookie } = await loginAs(fx.users.teamT1.email);
-    const res = await callRoute(assignPost, {
+  // AC-07 / AC-08 re-pointed from the retired assign / break-glass flow (docs/07, FH-01).
+  it("AC-07 Clinician adds themself to a care team via the admin endpoint → 403 + ACCESS_DENIED", async () => {
+    const { cookie } = await loginAs(fx.users.teamT2.email);
+    const res = await callRoute(careTeamPost, {
       method: "POST",
-      url: `http://localhost:3000/api/admin/cases/${c.id}/assign`,
+      url: "http://localhost:3000/api/admin/care-team",
       headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ assigneeId: fx.users.teamT1.id }),
+      body: JSON.stringify({
+        patientId: fx.patients.patientA.id,
+        staffUserId: fx.users.teamT2.id,
+        relation: "PRIMARY",
+      }),
     });
     expect(res.status).toBe(403);
-    const denied = await fx.prisma.auditEvent.findFirst({ where: { action: "ACCESS_DENIED" } });
-    expect(denied?.actorId).toBe(fx.users.teamT1.id);
-    expect(denied?.resourceId).toBe(c.id);
+    expect((await deniedFor(fx.prisma, fx.users.teamT2.id)).length).toBeGreaterThanOrEqual(1);
+    const row = await fx.prisma.careTeamMember.findFirst({
+      where: { patientId: fx.patients.patientA.id, staffUserId: fx.users.teamT2.id, active: true },
+    });
+    expect(row).toBeNull();
   });
 
-  it("AC-08 Admin requests document download URL without break-glass → 403", async () => {
-    const c = await makeCase(fx.prisma, fx.users.customerA.id, { status: "IN_REVIEW" });
-    const doc = await makeCleanDocument(fx.prisma, c.id, fx.users.customerA.id);
+  it("AC-08 Admin requests a clinical document download URL → 403/404, never a URL (admins get no clinical data)", async () => {
+    const doc = await makeClinicalDocument(fx.prisma, fx.patients.patientA.id, fx.users.teamT1.id);
     const { cookie } = await loginAs(fx.users.adminX.email);
     const res = await callRoute(downloadUrl, {
       url: `http://localhost:3000/api/documents/${doc.id}/download-url`,
       headers: { cookie },
       params: { id: doc.id },
     });
-    expect(res.status).toBe(403);
+    expect([403, 404]).toContain(res.status);
+    expect(await res.text()).not.toMatch(/X-Amz/);
+    expect((await deniedFor(fx.prisma, fx.users.adminX.id)).length).toBeGreaterThanOrEqual(1);
   });
 
   it("AC-09 Admin changes own role → 403; no audit mutate route exports", async () => {

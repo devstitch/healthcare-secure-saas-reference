@@ -1,31 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { POST as transitionPost } from "@/app/api/cases/[id]/transitions/route";
+import { POST as transition } from "@/app/api/appointments/[id]/transitions/route";
 import { callRoute } from "../helpers/call-route";
-import {
-  ORIGIN,
-  auditEventsFor,
-  loginAs,
-  makeCase,
-  setupSecurityFixtures,
-} from "./helpers/fixtures";
+import { ORIGIN, deniedFor, loginAs, makeAppointment, setupSecurityFixtures } from "./helpers/fixtures";
 
+/** AC-06 re-pointed to the appointment state machine (docs/07, FH-01). */
 const fx = setupSecurityFixtures();
 
 describe("AC status abuse", () => {
-  it("AC-06 Customer moves own case SUBMITTED → APPROVED → 403 + ACCESS_DENIED", async () => {
-    const c = await makeCase(fx.prisma, fx.users.customerA.id, { status: "SUBMITTED" });
+  it("AC-06 Patient marks own CHECKED_IN appointment COMPLETE → 403 + ACCESS_DENIED; status unchanged", async () => {
+    const appt = await makeAppointment(fx.prisma, fx.patients.patientA.id, fx.users.teamT1.id, "CHECKED_IN");
     const { cookie } = await loginAs(fx.users.customerA.email);
-    const res = await callRoute(transitionPost, {
+    const res = await callRoute(transition, {
       method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/transitions`,
+      url: `http://localhost:3000/api/appointments/${appt.id}/transitions`,
       headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ to: "APPROVED", reason: "I approve myself!!" }),
+      params: { id: appt.id },
+      body: JSON.stringify({ action: "COMPLETE" }),
     });
     expect(res.status).toBe(403);
-    const denied = await auditEventsFor(fx.prisma, { action: "ACCESS_DENIED" });
-    expect(denied.length).toBeGreaterThanOrEqual(1);
-    const row = await fx.prisma.case.findUniqueOrThrow({ where: { id: c.id } });
-    expect(row.status).toBe("SUBMITTED");
+    expect((await deniedFor(fx.prisma, fx.users.customerA.id, appt.id)).length).toBeGreaterThanOrEqual(1);
+    const row = await fx.prisma.appointment.findUniqueOrThrow({ where: { id: appt.id } });
+    expect(row.status).toBe("CHECKED_IN");
   });
 });

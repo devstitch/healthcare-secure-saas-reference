@@ -1,107 +1,86 @@
 import { describe, expect, it } from "vitest";
 import { POST as loginPost } from "@/app/api/auth/login/route";
-import { POST as createPost } from "@/app/api/cases/route";
-import { PATCH as patchOne } from "@/app/api/cases/[id]/route";
-import { POST as revealPost } from "@/app/api/cases/[id]/reveal/route";
+import { POST as createPatient } from "@/app/api/patients/route";
+import { POST as searchPatients } from "@/app/api/patients/search/route";
+import { POST as revealInsurance } from "@/app/api/patients/[id]/reveal-insurance/route";
+import { PATCH as patchPatient } from "@/app/api/patients/[id]/route";
 import { callRoute } from "../helpers/call-route";
+import { ensureUser } from "../helpers/auth";
 import {
   CANARY_EMAIL,
   CANARY_NID,
   ORIGIN,
   captureLogs,
   loginAs,
-  makeCase,
   setupSecurityFixtures,
 } from "./helpers/fixtures";
-import { ensureUser } from "../helpers/auth";
 
+/** AC-13 re-pointed: canaries travel through healthcare patient flows (docs/07, FH-01). */
 const fx = setupSecurityFixtures();
-
 const CANARY_NAME = "Canary Fullname Leak";
 const CANARY_PHONE = "+15559876543";
+const CANARY_MEMBER = `INS-${CANARY_NID}`;
 
 describe("AC log leakage", () => {
-  it("AC-13 captured logs contain no canary NID, email, password, token, or cookie", async () => {
+  it("AC-13 captured logs contain no canary name, phone, email, member ID, password, token or cookie", async () => {
     const { lines, restore } = captureLogs();
     try {
-      await ensureUser(fx.prisma, {
-        email: CANARY_EMAIL,
-        role: "PATIENT",
-        password: "CorrectHorseBattery!",
-      });
+      await ensureUser(fx.prisma, { email: CANARY_EMAIL, role: "PATIENT", password: "CorrectHorseBattery!" });
+      const { cookie: fdCookie, token: fdToken } = await loginAs(fx.users.frontDesk.email);
+      const post = (route: typeof createPatient, url: string, body: unknown, params?: Record<string, string>) =>
+        callRoute(route, {
+          method: "POST",
+          url,
+          headers: { cookie: fdCookie, origin: ORIGIN, "content-type": "application/json" },
+          params,
+          body: JSON.stringify(body),
+        });
 
-      // Canaries travel through request bodies (create + validation error + patch + reveal).
-      const { cookie: ownerCookie, token: ownerToken } = await loginAs(fx.users.customerA.email);
-      const created = await callRoute(createPost, {
-        method: "POST",
-        url: "http://localhost:3000/api/cases",
-        headers: { cookie: ownerCookie, origin: ORIGIN, "content-type": "application/json" },
-        body: JSON.stringify({
-          fullName: CANARY_NAME,
-          dateOfBirth: "1990-04-12",
-          phone: CANARY_PHONE,
-          address: { line1: "1 Main", city: "Town", country: "US" },
-          nationalId: CANARY_NID,
-          reason: "Onboarding for canary log check",
-        }),
+      const created = await post(createPatient, "http://localhost:3000/api/patients", {
+        legalName: CANARY_NAME,
+        dateOfBirth: "1990-04-12",
+        phone: CANARY_PHONE,
+        email: CANARY_EMAIL,
+        insuranceMemberId: CANARY_MEMBER,
       });
       expect(created.status).toBe(201);
-      const { id: caseId } = await created.json();
+      const { id } = (await created.json()) as { id: string };
 
-      await callRoute(createPost, {
-        method: "POST",
-        url: "http://localhost:3000/api/cases",
-        headers: { cookie: ownerCookie, origin: ORIGIN, "content-type": "application/json" },
-        body: JSON.stringify({
-          fullName: CANARY_NAME,
-          dateOfBirth: "not-a-date",
-          phone: CANARY_PHONE,
-          address: { line1: "1", city: "X", country: "US" },
-          nationalId: CANARY_NID,
-          reason: "invalid on purpose",
-        }),
+      // Validation error with canaries in the body.
+      await post(createPatient, "http://localhost:3000/api/patients", {
+        legalName: CANARY_NAME,
+        dateOfBirth: "not-a-date",
+        phone: CANARY_PHONE,
+        insuranceMemberId: CANARY_MEMBER,
       });
-
-      await fx.prisma.case.update({
-        where: { id: caseId },
-        data: { assignedToId: fx.users.teamT1.id, status: "INFO_REQUESTED" },
-      });
-
-      await callRoute(patchOne, {
+      await post(searchPatients, "http://localhost:3000/api/patients/search", { name: CANARY_NAME, dob: "1990-04-12" });
+      await post(
+        revealInsurance,
+        `http://localhost:3000/api/patients/${id}/reveal-insurance`,
+        { reason: "Verify coverage for canary check" },
+        { id },
+      );
+      const row = await fx.prisma.patient.findUniqueOrThrow({ where: { id } });
+      await callRoute(patchPatient, {
         method: "PATCH",
-        url: `http://localhost:3000/api/cases/${caseId}`,
-        headers: { cookie: ownerCookie, origin: ORIGIN, "content-type": "application/json" },
-        params: { id: caseId },
-        body: JSON.stringify({
-          fullName: CANARY_NAME,
-          phone: CANARY_PHONE,
-          reason: "Updated canary reason text",
-        }),
+        url: `http://localhost:3000/api/patients/${id}`,
+        headers: { cookie: fdCookie, origin: ORIGIN, "content-type": "application/json" },
+        params: { id },
+        body: JSON.stringify({ version: row.version, phone: CANARY_PHONE, legalName: CANARY_NAME }),
       });
-
       await callRoute(loginPost, {
         method: "POST",
         headers: { "content-type": "application/json", origin: ORIGIN },
         body: JSON.stringify({ email: CANARY_EMAIL, password: "CorrectHorseBattery!" }),
       });
 
-      const { cookie: t1Cookie, token: t1Token } = await loginAs(fx.users.teamT1.email);
-      await callRoute(revealPost, {
-        method: "POST",
-        url: `http://localhost:3000/api/cases/${caseId}/reveal`,
-        headers: { cookie: t1Cookie, origin: ORIGIN, "content-type": "application/json" },
-        params: { id: caseId },
-        body: JSON.stringify({ field: "nationalId", reason: "Need to verify identity" }),
-      });
-
       const blob = JSON.stringify(lines);
-      expect(blob).not.toContain(CANARY_NID);
-      expect(blob).not.toContain(CANARY_EMAIL);
-      expect(blob).not.toContain(CANARY_NAME);
-      expect(blob).not.toContain(CANARY_PHONE);
+      expect(lines.length).toBeGreaterThan(0); // the logger really captured these requests
+      for (const canary of [CANARY_NAME, CANARY_PHONE, CANARY_EMAIL, CANARY_MEMBER, CANARY_NID]) {
+        expect(blob).not.toContain(canary);
+      }
       expect(blob).not.toContain("CorrectHorseBattery!");
-      expect(blob).not.toContain(ownerToken);
-      expect(blob).not.toContain(t1Token);
+      expect(blob).not.toContain(fdToken);
       expect(blob).not.toMatch(/sf_session=/i);
       expect(blob).not.toMatch(/"cookie"\s*:/i);
     } finally {
