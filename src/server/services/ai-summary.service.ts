@@ -31,6 +31,29 @@ export async function requestAiSummary(
   void access;
 
   const env = getEnv();
+  // BAA gate FIRST (docs/healthcare/07, HC-17, FH-06): with the vendor disabled or no BAA on
+  // record, nothing is decrypted, minimised or sent. The refusal is recorded as a BLOCKED
+  // disclosure (VENDOR_DISCLOSURE_BLOCKED audit) and the client gets 503.
+  if (!env.VENDOR_AI_ENABLED || !env.VENDOR_AI_BAA_REFERENCE) {
+    await prisma.$transaction(async (tx) => {
+      await disclosures.write(tx, {
+        vendor: "ai-summary",
+        purpose: "intake_summary",
+        patientId: intake.patientId,
+        intakeId: intake.id,
+        fieldsSent: [],
+        payloadHash: createHash("sha256").update("").digest("hex"),
+        baaReference: env.VENDOR_AI_BAA_REFERENCE || "none",
+        status: "BLOCKED",
+        requestId: opts.requestId,
+        actorId: user.id,
+        actorRole: user.role,
+        ip: opts.ip,
+      });
+    });
+    throw new VendorDisabledError();
+  }
+
   const clinical = decryptJson<ClinicalPayloadInput>(intake.clinicalEnc, intake.id);
   let emergencyName: string | undefined;
   if (intake.patient.emergencyContactEnc) {
@@ -55,25 +78,6 @@ export async function requestAiSummary(
   const payloadHash = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   const fieldsSent = Object.keys(payload).sort();
 
-  if (!env.VENDOR_AI_ENABLED || !env.VENDOR_AI_BAA_REFERENCE) {
-    await prisma.$transaction(async (tx) => {
-      await disclosures.write(tx, {
-        vendor: "ai-summary",
-        purpose: "intake_summary",
-        patientId: intake.patientId,
-        intakeId: intake.id,
-        fieldsSent,
-        payloadHash,
-        baaReference: env.VENDOR_AI_BAA_REFERENCE || "none",
-        status: "BLOCKED",
-        requestId: opts.requestId,
-        actorId: user.id,
-        actorRole: user.role,
-        ip: opts.ip,
-      });
-    });
-    throw new VendorDisabledError();
-  }
 
   const summaryId = randomUUID();
   let summaryText: string;

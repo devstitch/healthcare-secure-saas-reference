@@ -233,32 +233,45 @@ export async function shareDocument(
   return { id: docId, sharedWithPatient: share };
 }
 
+/**
+ * Nightly integrity job (docs/healthcare/05 §Integrity, HC-28, W2-10). Every stored object is
+ * re-hashed and compared with its SHA-256. A mismatch OR an object that cannot be read is an
+ * integrity failure: DOCUMENT_INTEGRITY_FAILED audit + DOCUMENT_INTEGRITY_FAILED alert, written in
+ * one transaction. Audit/alert write errors are NOT swallowed — the job must fail loudly rather
+ * than report a failure nobody recorded.
+ */
 export async function verifyDocumentIntegrity(): Promise<
-  Array<{ id: string; ok: boolean }>
+  Array<{ id: string; ok: boolean; reason?: "hash_mismatch" | "object_unreadable" }>
 > {
   const docs = await prisma.clinicalDocument.findMany();
-  const results: Array<{ id: string; ok: boolean }> = [];
+  const results: Array<{ id: string; ok: boolean; reason?: "hash_mismatch" | "object_unreadable" }> = [];
   for (const doc of docs) {
+    let reason: "hash_mismatch" | "object_unreadable" | undefined;
     try {
       const buf = await getObjectBuffer(doc.storageKey);
       const hash = createHash("sha256").update(buf).digest("hex");
-      const ok = hash === doc.sha256;
-      if (!ok) {
-        await prisma.$transaction(async (tx) => {
-          await write(tx, {
-            action: "DOCUMENT_INTEGRITY_FAILED",
-            resourceType: "clinical_document",
-            resourceId: doc.id,
-            patientId: doc.patientId,
-            outcome: "DENY",
-            requestId: `integrity-${doc.id}`,
-          });
-        });
-      }
-      results.push({ id: doc.id, ok });
+      if (hash !== doc.sha256) reason = "hash_mismatch";
     } catch {
-      results.push({ id: doc.id, ok: false });
+      reason = "object_unreadable";
     }
+    if (reason) {
+      const why = reason;
+      await prisma.$transaction(async (tx) => {
+        await write(tx, {
+          action: "DOCUMENT_INTEGRITY_FAILED",
+          resourceType: "clinical_document",
+          resourceId: doc.id,
+          patientId: doc.patientId,
+          outcome: "DENY",
+          reason: why,
+          requestId: `integrity-${doc.id}`,
+        });
+        await tx.alertEvent.create({
+          data: { rule: "DOCUMENT_INTEGRITY_FAILED", detail: `document ${doc.id}: ${why}` },
+        });
+      });
+    }
+    results.push(reason ? { id: doc.id, ok: false, reason } : { id: doc.id, ok: true });
   }
   return results;
 }
