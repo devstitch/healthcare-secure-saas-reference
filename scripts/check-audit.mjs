@@ -36,6 +36,16 @@ export const ALLOW = [
       "config loading, not at request time. Fix needs Prisma 7 (breaking).",
     expires: "2026-12-31",
   },
+  {
+    // PENDING Asad's approval (Week 2 final audit assigns the effect advisory to him).
+    id: "GHSA-7589-6fvf-x4pw",
+    pkg: "effect (via prisma CLI @prisma/config)",
+    reason:
+      "ReDoS in Effect Schema.TemplateLiteral; same path as GHSA-38f7-945m-qr2g: Effect runs only " +
+      "when the Prisma CLI loads its config from trusted repo files, never on request data. " +
+      "Fix needs Prisma 7 (breaking).",
+    expires: "2026-12-31",
+  },
 ];
 
 const BLOCKING = new Set(["high", "critical"]);

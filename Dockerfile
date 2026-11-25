@@ -13,7 +13,8 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 # Prisma Client must be generated before `next build` (Role/Status enums).
 RUN npx prisma generate
-# Dummy build-time env so server modules that import env.ts can compile.
+# Dummy build-time env so server modules that import env.ts can compile. It must pass the
+# production checks (TLS: sslmode=verify-full, https S3); nothing connects at build time.
 ENV NODE_ENV=production \
     APP_ORIGIN=http://localhost:3000 \
     PORT=3000 \
@@ -21,11 +22,13 @@ ENV NODE_ENV=production \
     POSTGRES_PASSWORD=build-postgres-password \
     SF_APP_PASSWORD=build-app-password \
     SF_MIGRATOR_PASSWORD=build-migrator-password \
-    DATABASE_URL=postgresql://sf_app:build-app-password@127.0.0.1:5432/secureflow \
-    DATABASE_MIGRATOR_URL=postgresql://sf_migrator:build-migrator-password@127.0.0.1:5432/secureflow \
+    DATABASE_URL=postgresql://sf_app:build-app-password@127.0.0.1:5432/secureflow?sslmode=verify-full \
+    DATABASE_MIGRATOR_URL=postgresql://sf_migrator:build-migrator-password@127.0.0.1:5432/secureflow?sslmode=verify-full \
     FIELD_ENCRYPTION_KEY=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc= \
     FIELD_ENCRYPTION_KEY_VERSION=v1 \
-    S3_ENDPOINT=http://127.0.0.1:9000 \
+    FIELD_ENCRYPTION_KEYRING='{"v1":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="}' \
+    AUDIT_SEARCH_HMAC_KEY=CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg= \
+    S3_ENDPOINT=https://127.0.0.1:9000 \
     S3_BUCKET=secureflow-documents \
     S3_ACCESS_KEY_ID=build-access-key-id \
     S3_SECRET_ACCESS_KEY=build-secret-access-key-min16 \

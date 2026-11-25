@@ -3,7 +3,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
 import { POST as createPatient } from "@/app/api/patients/route";
 import { POST as searchPatients } from "@/app/api/patients/search/route";
@@ -96,6 +96,9 @@ async function stepUp(cookie: string, userId: string) {
 
 describe("J21–J29 healthcare APIs", () => {
   let fd: { id: string; email: string };
+  // A second front-desk user: login rotates sessions (J8-T10), so two logins as the SAME user would
+  // revoke the first session and turn the "concurrent edit" tests into a 401 (J21-T5, J23-T5).
+  let fd2: { id: string; email: string };
   let cl1: { id: string; email: string };
   let cl2: { id: string; email: string };
   let admin: { id: string; email: string };
@@ -117,16 +120,29 @@ describe("J21–J29 healthcare APIs", () => {
     );
     await prisma.$connect();
     fd = (await ensureUser(prisma, { email: "fd-j21@example.test", role: "FRONT_DESK" })).user;
+    fd2 = (await ensureUser(prisma, { email: "fd2-j21@example.test", role: "FRONT_DESK" })).user;
     cl1 = (await ensureUser(prisma, { email: "cl1-j21@example.test", role: "CLINICIAN" })).user;
     cl2 = (await ensureUser(prisma, { email: "cl2-j21@example.test", role: "CLINICIAN" })).user;
     admin = (await ensureUser(prisma, { email: "ad-j21@example.test", role: "ADMIN" })).user;
     po = (await ensureUser(prisma, { email: "po-j21@example.test", role: "PRIVACY_OFFICER" })).user;
     ptAUser = (await ensureUser(prisma, { email: "pta-j21@example.test", role: "PATIENT" })).user;
     ptBUser = (await ensureUser(prisma, { email: "ptb-j21@example.test", role: "PATIENT" })).user;
+    // Re-runnable on a persistent test DB: Patient.userId is unique, and J21-T1/T4 link fresh
+    // patients to these accounts. Release links left by earlier runs (no rows or audit deleted).
+    await prisma.patient.updateMany({
+      where: { userId: { in: [ptAUser.id, ptBUser.id] } },
+      data: { userId: null },
+    });
   }, 120_000);
 
   afterAll(async () => {
     await prisma.$disconnect();
+  });
+
+  // The login limiter is in-memory and shared by every file in the (single-fork) run; without a
+  // reset per test this file's results depended on how many logins earlier files made (FH review).
+  beforeEach(() => {
+    resetRateLimits();
   });
 
   it("J21-T1 FD registers patient; MRN server-generated; insurance ciphertext", async () => {
@@ -204,7 +220,7 @@ describe("J21–J29 healthcare APIs", () => {
 
   it("J21-T5 (HC-16) optimistic lock → one 409", async () => {
     const s1 = await loginAs(fd.email);
-    const s2 = await loginAs(fd.email);
+    const s2 = await loginAs(fd2.email);
     const current = await prisma.patient.findUniqueOrThrow({ where: { id: ptAId } });
     const body = JSON.stringify({ version: current.version, phone: "+15555551999" });
     const [r1, r2] = await Promise.all([
@@ -461,7 +477,7 @@ describe("J21–J29 healthcare APIs", () => {
       scheduledAt: new Date(Date.now() + 172800000).toISOString(),
     });
     const s1 = await loginAs(fd.email);
-    const s2 = await loginAs(fd.email);
+    const s2 = await loginAs(fd2.email);
     const [r1, r2] = await Promise.all([
       callRoute(patchAppointment, {
         method: "PATCH",
