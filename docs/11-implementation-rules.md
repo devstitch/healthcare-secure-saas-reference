@@ -16,7 +16,7 @@ These rules summarise the architecture for day-to-day coding in the Next.js app.
 | **R8** | Never log bodies, tokens, cookies, PII or sensitive values; use only the logger's allowlisted fields. |
 | **R9** | Secrets only through `src/server/config/env.ts`. No secret literals in code, tests or fixtures; no non-`NEXT_PUBLIC_` env in client code. |
 | **R10** | Files: magic-byte check, random keys, private bucket, signed URLs ≤ 60 s, never serve user files from the app origin. |
-| **R11** | No new endpoint without: a row in [10](10-api-contract.md), a policy rule, a schema and at least one attack test. |
+| **R11** | No endpoint without: a row in [10 §1](10-api-contract.md) or [healthcare/13 §1](healthcare/13-api-data-model.md), a policy rule, a schema, an audit decision and at least one attack test. Endpoints in [10 §2](10-api-contract.md) are retired and must not exist. |
 | **R12** | No new data field without a classification entry in [01](01-data-classification.md) and a masking decision in [06](06-access-control.md). |
 | **R13** | Every file in `src/server/` imports `server-only`. Client Components never import from `src/server/`. |
 | **R14** | Pages and components never import Prisma or `src/server/repos`; Server Components read only via `src/server/queries`. |
@@ -25,7 +25,7 @@ These rules summarise the architecture for day-to-day coding in the Next.js app.
 ## PR review checklist
 
 - [ ] Which trust boundary does this change touch (browser→server, Server→Client Component props, server→DB, server→storage, vendor, CI), and is the control present?
-- [ ] Is the route listed in the API contract with the right policy action?
+- [ ] Is the route listed in docs/10 §1 or docs/healthcare/13 §1 with the right policy action (and not in the retired list)?
 - [ ] Can a different customer or an unassigned team member reach this data by changing an ID?
 - [ ] Are new fields classified, masked in the right views, excluded from logs, and absent from Client Component props where not needed?
 - [ ] Are audit events written with the correct action name, in the same transaction?
