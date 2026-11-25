@@ -43,6 +43,14 @@ const TABLE: Record<
   },
 };
 
+/**
+ * Whether this role may ever perform the action (any state). False → 403 + ACCESS_DENIED;
+ * true but the state does not allow it → 409 (same split as Week 1 canTransition, AC-06).
+ */
+export function roleMayPerform(action: AppointmentAction, role: SessionUser["role"]): boolean {
+  return TABLE[action]?.roles.includes(role) ?? false;
+}
+
 export function nextAppointmentStatus(
   status: AppointmentStatus,
   action: AppointmentAction,

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type { AuditAction, Outcome, Prisma, Role } from "@prisma/client";
 import {
@@ -32,6 +33,21 @@ export type AuditTx = {
     create: Prisma.TransactionClient["auditEvent"]["create"];
   };
 };
+
+/**
+ * Request-scoped record of whether this request already wrote an ACCESS_DENIED event.
+ * withApi() runs every request inside a scope; if a request ends in 403/404 and no denial was
+ * written, withApi writes one, so no refusal is ever silent (HC-01, R5, FE review FH-05).
+ */
+const denialScope = new AsyncLocalStorage<{ denialAudited: boolean }>();
+
+export function runWithDenialScope<T>(fn: () => Promise<T>): Promise<T> {
+  return denialScope.run({ denialAudited: false }, fn);
+}
+
+export function denialAuditedInScope(): boolean {
+  return denialScope.getStore()?.denialAudited ?? false;
+}
 
 /**
  * Append one audit event under pg_advisory_xact_lock, maintaining the hash chain.
@@ -91,6 +107,10 @@ export async function write(tx: AuditTx, event: AuditWriteInput): Promise<{ id: 
     },
   });
 
+  if (event.action === "ACCESS_DENIED") {
+    const scope = denialScope.getStore();
+    if (scope) scope.denialAudited = true;
+  }
   return { id, hash };
 }
 

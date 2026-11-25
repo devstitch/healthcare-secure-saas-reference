@@ -176,7 +176,14 @@ export function canHealth(
       if (user.role === "CLINICIAN") return onTeam;
       return false;
 
+    // Listing has no single document: may this role see the patient's document list at all?
+    // Which rows it sees is decided by documentsFor() (own/shared, ID+insurance, care team).
     case "document:list":
+      if (user.role === "PATIENT") return ctx.isSelf;
+      if (user.role === "FRONT_DESK") return true;
+      if (user.role === "CLINICIAN") return clinical;
+      return false;
+
     case "document:view":
     case "document:download":
       if (user.role === "PATIENT") {

@@ -17,6 +17,8 @@ import {
 import { json } from "./json";
 import { applyNamedRateLimit, isRateLimitName } from "./rate-limit";
 import { resolveUserFromRequest } from "@/server/auth/resolve-user";
+import { denialAuditedInScope, runWithDenialScope, write } from "@/server/audit/audit";
+import { prisma } from "@/server/db/prisma";
 import { isWorkforceRole, STEP_UP_TTL_MS } from "@/server/auth/session";
 
 export type SessionUser = {
@@ -66,7 +68,7 @@ type RouteContext = { params: Promise<Record<string, string>> };
 
 const DEFAULT_JSON_LIMIT = 100 * 1024;
 
-function zodIssues(error: z.ZodError): { path: string; issue: string }[] {
+export function zodIssues(error: z.ZodError): { path: string; issue: string }[] {
   return error.issues.flatMap((i) => {
     // Zod strict() reports unrecognized keys with empty path + keys[]; surface key names only (never values).
     if (i.code === "unrecognized_keys") {
@@ -100,10 +102,10 @@ export function withApi<
   options: WithApiOptions<TParams, TQuery, TBody>,
   handler: (ctx: ApiContext<TParams, TQuery, TBody>) => Promise<Response> | Response,
 ): (request: Request, context: RouteContext) => Promise<Response> {
-  return async (
-    request: Request,
-    routeContext: RouteContext = { params: Promise.resolve({}) },
-  ): Promise<Response> => {
+  return (request: Request, routeContext: RouteContext = { params: Promise.resolve({}) }) =>
+    runWithDenialScope(() => handleRequest(request, routeContext));
+
+  async function handleRequest(request: Request, routeContext: RouteContext): Promise<Response> {
     const started = Date.now();
     // 1. Request ID (set by middleware; generate if missing)
     const incomingId = request.headers.get("x-request-id");
@@ -280,6 +282,9 @@ export function withApi<
       status = mapped.status;
       const errObj = mapped.body.error as { code?: string } | undefined;
       errorCode = errObj?.code;
+      if (user && (errorCode === "FORBIDDEN" || errorCode === "NOT_FOUND") && !denialAuditedInScope()) {
+        await auditUnrecordedDenial(user, request, route, routeContext, requestId, errorCode);
+      }
       const headers = new Headers(mapped.headers);
       headers.set("x-request-id", requestId);
       headers.set("Cache-Control", "no-store");
@@ -296,5 +301,47 @@ export function withApi<
         errorCode,
       });
     }
-  };
+  }
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Safety net for R5 / HC-01: a signed-in request that ends in 403 or 404 without an explicit
+ * ACCESS_DENIED (role gate, missing or invisible resource, a service's ForbiddenError) gets one
+ * here. It never changes the response; if this write fails the denial still stands.
+ */
+async function auditUnrecordedDenial(
+  user: SessionUser,
+  request: Request,
+  route: string,
+  routeContext: RouteContext,
+  requestId: string,
+  code: string,
+): Promise<void> {
+  try {
+    const raw = (await routeContext.params) as Record<string, unknown> | undefined;
+    const id = typeof raw?.id === "string" && UUID_RE.test(raw.id) ? raw.id : null;
+    let patientId: string | null = null;
+    if (id && route.startsWith("/api/patients/[id]")) {
+      const p = await prisma.patient.findUnique({ where: { id }, select: { id: true } });
+      patientId = p?.id ?? null;
+    }
+    await prisma.$transaction(async (tx) => {
+      await write(tx, {
+        actorId: user.id,
+        actorRole: user.role,
+        action: "ACCESS_DENIED",
+        resourceType: "route",
+        resourceId: id,
+        patientId,
+        outcome: "DENY",
+        reason: `${request.method} ${route} ${code}`,
+        ip: clientIp(request),
+        requestId,
+      });
+    });
+  } catch (auditError) {
+    logRequestError(requestId, auditError);
+  }
 }

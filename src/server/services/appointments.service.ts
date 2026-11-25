@@ -14,6 +14,7 @@ import type { SessionUser } from "@/server/http/with-api";
 import { appointmentsFor } from "@/server/policy/authorize-patient";
 import {
   nextAppointmentStatus,
+  roleMayPerform,
   type AppointmentAction,
   type AppointmentStatus,
 } from "@/server/policy/appointment-transitions";
@@ -218,6 +219,8 @@ export async function transitionAppointment(
     throw new ForbiddenError();
   }
 
+  // Wrong role → 403 (audited by withApi); right role, wrong state → 409.
+  if (!roleMayPerform(action, user.role)) throw new ForbiddenError();
   const next = nextAppointmentStatus(
     current.status as AppointmentStatus,
     action,
