@@ -85,5 +85,6 @@ export async function denyAccess(
 export function listWhereFor(user: SessionUser): Record<string, string> | object {
   if (user.role === "PATIENT") return { ownerId: user.id };
   if (user.role === "CLINICIAN") return { assignedToId: user.id };
-  return {};
+  // FH-01: every other role sees no Week 1 cases (an empty scope, never "all").
+  return { id: "__none__" };
 }

@@ -20,8 +20,10 @@ export function can(user: PolicyUser, action: Action, c?: PolicyCase, ctx?: Poli
       return true;
     case "case:create":
       return user.role === "PATIENT";
+    // Week 1 case assignment/closing is retired (docs/10 §2, ADR-006/007): nobody may do it.
     case "case:assign":
     case "case:close":
+      return false;
     case "user:manage":
     case "audit:read":
       return user.role === "ADMIN";
@@ -29,8 +31,10 @@ export function can(user: PolicyUser, action: Action, c?: PolicyCase, ctx?: Poli
       return false;
 
     // Resource-scoped actions.
+    // Retired Week 1 case data (FE review FH-01): only the owning patient or the assigned
+    // clinician. Front desk, admin and privacy officer never read Week 1 case PII.
     case "case:read":
-      return !!c && (user.role === "ADMIN" || isOwner(user, c) || isAssignee(user, c));
+      return !!c && (isOwner(user, c) || isAssignee(user, c));
 
     case "case:update":
     case "document:upload":
@@ -49,7 +53,7 @@ export function can(user: PolicyUser, action: Action, c?: PolicyCase, ctx?: Poli
       return !!c && isAssignee(user, c);
 
     case "case:note":
-      return !!c && (user.role === "ADMIN" || isAssignee(user, c));
+      return !!c && isAssignee(user, c);
 
     // The concrete target is decided by canTransition(); here: "may move this case somewhere".
     case "case:transition":

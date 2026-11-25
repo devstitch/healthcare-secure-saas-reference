@@ -54,7 +54,8 @@ const only = (...s: Status[]): readonly Status[] => s;
 const MATRIX: Record<Action, Record<ActorKey, Rule>> = {
   "case:list": { customerOwner: true, customerOther: true, teamAssignee: true, teamOther: true, admin: true, adminBG: true },
   "case:create": { customerOwner: true, customerOther: true, teamAssignee: false, teamOther: false, admin: false, adminBG: false },
-  "case:read": { customerOwner: true, customerOther: false, teamAssignee: true, teamOther: false, admin: true, adminBG: true },
+  // FH-01: admin no longer reads retired Week 1 case PII.
+  "case:read": { customerOwner: true, customerOther: false, teamAssignee: true, teamOther: false, admin: false, adminBG: false },
   "case:update": {
     customerOwner: only("DRAFT", "INFO_REQUESTED"),
     customerOther: false, teamAssignee: false, teamOther: false, admin: false, adminBG: false,
@@ -76,10 +77,11 @@ const MATRIX: Record<Action, Record<ActorKey, Rule>> = {
     adminBG: only("APPROVED", "REJECTED", "CLOSED"),
   },
   "case:reveal": { customerOwner: false, customerOther: false, teamAssignee: true, teamOther: false, admin: false, adminBG: false },
-  "case:note": { customerOwner: false, customerOther: false, teamAssignee: true, teamOther: false, admin: true, adminBG: true },
+  "case:note": { customerOwner: false, customerOther: false, teamAssignee: true, teamOther: false, admin: false, adminBG: false },
   "document:download": { customerOwner: true, customerOther: false, teamAssignee: true, teamOther: false, admin: false, adminBG: false },
-  "case:assign": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: true, adminBG: true },
-  "case:close": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: true, adminBG: true },
+  // Retired with the Week 1 assign endpoint (docs/10 §2).
+  "case:assign": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: false, adminBG: false },
+  "case:close": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: false, adminBG: false },
   "user:manage": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: true, adminBG: true },
   "audit:read": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: true, adminBG: true },
   // ADR-007: admin break-glass is retired; can() always denies.
@@ -287,7 +289,7 @@ describe("J9 allowedActionsFor", () => {
     for (const to of STATUSES) {
       const allowed = canTransition(user, c, to) === "ALLOWED";
       if (to === "SUBMITTED") expect(got.includes("submit")).toBe(allowed);
-      else if (to === "CLOSED") expect(got.includes("close")).toBe(allowed);
+      else if (to === "CLOSED") expect(got.includes("close")).toBe(allowed && can(user, "case:close", c, ctx));
       else expect(got.includes(`transition:${to}`)).toBe(allowed);
     }
     // case:transition ⇔ at least one transition is available
@@ -303,15 +305,16 @@ describe("J9 allowedActionsFor", () => {
     expect(allowedActionsFor(actors.customerOwner.user, caseIn("DRAFT"), actors.customerOwner.ctx)).toEqual([
       "update", "upload", "submit", "download",
     ]);
-    expect(allowedActionsFor(actors.admin.user, caseIn("APPROVED"), actors.admin.ctx)).toEqual(["assign", "close"]);
+    // FH-01: admin has no Week 1 case actions (assign/close retired; no case:read).
+    expect(allowedActionsFor(actors.admin.user, caseIn("APPROVED"), actors.admin.ctx)).toEqual([]);
     expect(allowedActionsFor(actors.adminBG.user, caseIn("CLOSED"), actors.adminBG.ctx)).toEqual([
-      "transition:IN_REVIEW", "assign",
+      "transition:IN_REVIEW",
     ]);
     expect(allowedActionsFor(actors.customerOther.user, caseIn("DRAFT"))).toEqual([]);
   });
 
   it("J9-T7 ctx is optional and defaults to no break-glass", () => {
-    expect(allowedActionsFor(actors.admin.user, caseIn("IN_REVIEW"))).toEqual(["assign"]);
+    expect(allowedActionsFor(actors.admin.user, caseIn("IN_REVIEW"))).toEqual([]);
   });
 });
 
