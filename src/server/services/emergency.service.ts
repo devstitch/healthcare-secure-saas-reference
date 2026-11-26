@@ -73,41 +73,8 @@ export async function requestEmergencyAccess(
   };
 }
 
-/** Lazy end expired grants exactly once. */
-export async function endExpiredGrants(now = new Date()): Promise<number> {
-  const expired = await prisma.emergencyAccessGrant.findMany({
-    where: {
-      expiresAt: { lte: now },
-      reviewStatus: "PENDING",
-      // use reason marker? Spec: EMERGENCY_ACCESS_ENDED once — track via audit uniqueness
-    },
-  });
-  let ended = 0;
-  for (const g of expired) {
-    const already = await prisma.auditEvent.findFirst({
-      where: {
-        action: "EMERGENCY_ACCESS_ENDED",
-        resourceId: g.id,
-      },
-    });
-    if (already) continue;
-    await prisma.$transaction(async (tx) => {
-      await write(tx, {
-        actorId: g.userId,
-        actorRole: "CLINICIAN",
-        action: "EMERGENCY_ACCESS_ENDED",
-        resourceType: "emergency_access",
-        resourceId: g.id,
-        patientId: g.patientId,
-        outcome: "ALLOW",
-        emergency: true,
-        requestId: `expire-${g.id}`,
-      });
-    });
-    ended += 1;
-  }
-  return ended;
-}
+export { endExpiredGrants } from "@/server/audit/emergency-end";
+import { endExpiredGrants } from "@/server/audit/emergency-end";
 
 /**
  * Privacy-officer review queue. It shows patient name + MRN, so it is a PHI list: one PHI_LISTED

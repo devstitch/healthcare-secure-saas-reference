@@ -1,6 +1,7 @@
 import "server-only";
 
 import { write } from "@/server/audit/audit";
+import { endExpiredGrants } from "@/server/audit/emergency-end";
 import { prisma } from "@/server/db/prisma";
 import { ForbiddenError, NotFoundError } from "@/server/http/errors";
 import type { SessionUser } from "@/server/http/with-api";
@@ -20,6 +21,9 @@ export async function loadAuthorizedPatient(
   opts: Opts,
   resource: HealthResource = {},
 ) {
+  // FH-09: a clinician's expired emergency grant for this patient is closed (ENDED, once) before
+  // the access decision, not only when a privacy officer happens to open the queue.
+  if (user.role === "CLINICIAN") await endExpiredGrants(new Date(), { userId: user.id, patientId });
   const access = await loadPatientAccess(user, patientId);
   if (!access) throw new NotFoundError();
 

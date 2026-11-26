@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { verifyAuditChain } from "../src/server/audit/verify";
+import { endExpiredGrants } from "../src/server/audit/emergency-end";
 
 async function main() {
   const prisma = new PrismaClient({
@@ -18,6 +19,9 @@ async function main() {
     const tenMinAgo = new Date(now.getTime() - 10 * 60 * 1000);
     const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const fired: string[] = [];
+
+    // FH-09: close every expired emergency grant on schedule (EMERGENCY_ACCESS_ENDED, once each).
+    const endedGrants = await endExpiredGrants(now);
 
     const views = await prisma.auditEvent.groupBy({
       by: ["actorId"],
@@ -114,7 +118,7 @@ async function main() {
       fired.push("AUDIT_CHAIN_BROKEN");
     }
 
-    console.log(JSON.stringify({ ok: true, fired }, null, 2));
+    console.log(JSON.stringify({ ok: true, fired, endedGrants }, null, 2));
   } finally {
     await prisma.$disconnect();
   }
