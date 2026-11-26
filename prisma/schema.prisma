@@ -248,9 +248,7 @@ model Patient {
   notes           ClinicalNote[]
   documents       ClinicalDocument[]
   summaries       AiSummary[]
-  emergencyGrants EmergencyAccessGrant[]
-  disclosures     VendorDisclosure[]
-  auditEvents     AuditEvent[]
+  emergencyGrants EmergencyAccessGrant[]
 
   @@index([legalName])
 }
@@ -315,8 +313,7 @@ model IntakeForm {
   supersedes   IntakeForm?        @relation("IntakeSupersedes", fields: [supersedesId], references: [id], onDelete: NoAction)
   supersededBy IntakeForm[]       @relation("IntakeSupersedes")
   reviewer     User?              @relation("IntakeReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
-  summaries    AiSummary[]
-  disclosures  VendorDisclosure[]
+  summaries    AiSummary[]
 
   @@index([patientId])
   @@index([appointmentId])
@@ -400,6 +397,8 @@ model EmergencyAccessGrant {
 }
 
 model VendorDisclosure {
+  // patientId / intakeId are plain UUIDs, not foreign keys: the disclosure accounting is kept
+  // 6 years and must still name the subject after retention deletes the record (FH-14, S-17).
   id           String   @id @default(uuid())
   vendor       String
   purpose      String
@@ -412,13 +411,11 @@ model VendorDisclosure {
   requestId    String
   createdAt    DateTime @default(now())
 
-  patient Patient?    @relation(fields: [patientId], references: [id], onDelete: SetNull)
-  intake  IntakeForm? @relation(fields: [intakeId], references: [id], onDelete: SetNull)
-
   @@index([patientId])
 }
 
 model AuditEvent {
+  // patientId is a plain UUID, not a foreign key: audit outlives the record (FH-14, S-17).
   id           String      @id @default(uuid()) /// Internal
   at           DateTime    @default(now()) /// Internal
   actorId      String? /// Internal
@@ -438,7 +435,6 @@ model AuditEvent {
   hash         String?     @unique /// Internal
 
   actor   User?    @relation(fields: [actorId], references: [id])
-  patient Patient? @relation(fields: [patientId], references: [id], onDelete: SetNull)
 
   @@index([resourceType, resourceId])
   @@index([at])

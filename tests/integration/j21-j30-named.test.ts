@@ -26,6 +26,14 @@ import { POST as emergencyStart } from "@/app/api/emergency-access/route";
 import { GET as emergencyQueue } from "@/app/api/privacy/emergency-access/route";
 import { POST as emergencyReview } from "@/app/api/privacy/emergency-access/[id]/review/route";
 import { POST as enrollPost } from "@/app/api/auth/mfa/enroll/route";
+import { POST as careTeamPost } from "@/app/api/admin/care-team/route";
+import { DELETE as careTeamDelete } from "@/app/api/admin/care-team/[id]/route";
+import { PATCH as patchIntake } from "@/app/api/intakes/[id]/route";
+import { POST as amendIntake } from "@/app/api/intakes/[id]/amend/route";
+import { POST as postNote } from "@/app/api/patients/[id]/notes/route";
+import { POST as amendNote } from "@/app/api/notes/[id]/amend/route";
+import { hashToken } from "@/server/auth/session";
+import { CLINICIAN_CHART_KEYS } from "@/server/services/chart.service";
 import { POST as verifyPost } from "@/app/api/auth/mfa/verify/route";
 import * as envModule from "@/server/config/env";
 import * as phiRead from "@/server/audit/phi-read";
@@ -185,6 +193,209 @@ describe("J18–J24 named gaps", () => {
     const failed = await get(getIntake, cookie, `http://localhost:3000/api/intakes/${id}`, { id });
     expect(failed.status).toBe(500);
     expect(await failed.text()).not.toContain(clinical.reasonForVisit);
+  });
+});
+
+// ───────────────────────────────────────────────────────────── J22 / J24 / J26 / J27 / J29 split-out
+/**
+ * Separately named versions of IDs the existing suites only covered inside grouped tests
+ * (e.g. "J22-T1/T2/T4/T5"), so each named test in the phase list exists on its own (FH-11).
+ */
+describe("J22 care team", () => {
+  /** Admin session with a fresh step-up (the step-up flow itself is J18-T4). */
+  async function steppedUpAdmin() {
+    const { cookie, token } = await loginAs(fx.users.adminX.email);
+    await fx.prisma.session.update({ where: { tokenHash: hashToken(token) }, data: { stepUpAt: new Date() } });
+    return cookie;
+  }
+
+  it("J22-T2 (HC-02) removing CL-1 from a patient while CL-1's session is open → next chart request 404", async () => {
+    const p = await makePatient(fx.prisma);
+    const row = await addCareTeam(fx.prisma, p.id, fx.users.teamT1.id, fx.users.adminX.id);
+    const cl = (await loginAs(fx.users.teamT1.email)).cookie;
+    expect((await get(getChart, cl, `http://localhost:3000/api/patients/${p.id}/chart`, { id: p.id })).status).toBe(200);
+    const admin = await steppedUpAdmin();
+    const del = await callRoute(careTeamDelete, {
+      method: "DELETE",
+      url: `http://localhost:3000/api/admin/care-team/${row.id}`,
+      headers: { cookie: admin, origin: ORIGIN },
+      params: { id: row.id },
+    });
+    expect(del.status).toBeLessThan(300);
+    expect((await get(getChart, cl, `http://localhost:3000/api/patients/${p.id}/chart`, { id: p.id })).status).toBe(404);
+  });
+
+  it("J22-T4 care-team change without step-up → 403 STEP_UP_REQUIRED", async () => {
+    const p = await makePatient(fx.prisma);
+    const { cookie } = await loginAs(fx.users.adminX.email);
+    const res = await post(careTeamPost, cookie, "http://localhost:3000/api/admin/care-team", {
+      patientId: p.id,
+      staffUserId: fx.users.teamT2.id,
+      relation: "PRIMARY",
+    });
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe("STEP_UP_REQUIRED");
+    expect(await fx.prisma.careTeamMember.count({ where: { patientId: p.id } })).toBe(0);
+  });
+
+  it("J22-T5 a CLINICIAN calling the admin care-team endpoints → 403", async () => {
+    const p = await makePatient(fx.prisma);
+    const row = await addCareTeam(fx.prisma, p.id, fx.users.teamT1.id, fx.users.adminX.id);
+    const { cookie } = await loginAs(fx.users.teamT1.email);
+    const add = await post(careTeamPost, cookie, "http://localhost:3000/api/admin/care-team", {
+      patientId: p.id,
+      staffUserId: fx.users.teamT1.id,
+      relation: "PRIMARY",
+    });
+    expect(add.status).toBe(403);
+    const del = await callRoute(careTeamDelete, {
+      method: "DELETE",
+      url: `http://localhost:3000/api/admin/care-team/${row.id}`,
+      headers: { cookie, origin: ORIGIN },
+      params: { id: row.id },
+    });
+    expect(del.status).toBe(403);
+    expect((await fx.prisma.careTeamMember.findUniqueOrThrow({ where: { id: row.id } })).active).toBe(true);
+  });
+});
+
+describe("J24 intakes", () => {
+  it("J24-T2 (HC-15) PATCH after submit → 409; direct SQL UPDATE as sf_app → error", async () => {
+    const { id } = await submittedIntake(fx.prisma, fx.patients.patientA.id, fx.users.teamT1.id);
+    const { cookie } = await loginAs(fx.users.customerA.email);
+    const res = await callRoute(patchIntake, {
+      method: "PATCH",
+      url: `http://localhost:3000/api/intakes/${id}`,
+      headers: { cookie, origin: ORIGIN, ...json },
+      params: { id },
+      body: JSON.stringify({
+        clinical: { reasonForVisit: "changed", symptoms: [], medications: [], allergies: [], history: "" },
+      }),
+    });
+    expect(res.status).toBe(409);
+    const app = new Client({ connectionString: process.env.DATABASE_URL });
+    await app.connect();
+    try {
+      await expect(
+        app.query(`UPDATE "IntakeForm" SET "clinicalEnc" = 'tampered' WHERE id = $1`, [id]),
+      ).rejects.toThrow(/immutable/i);
+    } finally {
+      await app.end();
+    }
+  });
+
+  it("J24-T3 amend creates version 2 with supersedesId; version 1 unchanged and readable", async () => {
+    const { id, clinical } = await submittedIntake(fx.prisma, fx.patients.patientA.id, fx.users.teamT1.id, "Original reason");
+    const before = await fx.prisma.intakeForm.findUniqueOrThrow({ where: { id } });
+    const { cookie } = await loginAs(fx.users.teamT1.email);
+    const res = await post(
+      amendIntake,
+      cookie,
+      `http://localhost:3000/api/intakes/${id}/amend`,
+      { reason: "Corrected the medication list", clinical: { ...clinical, reasonForVisit: "Amended reason" } },
+      { id },
+    );
+    expect(res.status).toBeLessThan(300);
+    const v2 = (await res.json()) as { id: string; versionNo: number; supersedesId: string };
+    expect(v2.versionNo).toBe(2);
+    expect(v2.supersedesId).toBe(id);
+    const after = await fx.prisma.intakeForm.findUniqueOrThrow({ where: { id } });
+    expect(after.clinicalEnc).toBe(before.clinicalEnc);
+    expect(after.contentHash).toBe(before.contentHash);
+    expect((await get(getIntake, cookie, `http://localhost:3000/api/intakes/${id}`, { id })).status).toBe(200);
+  });
+});
+
+describe("J26 notes and chart", () => {
+  it("J26-T2 CL-1 chart for PT-A → all sections; PHI_VIEWED lists the sections", async () => {
+    const { cookie } = await loginAs(fx.users.teamT1.email);
+    const res = await get(getChart, cookie, `http://localhost:3000/api/patients/${fx.patients.patientA.id}/chart`, {
+      id: fx.patients.patientA.id,
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    for (const k of ["patient", "appointments", "intakes", "documents", "notes"]) expect(body).toHaveProperty(k);
+    const viewed = await auditByRequest(fx.prisma, res, "PHI_VIEWED");
+    expect(viewed.length).toBeGreaterThanOrEqual(1);
+    expect(viewed.every((v) => v.patientId === fx.patients.patientA.id)).toBe(true);
+    expect(new Set(viewed.flatMap((v) => v.sections)).size).toBeGreaterThanOrEqual(3);
+  });
+
+  it("J26-T3 (HC-07) ADMIN and PRIVACY_OFFICER chart → 403/404, no clinical data", async () => {
+    for (const email of [fx.users.adminX.email, fx.users.privacyOfficer.email]) {
+      const res = await get(getChart, (await loginAs(email)).cookie, `http://localhost:3000/api/patients/${fx.patients.patientA.id}/chart`, {
+        id: fx.patients.patientA.id,
+      });
+      expect([403, 404]).toContain(res.status);
+      expect(await res.text()).not.toMatch(/"intakes"|"notes"|"appointments"/);
+    }
+  });
+
+  it("J26-T5 an amended note keeps the original and links to it", async () => {
+    const { cookie } = await loginAs(fx.users.teamT1.email);
+    const created = await post(postNote, cookie, `http://localhost:3000/api/patients/${fx.patients.patientA.id}/notes`, { body: "Original note text" }, {
+      id: fx.patients.patientA.id,
+    });
+    expect(created.status).toBe(201);
+    const { id: noteId } = (await created.json()) as { id: string };
+    const original = await fx.prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } });
+    const amended = await post(amendNote, cookie, `http://localhost:3000/api/notes/${noteId}/amend`, { reason: "Clarified the dosage", body: "Amended note text" }, { id: noteId });
+    expect(amended.status).toBeLessThan(300);
+    const out = (await amended.json()) as { id: string; amendsId: string };
+    expect(out.amendsId).toBe(noteId);
+    const still = await fx.prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } });
+    expect(still.bodyEnc).toBe(original.bodyEnc);
+    expect(decrypt(still.bodyEnc, noteId)).toBe("Original note text");
+  });
+
+  it("J26-T6 chart response has no fields outside the clinician DTO key set", async () => {
+    const { cookie } = await loginAs(fx.users.teamT1.email);
+    const res = await get(getChart, cookie, `http://localhost:3000/api/patients/${fx.patients.patientA.id}/chart`, {
+      id: fx.patients.patientA.id,
+    });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual([...CLINICIAN_CHART_KEYS].sort());
+    const text = JSON.stringify(body);
+    for (const secret of ["insuranceMemberIdEnc", "clinicalEnc", "bodyEnc", "storageKey", "passwordHash", "mfaSecretEnc"]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+});
+
+describe("J27 / J29 split-out", () => {
+  it("J27-T3 CL-1 (already on the care team) requesting emergency access → 409", async () => {
+    const { cookie } = await loginAs(fx.users.teamT1.email);
+    const res = await post(emergencyStart, cookie, "http://localhost:3000/api/emergency-access", {
+      mrn: fx.patients.patientA.mrn,
+      reason: "Already treating, should not need emergency",
+    });
+    expect(res.status).toBe(409);
+    const active = await fx.prisma.emergencyAccessGrant.count({
+      where: { userId: fx.users.teamT1.id, patientId: fx.patients.patientA.id, expiresAt: { gt: new Date() } },
+    });
+    expect(active).toBe(0);
+  });
+
+  it("J29-T3 a patient on legal hold is skipped and reported, even when eligible", async () => {
+    const p = await makePatient(fx.prisma);
+    await fx.prisma.patient.update({ where: { id: p.id }, data: { legalHold: true, legalHoldReason: "Litigation hold" } });
+    await fx.prisma.appointment.create({
+      data: { patientId: p.id, clinicianId: fx.users.teamT1.id, scheduledAt: new Date(Date.now() - 9 * 365 * 86_400_000), durationMin: 30, visitType: "FOLLOW_UP", status: "COMPLETED" },
+    });
+    const out = await runHealthcareRetention({ prisma: fx.prisma, execute: true, batchId: `j29-t3-${randomUUID()}`, onlyPatientIds: [p.id], log: () => undefined });
+    expect(out.skippedHold).toEqual([p.id]);
+    expect(out.eligible).toEqual([]);
+    expect(await fx.prisma.patient.findUnique({ where: { id: p.id } })).not.toBeNull();
+  });
+
+  it("J29-T4 execute without an approved batch id → refuses and deletes nothing", async () => {
+    const p = await makePatient(fx.prisma);
+    await fx.prisma.appointment.create({
+      data: { patientId: p.id, clinicianId: fx.users.teamT1.id, scheduledAt: new Date(Date.now() - 9 * 365 * 86_400_000), durationMin: 30, visitType: "FOLLOW_UP", status: "COMPLETED" },
+    });
+    const out = await runHealthcareRetention({ prisma: fx.prisma, execute: true, onlyPatientIds: [p.id], log: () => undefined });
+    expect(out).toMatchObject({ refused: "approved_batch_id_required", deleted: [] });
+    expect(await fx.prisma.patient.findUnique({ where: { id: p.id } })).not.toBeNull();
   });
 });
 
@@ -484,8 +695,10 @@ describe("J29 retention and restore", () => {
     await expect(getObjectBuffer(doc.storageKey)).rejects.toThrow();
     expect(await fx.prisma.patient.findUnique({ where: { id: keep.id } })).not.toBeNull();
     const disclosure = await fx.prisma.vendorDisclosure.findUniqueOrThrow({ where: { id: disclosureId } });
-    expect(disclosure.patientId).toBeNull();
-    expect(disclosure.intakeId).toBeNull();
+    // FH-14 / S-17: the disclosure accounting keeps naming the subject after deletion.
+    expect(disclosure.patientId).toBe(eligible.id);
+    expect(disclosure.intakeId).toBe(v2);
+    expect(await fx.prisma.auditEvent.count({ where: { patientId: eligible.id } })).toBeGreaterThan(0);
     expect(await fx.prisma.auditEvent.count({ where: { resourceId: disclosureId } })).toBe(auditBefore);
     expect(await fx.prisma.deletionRecord.findFirst({ where: { patientId: eligible.id, batchId } })).toBeTruthy();
   }, 60_000);
