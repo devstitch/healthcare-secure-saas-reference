@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { SEED_PASSWORD } from "./seed-users";
+import * as OTPAuth from "otpauth";
+import { SEED_PASSWORD, WORKFORCE_SEED_EMAILS } from "./seed-users";
 
 /** Same origin the server is started with (playwright.config.ts → APP_ORIGIN = baseURL). */
 const APP_ORIGIN = new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000").origin;
@@ -12,6 +13,49 @@ let clientSeq = 0;
 function nextClientIp(): string {
   clientSeq += 1;
   return `198.51.100.${(clientSeq % 254) + 1}`;
+}
+
+function totpFromOtpauthUri(otpauthUri: string): string {
+  const secret = new URL(otpauthUri).searchParams.get("secret");
+  if (!secret) throw new Error("enroll response missing secret in otpauthUri");
+  return new OTPAuth.TOTP({
+    algorithm: "SHA1",
+    digits: 6,
+    period: 30,
+    secret: OTPAuth.Secret.fromBase32(secret),
+  }).generate();
+}
+
+/**
+ * FH-17: workforce sessions are MFA-incomplete after login. Enrol + verify (or challenge)
+ * via API so subsequent page navigations pass getSessionUser().
+ */
+async function completeWorkforceMfa(page: Page): Promise<void> {
+  const me = await page.request.get("/api/me", {
+    headers: { Origin: APP_ORIGIN, "X-Forwarded-For": nextClientIp() },
+  });
+  if (me.ok()) return;
+  const body = (await me.json().catch(() => null)) as { error?: { code?: string } } | null;
+  if (me.status() !== 403 || body?.error?.code !== "MFA_REQUIRED") {
+    throw new Error(`unexpected /api/me after login: ${me.status()} ${JSON.stringify(body)}`);
+  }
+
+  const enroll = await page.request.post("/api/auth/mfa/enroll", {
+    headers: { Origin: APP_ORIGIN, "X-Forwarded-For": nextClientIp() },
+  });
+  if (!enroll.ok()) {
+    throw new Error(`MFA enroll failed: ${enroll.status()} ${await enroll.text()}`);
+  }
+  const enrolled = (await enroll.json()) as { otpauthUri: string };
+  const code = totpFromOtpauthUri(enrolled.otpauthUri);
+
+  const verify = await page.request.post("/api/auth/mfa/verify", {
+    data: { code },
+    headers: { Origin: APP_ORIGIN, "X-Forwarded-For": nextClientIp() },
+  });
+  if (!verify.ok()) {
+    throw new Error(`MFA verify failed: ${verify.status()} ${await verify.text()}`);
+  }
 }
 
 /**
@@ -39,8 +83,11 @@ export async function loginAs(
   }
 
   if (res.ok()) {
+    if (WORKFORCE_SEED_EMAILS.has(email)) {
+      await completeWorkforceMfa(page);
+    }
     await page.goto("/");
-    await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
+    await page.waitForURL((url) => !url.pathname.startsWith("/login") && !url.pathname.startsWith("/mfa"), {
       timeout: 45_000,
     });
     return;
@@ -52,7 +99,12 @@ export async function loginAs(
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   try {
-    await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
+    if (WORKFORCE_SEED_EMAILS.has(email)) {
+      await page.waitForURL(/\/mfa(?:\/|$)/, { timeout: 45_000 });
+      await completeWorkforceMfa(page);
+      await page.goto("/");
+    }
+    await page.waitForURL((url) => !url.pathname.startsWith("/login") && !url.pathname.startsWith("/mfa"), {
       timeout: 45_000,
     });
   } catch {

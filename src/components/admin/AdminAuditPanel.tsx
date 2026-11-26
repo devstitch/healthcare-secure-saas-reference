@@ -404,7 +404,9 @@ export function AdminAuditPanel({
                             <OutcomeBadge outcome={row.outcome} />
                           </td>
                           <td className="max-w-[14rem] px-4 py-3.5 align-middle text-[var(--sf-muted)]">
-                            <span className="line-clamp-2">{row.reason ?? "—"}</span>
+                            <span className="line-clamp-2" data-testid="audit-reason">
+                              {row.reason ?? "—"}
+                            </span>
                           </td>
                         </tr>
                       );

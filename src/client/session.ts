@@ -12,14 +12,15 @@ export type SessionStatus = "loading" | "authenticated" | "unauthenticated";
 export function homeForRole(role: SessionRole): string {
   switch (role) {
     case "CLINICIAN":
-      return "/review";
+      return "/care";
     case "ADMIN":
       return "/admin";
     case "FRONT_DESK":
+      return "/desk";
     case "PRIVACY_OFFICER":
-      return "/";
+      return "/privacy";
     case "PATIENT":
-      return "/cases";
+      return "/portal";
   }
 }
 

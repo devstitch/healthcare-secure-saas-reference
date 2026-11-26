@@ -1,0 +1,24 @@
+import { apiRequest } from "./client";
+
+export type MfaEnrollResponse = {
+  otpauthUri: string;
+  recoveryCodes: string[];
+};
+
+export function enrollMfa() {
+  return apiRequest<MfaEnrollResponse>("/api/auth/mfa/enroll", { method: "POST" });
+}
+
+export function verifyMfaEnrollment(code: string) {
+  return apiRequest<{ ok: true }>("/api/auth/mfa/verify", {
+    method: "POST",
+    json: { code },
+  });
+}
+
+export function challengeMfa(code: string) {
+  return apiRequest<{ ok: true }>("/api/auth/mfa/challenge", {
+    method: "POST",
+    json: { code },
+  });
+}

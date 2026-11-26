@@ -2,8 +2,9 @@ import type { SessionRole } from "@/client/session";
 import type { LucideIcon } from "lucide-react";
 import {
   ClipboardCheck,
-  FolderOpen,
+  HeartPulse,
   ScrollText,
+  Shield,
   Users,
 } from "lucide-react";
 
@@ -17,18 +18,18 @@ export type NavItem = {
 export function navItemsForRole(role: SessionRole): NavItem[] {
   switch (role) {
     case "PATIENT":
-      return [{ href: "/cases", label: "My cases", icon: FolderOpen }];
+      return [{ href: "/portal", label: "My care", icon: HeartPulse }];
     case "CLINICIAN":
-      return [{ href: "/review", label: "Assigned cases", icon: ClipboardCheck }];
+      return [{ href: "/care", label: "My patients", icon: ClipboardCheck }];
     case "ADMIN":
       return [
         { href: "/admin/users", label: "Users", icon: Users },
-        { href: "/admin/cases", label: "Cases", icon: FolderOpen },
         { href: "/admin/audit", label: "Audit log", icon: ScrollText },
       ];
     case "FRONT_DESK":
+      return [{ href: "/desk", label: "Front desk", icon: Users }];
     case "PRIVACY_OFFICER":
-      return [];
+      return [{ href: "/privacy", label: "Privacy", icon: Shield }];
     default:
       return [];
   }
@@ -37,11 +38,11 @@ export function navItemsForRole(role: SessionRole): NavItem[] {
 export function workspaceLabelForRole(role: SessionRole): string {
   switch (role) {
     case "PATIENT":
-      return "Customer workspace";
+      return "Patient portal";
     case "CLINICIAN":
-      return "Team review";
+      return "Clinician workspace";
     case "ADMIN":
-      return "Admin console";
+      return "Administration";
     case "FRONT_DESK":
       return "Front desk";
     case "PRIVACY_OFFICER":

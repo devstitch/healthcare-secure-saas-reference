@@ -26,6 +26,8 @@ export type MeResponse = {
   id: string;
   email: string;
   role: "PATIENT" | "FRONT_DESK" | "CLINICIAN" | "ADMIN" | "PRIVACY_OFFICER";
+  idleTimeoutSeconds?: number;
+  mfaCompleted?: boolean;
 };
 
 export type CaseView = CustomerCaseView | TeamCaseView | AdminCaseView;

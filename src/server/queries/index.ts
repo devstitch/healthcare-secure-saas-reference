@@ -6,3 +6,4 @@ export {
   listAuditForAdmin,
   listAllCasesForAdmin,
 } from "./admin";
+export { getMfaEnrollmentStatus } from "./mfa";

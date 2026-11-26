@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
-import { Familjen_Grotesk, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { getOptionalSessionUser } from "@/server/auth/get-session-user";
 import "./globals.css";
@@ -8,23 +8,30 @@ import "./globals.css";
 /** Nonce CSP requires a fresh HTML response per request (Next.js CSP docs). */
 export const dynamic = "force-dynamic";
 
-const display = Familjen_Grotesk({
-  subsets: ["latin"],
-  weight: ["500", "600"],
+/** FH-22: self-hosted — Docker build must not fetch Google Fonts over the network. */
+const display = localFont({
+  src: [
+    { path: "./fonts/familjen-grotesk-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/familjen-grotesk-latin-600-normal.woff2", weight: "600", style: "normal" },
+  ],
   variable: "--font-home-display",
   display: "swap",
 });
 
-const body = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500"],
+const body = localFont({
+  src: [
+    { path: "./fonts/ibm-plex-sans-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ibm-plex-sans-latin-500-normal.woff2", weight: "500", style: "normal" },
+  ],
   variable: "--font-home-body",
   display: "swap",
 });
 
-const mono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
+const mono = localFont({
+  src: [
+    { path: "./fonts/jetbrains-mono-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/jetbrains-mono-latin-500-normal.woff2", weight: "500", style: "normal" },
+  ],
   variable: "--font-home-mono",
   display: "swap",
 });

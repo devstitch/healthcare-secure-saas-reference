@@ -12,10 +12,21 @@ const overrides = {
   SF_APP_PASSWORD: "local-build-app",
   SF_MIGRATOR_PASSWORD: "local-build-migrator",
   S3_ACCESS_KEY_ID: "local-build-access",
-  S3_SECRET_ACCESS_KEY: "local-build-secret",
-  DATABASE_URL: "postgresql://sf_app:local-build-app@localhost:5432/secureflow",
+  S3_SECRET_ACCESS_KEY: "local-build-secret-min16",
+  // Production validators require TLS markers even though nothing connects at build time.
+  DATABASE_URL:
+    "postgresql://sf_app:local-build-app@127.0.0.1:5432/secureflow?sslmode=verify-full",
   DATABASE_MIGRATOR_URL:
-    "postgresql://sf_migrator:local-build-migrator@localhost:5432/secureflow",
+    "postgresql://sf_migrator:local-build-migrator@127.0.0.1:5432/secureflow?sslmode=verify-full",
+  S3_ENDPOINT: "https://127.0.0.1:9000",
+  S3_BUCKET: "secureflow-documents",
+  // Week 2 required secrets (same dummy 32-byte keys as Dockerfile build stage).
+  FIELD_ENCRYPTION_KEY: "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+  FIELD_ENCRYPTION_KEY_VERSION: "v1",
+  FIELD_ENCRYPTION_KEYRING: '{"v1":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="}',
+  MFA_ISSUER: "SecureFlow",
+  MFA_SECRET_KEY_VERSION: "v1",
+  AUDIT_SEARCH_HMAC_KEY: "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg=",
 };
 
 const child = spawn("npx", ["next", "build"], {

@@ -173,9 +173,34 @@ describe("H4 auth forms", () => {
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/review");
+      expect(push).toHaveBeenCalledWith("/care");
     });
     expect(replace).not.toHaveBeenCalledWith("/login");
+  });
+
+  it("FH-17 login with MFA_REQUIRED routes to /mfa", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input);
+        if (url.includes("/api/auth/login")) return jsonResponse(200, { ok: true });
+        if (url.includes("/api/me")) {
+          return jsonResponse(403, {
+            error: { code: "MFA_REQUIRED", message: "MFA required", requestId: "r" },
+          });
+        }
+        return jsonResponse(500, { error: { code: "INTERNAL", message: "nope", requestId: "r" } });
+      }),
+    );
+
+    renderWithToaster(<LoginForm />);
+    await fillAuthForm(user, "cl-1@example.test", "password12345");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith("/mfa");
+    });
   });
 
   it("H4-T5 after logout, cached case data is gone (query cache empty) and route is /login", async () => {

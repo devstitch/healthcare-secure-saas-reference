@@ -9,11 +9,11 @@ test("H5-T6 logout in tab A triggers logout in tab B (Playwright two pages)", as
   await loginAs(pageA, SEED_USERS.customerA);
   const pageB = await context.newPage();
 
-  await pageA.goto("/cases");
-  await pageB.goto("/cases");
+  await pageA.goto("/portal");
+  await pageB.goto("/portal");
 
-  await expect(pageA.getByRole("heading", { name: "My cases" })).toBeVisible({ timeout: 15_000 });
-  await expect(pageB.getByRole("heading", { name: "My cases" })).toBeVisible({ timeout: 15_000 });
+  await expect(pageA.getByTestId("patient-portal")).toBeVisible({ timeout: 15_000 });
+  await expect(pageB.getByTestId("patient-portal")).toBeVisible({ timeout: 15_000 });
 
   await pageA.getByRole("button", { name: "Account menu" }).click();
   await pageA.getByRole("menuitem", { name: "Sign out" }).click();

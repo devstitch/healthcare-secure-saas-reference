@@ -18,7 +18,7 @@ const quickLinks = [
 ] as const;
 
 const legalLinks = [
-  { href: "/privacy", label: "Privacy Policy" },
+  { href: "/legal/privacy", label: "Privacy Policy" },
   { href: "/security", label: "Security Architecture" },
 ] as const;
 

@@ -57,13 +57,25 @@ export function LoginForm({ nextPath }: LoginFormProps) {
     setSubmitting(true);
     try {
       await login(parsed.data);
-      const me = await getMe({ handleUnauthorized: false });
-      publishSessionEstablished({ id: me.id, role: me.role, email: me.email });
-      setPassword("");
-      setEmail("");
-      const dest = safeNextPath(nextPath) ?? homeForRole(me.role);
-      router.push(dest);
-      router.refresh();
+      try {
+        const me = await getMe({ handleUnauthorized: false });
+        publishSessionEstablished({ id: me.id, role: me.role, email: me.email });
+        setPassword("");
+        setEmail("");
+        const dest = safeNextPath(nextPath) ?? homeForRole(me.role);
+        router.push(dest);
+        router.refresh();
+      } catch (meErr) {
+        // Workforce sessions are MFA-incomplete until /mfa; /api/me returns MFA_REQUIRED.
+        if (meErr instanceof ApiError && meErr.code === "MFA_REQUIRED") {
+          setPassword("");
+          setEmail("");
+          router.push("/mfa");
+          router.refresh();
+          return;
+        }
+        throw meErr;
+      }
       // Keep overlay up until navigation unmounts this form.
     } catch (err) {
       setPassword("");
