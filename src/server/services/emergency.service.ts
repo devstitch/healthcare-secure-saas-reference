@@ -10,6 +10,7 @@ import {
   ValidationFailedError,
 } from "@/server/http/errors";
 import type { SessionUser } from "@/server/http/with-api";
+import { canHealth } from "@/server/policy/healthcare";
 import { loadPatientAccess } from "@/server/policy/healthcare-context";
 import type { EmergencyAccessRequestInput, EmergencyReviewInput } from "@/shared/schemas";
 
@@ -40,31 +41,43 @@ export async function requestEmergencyAccess(
   });
   if (existing) throw new ConflictError("active_grant_exists");
 
-  const grant = await prisma.$transaction(async (tx) => {
-    const row = await tx.emergencyAccessGrant.create({
-      data: {
-        userId: user.id,
+  // The pre-check above gives the friendly answer; the DB exclusion constraint (FH-18) closes the
+  // race where two requests pass it at the same time.
+  const grant = await prisma
+    .$transaction(async (tx) => {
+      const row = await tx.emergencyAccessGrant.create({
+        data: {
+          userId: user.id,
+          patientId: patient.id,
+          reason: body.reason,
+          expiresAt: new Date(Date.now() + GRANT_MS),
+          reviewStatus: "PENDING",
+        },
+      });
+      await write(tx, {
+        actorId: user.id,
+        actorRole: user.role,
+        action: "EMERGENCY_ACCESS_STARTED",
+        resourceType: "emergency_access",
+        resourceId: row.id,
         patientId: patient.id,
+        outcome: "ALLOW",
+        emergency: true,
         reason: body.reason,
-        expiresAt: new Date(Date.now() + GRANT_MS),
-        reviewStatus: "PENDING",
-      },
+        ip: opts.ip,
+        requestId: opts.requestId,
+      });
+      return row;
+    })
+    .catch((error: unknown) => {
+      if (
+        error instanceof Error &&
+        error.message.includes("EmergencyAccessGrant_one_active_per_user_patient")
+      ) {
+        throw new ConflictError("active_grant_exists");
+      }
+      throw error;
     });
-    await write(tx, {
-      actorId: user.id,
-      actorRole: user.role,
-      action: "EMERGENCY_ACCESS_STARTED",
-      resourceType: "emergency_access",
-      resourceId: row.id,
-      patientId: patient.id,
-      outcome: "ALLOW",
-      emergency: true,
-      reason: body.reason,
-      ip: opts.ip,
-      requestId: opts.requestId,
-    });
-    return row;
-  });
 
   return {
     id: grant.id,
@@ -85,7 +98,9 @@ export async function listEmergencyQueue(
   user: SessionUser,
   opts: { requestId: string; ip?: string | null },
 ) {
-  if (user.role !== "PRIVACY_OFFICER") throw new ForbiddenError();
+  // Decided by the central policy (R3, FH-03); a refusal is audited by withApi.
+  const noPatient = { careTeamActive: false, emergencyActive: false, isSelf: false, vendorAiAllowed: false };
+  if (!canHealth(user, "emergency:review", {}, noPatient)) throw new ForbiddenError();
   await endExpiredGrants();
   const rows = await prisma.emergencyAccessGrant.findMany({
     where: { reviewStatus: "PENDING" },
@@ -127,7 +142,16 @@ export async function reviewEmergency(
   body: EmergencyReviewInput,
   opts: { requestId: string; ip?: string | null },
 ) {
-  if (user.role !== "PRIVACY_OFFICER") throw new ForbiddenError();
+  if (
+    !canHealth(user, "emergency:review", {}, {
+      careTeamActive: false,
+      emergencyActive: false,
+      isSelf: false,
+      vendorAiAllowed: false,
+    })
+  ) {
+    throw new ForbiddenError();
+  }
   const grant = await prisma.emergencyAccessGrant.findUnique({ where: { id } });
   if (!grant) throw new NotFoundError();
 
