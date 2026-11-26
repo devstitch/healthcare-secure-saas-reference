@@ -50,16 +50,20 @@ export function minimiseIntake(
     ...patient.legalName.split(/\s+/),
     ...(patient.emergencyContactName ? patient.emergencyContactName.split(/\s+/) : []),
   ];
+  // Null-safe (FH-06): an intake missing a field, or holding a string where a list is expected,
+  // must minimise to empty values — never throw (a throw here used to surface as a 500).
+  const text = (v: unknown) => scrubText(typeof v === "string" ? v : "", tokens);
+  const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []);
+  const c = clinical as Partial<Record<keyof typeof clinical, unknown>>;
   const payload: Record<string, unknown> = {
-    reasonForVisit: scrubText(clinical.reasonForVisit, tokens),
-    symptoms: clinical.symptoms.map((s) => scrubText(s, tokens)),
-    medications: clinical.medications.map((m) => ({
-      name: scrubText(m.name, tokens),
-      dose: scrubText(m.dose, tokens),
-      frequency: scrubText(m.frequency, tokens),
-    })),
-    allergies: clinical.allergies.map((a) => scrubText(a, tokens)),
-    history: scrubText(clinical.history, tokens),
+    reasonForVisit: text(c.reasonForVisit),
+    symptoms: list(c.symptoms).map(text),
+    medications: list(c.medications).map((m) => {
+      const med = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
+      return { name: text(med.name), dose: text(med.dose), frequency: text(med.frequency) };
+    }),
+    allergies: list(c.allergies).map(text),
+    history: text(c.history),
     ageBand: ageBand(patient.dateOfBirth),
   };
   for (const key of Object.keys(payload)) {

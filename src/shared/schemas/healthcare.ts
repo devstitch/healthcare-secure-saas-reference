@@ -6,13 +6,30 @@ const dateOnly = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "date_yyyy_mm_dd")
   .superRefine(noControlChars);
 
+/**
+ * Patient postal address (FH-15, R2): a strict object, never a free-form record. Same shape as the
+ * Week 1 contract (line1, city, ISO-3166 alpha-2 country); unknown keys are rejected.
+ */
+export const PatientAddress = z
+  .object({
+    line1: trimmed(1, 120),
+    city: trimmed(1, 60),
+    country: z
+      .string()
+      .trim()
+      .length(2)
+      .regex(/^[A-Z]{2}$/, "invalid_country"),
+  })
+  .strict();
+export type PatientAddressInput = z.infer<typeof PatientAddress>;
+
 export const CreatePatient = z
   .object({
     legalName: trimmed(1, 200),
     dateOfBirth: dateOnly,
     phone: trimmed(7, 30).optional(),
     email: z.string().email().max(320).optional(),
-    address: z.record(z.unknown()).optional(),
+    address: PatientAddress.optional(),
     insuranceMemberId: trimmed(4, 64).optional(),
     emergencyContact: z
       .object({
@@ -54,7 +71,7 @@ export const UpdatePatientFrontDesk = z
     dateOfBirth: dateOnly.optional(),
     phone: trimmed(7, 30).nullable().optional(),
     email: z.string().email().max(320).nullable().optional(),
-    address: z.record(z.unknown()).nullable().optional(),
+    address: PatientAddress.nullable().optional(),
     insuranceMemberId: trimmed(4, 64).optional(),
     emergencyContact: z
       .object({
@@ -72,7 +89,7 @@ export const UpdatePatientSelf = z
     version: z.number().int().positive(),
     phone: trimmed(7, 30).nullable().optional(),
     email: z.string().email().max(320).nullable().optional(),
-    address: z.record(z.unknown()).nullable().optional(),
+    address: PatientAddress.nullable().optional(),
   })
   .strict();
 export type UpdatePatientSelfInput = z.infer<typeof UpdatePatientSelf>;

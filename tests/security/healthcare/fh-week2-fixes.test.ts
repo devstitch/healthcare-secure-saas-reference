@@ -245,3 +245,55 @@ describe("W2-10 document integrity job records every failure", () => {
     ).toBeNull();
   }, 30_000);
 });
+
+describe("FH-15 patient address is a strict object (R2)", () => {
+  it("FH-15-T1 unknown keys or missing parts → 400 and nothing stored; a valid address is accepted", async () => {
+    const { PATCH: patchPatient } = await import("@/app/api/patients/[id]/route");
+    const p = await makePatient(fx.prisma);
+    const { cookie } = await loginAs(fx.users.frontDesk.email);
+    const patch = async (address: unknown) => {
+      const version = (await fx.prisma.patient.findUniqueOrThrow({ where: { id: p.id } })).version;
+      return callRoute(patchPatient, {
+        method: "PATCH",
+        url: `http://localhost:3000/api/patients/${p.id}`,
+        headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+        params: { id: p.id },
+        body: JSON.stringify({ version, address }),
+      });
+    };
+    expect((await patch({ line1: "1 Main St", city: "Springfield", country: "US", notes: "free text" })).status).toBe(400);
+    expect((await patch({ line1: "1 Main St", country: "US" })).status).toBe(400);
+    expect((await patch({ line1: "1 Main St", city: "Springfield", country: "usa" })).status).toBe(400);
+    expect((await fx.prisma.patient.findUniqueOrThrow({ where: { id: p.id } })).address).toBeNull();
+    expect((await patch({ line1: "1 Main St", city: "Springfield", country: "US" })).status).toBe(200);
+  });
+});
+
+describe("FH-18 one active emergency grant per user and patient (DB-enforced)", () => {
+  it("FH-18-T1 two simultaneous requests → one 201, one 409, one grant; overlapping insert rejected by the DB", async () => {
+    const { POST: emergencyStart } = await import("@/app/api/emergency-access/route");
+    const p = await makePatient(fx.prisma);
+    const { cookie } = await loginAs(fx.users.teamT2.email);
+    const start = () =>
+      callRoute(emergencyStart, {
+        method: "POST",
+        url: "http://localhost:3000/api/emergency-access",
+        headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ mrn: p.mrn, reason: "Unconscious patient in ED, team unreachable" }),
+      });
+    const statuses = (await Promise.all([start(), start()])).map((r) => r.status).sort();
+    expect(statuses).toEqual([201, 409]);
+    const grants = await fx.prisma.emergencyAccessGrant.findMany({ where: { userId: fx.users.teamT2.id, patientId: p.id } });
+    expect(grants).toHaveLength(1);
+
+    // The database itself refuses an overlapping second grant, whatever the service does.
+    await expect(
+      fx.prisma.emergencyAccessGrant.create({
+        data: { userId: fx.users.teamT2.id, patientId: p.id, reason: "direct insert bypassing the service", expiresAt: new Date(Date.now() + 600_000) },
+      }),
+    ).rejects.toThrow(/EmergencyAccessGrant_one_active_per_user_patient/);
+
+    // Never leave a live grant behind for other tests.
+    await fx.prisma.emergencyAccessGrant.updateMany({ where: { patientId: p.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+  });
+});
