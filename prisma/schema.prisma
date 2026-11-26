@@ -312,7 +312,7 @@ model IntakeForm {
 
   patient      Patient            @relation(fields: [patientId], references: [id], onDelete: Restrict)
   appointment  Appointment        @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
-  supersedes   IntakeForm?        @relation("IntakeSupersedes", fields: [supersedesId], references: [id], onDelete: Restrict)
+  supersedes   IntakeForm?        @relation("IntakeSupersedes", fields: [supersedesId], references: [id], onDelete: NoAction)
   supersededBy IntakeForm[]       @relation("IntakeSupersedes")
   reviewer     User?              @relation("IntakeReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
   summaries    AiSummary[]
@@ -332,7 +332,7 @@ model ClinicalNote {
 
   patient   Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
   author    User           @relation("NoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
-  amends    ClinicalNote?  @relation("NoteAmends", fields: [amendsId], references: [id], onDelete: Restrict)
+  amends    ClinicalNote?  @relation("NoteAmends", fields: [amendsId], references: [id], onDelete: NoAction)
   amendedBy ClinicalNote[] @relation("NoteAmends")
 
   @@index([patientId])
@@ -413,7 +413,7 @@ model VendorDisclosure {
   createdAt    DateTime @default(now())
 
   patient Patient?    @relation(fields: [patientId], references: [id], onDelete: SetNull)
-  intake  IntakeForm? @relation(fields: [intakeId], references: [id], onDelete: Restrict)
+  intake  IntakeForm? @relation(fields: [intakeId], references: [id], onDelete: SetNull)
 
   @@index([patientId])
 }
