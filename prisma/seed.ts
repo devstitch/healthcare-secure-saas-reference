@@ -1,5 +1,4 @@
-import { PrismaClient, Role, Status, ScanStatus, DocumentCategory } from "@prisma/client";
-import { faker } from "@faker-js/faker";
+import { PrismaClient, Role, DocumentCategory } from "@prisma/client";
 import { createHash, randomUUID } from "node:crypto";
 import { hash, argon2id } from "argon2";
 // Real field encryption (F-24): the same AES-256-GCM + AAD=caseId path the app uses, so seeded
@@ -59,10 +58,6 @@ async function hashPassword(password: string): Promise<string> {
     timeCost: 2,
     parallelism: 1,
   });
-}
-
-function nationalId(): string {
-  return `TEST-${faker.string.numeric(4)}-${faker.string.numeric(4)}`;
 }
 
 const APPOINTMENT_STATUSES = [
@@ -283,7 +278,6 @@ async function seedHealthcare(passwordHash: string): Promise<void> {
 }
 
 async function main() {
-  faker.seed(42);
 
   if (mode === "test") {
     // Test databases are disposable: full reset, children before parents.
@@ -356,55 +350,8 @@ async function main() {
     },
   });
 
-  const statuses = Object.values(Status);
-  for (const status of statuses) {
-    const nid = nationalId();
-    const caseId = randomUUID();
-    await prisma.case.create({
-      data: {
-        id: caseId,
-        ownerId: customerA.id,
-        assignedToId: status === Status.DRAFT ? null : teamT1.id,
-        status,
-        fullName: faker.person.fullName(),
-        dateOfBirth: faker.date.birthdate({ min: 18, max: 80, mode: "age" }),
-        phone: "+15555550100",
-        address: { line1: "1 Test St", city: "Springfield", country: "US" },
-        nationalIdEnc: encrypt(nid, caseId),
-        nationalIdLast4: nid.slice(-4),
-        reason: "Synthetic seed case",
-        documents: {
-          create: {
-            uploaderId: customerA.id,
-            storageKey: `cases/seed/${status}/${faker.string.uuid()}`,
-            mimeType: "application/pdf",
-            sizeBytes: 1024,
-            sha256: createHash("sha256").update(status).digest("hex"),
-            originalNameSanitised: "id-scan.pdf",
-            scanStatus: ScanStatus.CLEAN,
-          },
-        },
-      },
-    });
-  }
-
-  // One case for customer B (isolation fixture)
-  const nidB = nationalId();
-  const caseBId = randomUUID();
-  await prisma.case.create({
-    data: {
-      id: caseBId,
-      ownerId: customerB.id,
-      status: Status.DRAFT,
-      fullName: faker.person.fullName(),
-      dateOfBirth: faker.date.birthdate({ min: 18, max: 80, mode: "age" }),
-      phone: "+15555550101",
-      address: { line1: "2 Test St", city: "Shelbyville", country: "US" },
-      nationalIdEnc: encrypt(nidB, caseBId),
-      nationalIdLast4: nidB.slice(-4),
-      reason: "Customer B seed case",
-    },
-  });
+  // FH-24: no Week 1 `Case` rows — that domain is retired (docs/10 §2, ADR-006). The Week 1
+  // accounts above remain only because the current e2e helpers still sign in with them.
 
   void teamT2;
   void adminX;
@@ -420,7 +367,7 @@ async function main() {
     console.log("  pt-a@example.test / pt-b@example.test / pt-c@example.test");
     console.log("  fd-1@example.test / cl-1@example.test / cl-2@example.test");
     console.log("  ad-1@example.test / po-1@example.test");
-    console.log(`  sample national ID format: ${nationalId()}`);
+    console.log("  sample MRN format: MRN-TEST-000001");
   }
 }
 

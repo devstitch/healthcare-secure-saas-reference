@@ -115,7 +115,7 @@ describe("J4 data layer", () => {
   });
 
   it(
-    "J4-T7 seeded emails end with @example.test and IDs start with TEST-",
+    "J4-T7 seeded emails end with @example.test and identifiers are synthetic (MRN-TEST-)",
     async () => {
       const output = execFileSync(process.execPath, SEED_ARGS, {
         cwd: process.cwd(),
@@ -130,7 +130,7 @@ describe("J4 data layer", () => {
         encoding: "utf8",
       });
 
-      expect(output).toMatch(/TEST-\d{4}-\d{4}/);
+      expect(output).toMatch(/MRN-TEST-\d{6}/);
 
       await withClient(appUrl, async (c) => {
         const users = await c.query<{ email: string }>(`SELECT email FROM "User"`);
@@ -143,18 +143,24 @@ describe("J4 data layer", () => {
     60_000,
   );
 
-  it("J4-T8 (FE F-24) seeded national IDs are real AES-256-GCM ciphertext that decrypts with AAD = case id", async () => {
+  it("J4-T8 (FE F-24, FH-24) seeded PHI is real AES-256-GCM ciphertext (AAD = row id); no Week 1 cases are seeded", async () => {
     await withClient(migratorUrl, async (c) => {
-      const rows = await c.query<{ id: string; nationalIdEnc: string; nationalIdLast4: string }>(
-        `SELECT id, "nationalIdEnc", "nationalIdLast4" FROM "Case"`,
+      expect((await c.query(`SELECT count(*)::int AS n FROM "Case"`)).rows[0].n).toBe(0);
+
+      const patients = await c.query<{ id: string; insuranceMemberIdEnc: string | null; insuranceMemberIdLast4: string | null }>(
+        `SELECT id, "insuranceMemberIdEnc", "insuranceMemberIdLast4" FROM "Patient" WHERE "insuranceMemberIdEnc" IS NOT NULL`,
       );
-      expect(rows.rows.length).toBeGreaterThanOrEqual(8);
-      for (const r of rows.rows) {
-        expect(r.nationalIdEnc).toMatch(/^v1:/);
-        expect(r.nationalIdEnc).not.toMatch(/:seed:/);
-        const plain = decrypt(r.nationalIdEnc, r.id);
-        expect(plain).toMatch(/^TEST-\d{4}-\d{4}$/);
-        expect(plain.slice(-4)).toBe(r.nationalIdLast4);
+      expect(patients.rows.length).toBeGreaterThan(0);
+      for (const r of patients.rows) {
+        expect(r.insuranceMemberIdEnc).toMatch(/^v\d+:/);
+        expect(decrypt(r.insuranceMemberIdEnc!, r.id).slice(-4)).toBe(r.insuranceMemberIdLast4);
+      }
+
+      const intakes = await c.query<{ id: string; clinicalEnc: string }>(`SELECT id, "clinicalEnc" FROM "IntakeForm"`);
+      expect(intakes.rows.length).toBeGreaterThan(0);
+      for (const r of intakes.rows) {
+        expect(r.clinicalEnc).toMatch(/^v\d+:/);
+        expect(() => JSON.parse(decrypt(r.clinicalEnc, r.id))).not.toThrow();
       }
     });
   });
