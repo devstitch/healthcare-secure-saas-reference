@@ -138,6 +138,12 @@ async function loadDocForAccess(
 ) {
   const doc = await prisma.clinicalDocument.findUnique({ where: { id: docId } });
   if (!doc) throw new NotFoundError();
+  // A patient's view of their record holds only their own uploads and documents shared with them.
+  // Anything else (e.g. after unshare) looks exactly like a missing document: 404, not 403 (J25-T5).
+  // withApi still writes ACCESS_DENIED for it.
+  if (user.role === "PATIENT" && doc.uploadedById !== user.id && !doc.sharedWithPatient) {
+    throw new NotFoundError();
+  }
   await loadAuthorizedPatient(user, action, doc.patientId, opts, {
     category: doc.category as DocumentCategory,
     uploadedBySelf: doc.uploadedById === user.id,

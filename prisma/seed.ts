@@ -6,6 +6,9 @@ import { hash, argon2id } from "argon2";
 // national IDs can be revealed. The module imports "server-only"; the seed runs with
 // `--conditions=react-server` (package.json "prisma.seed"), which makes that import a no-op.
 import { encrypt } from "../src/server/crypto/field-crypto";
+// Real objects in the private bucket (FH-10): seeded documents must exist in storage with the
+// matching SHA-256, or the integrity job correctly flags every seeded document.
+import { putObject } from "../src/server/storage/s3";
 
 /**
  * Synthetic seed data — development and test databases only.
@@ -193,23 +196,89 @@ async function seedHealthcare(passwordHash: string): Promise<void> {
     });
   }
 
-  await prisma.clinicalDocument.createMany({
-    data: Object.values(DocumentCategory).map((category) => ({
+  /** Synthetic PDF stored in the private bucket; row carries the real SHA-256 and size. */
+  async function seedDocument(opts: {
+    patientId: string;
+    category: DocumentCategory;
+    uploadedById: string;
+    sharedWithPatient?: boolean;
+  }) {
+    const id = randomUUID();
+    const bytes = Buffer.from(`%PDF-1.4
+% synthetic ${opts.category} ${id}
+%%EOF
+`);
+    const storageKey = `patients/${opts.patientId}/${id}`;
+    await putObject(storageKey, bytes, "application/pdf");
+    await prisma.clinicalDocument.create({
+      data: {
+        id,
+        patientId: opts.patientId,
+        category: opts.category,
+        storageKey,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        sizeBytes: bytes.byteLength,
+        mimeType: "application/pdf",
+        originalNameSanitised: `${opts.category.toLowerCase()}.pdf`,
+        scanStatus: "CLEAN",
+        uploadedById: opts.uploadedById,
+        sharedWithPatient: opts.sharedWithPatient ?? false,
+      },
+    });
+  }
+
+  for (const category of Object.values(DocumentCategory)) {
+    await seedDocument({
       patientId: ptA!.id,
       category,
-      storageKey: `patients/${ptA!.id}/${category}/${randomUUID()}`,
-      sha256: createHash("sha256").update(category).digest("hex"),
-      sizeBytes: 128,
-      mimeType: "application/pdf",
-      originalNameSanitised: "synthetic.pdf",
-      scanStatus: "CLEAN",
       uploadedById: category === "LAB_RESULT" ? cl1.id : ptAUser.id,
-      sharedWithPatient: false,
-    })),
+    });
+  }
+
+  // Clinical notes for PT-A: one note and one append-only amendment (FH-10).
+  const noteId = randomUUID();
+  await prisma.clinicalNote.create({
+    data: { id: noteId, patientId: ptA!.id, authorId: cl1.id, bodyEnc: encrypt("Synthetic follow-up note.", noteId) },
+  });
+  const amendId = randomUUID();
+  await prisma.clinicalNote.create({
+    data: {
+      id: amendId,
+      patientId: ptA!.id,
+      authorId: cl1.id,
+      amendsId: noteId,
+      bodyEnc: encrypt("Synthetic amendment: dosage clarified.", amendId),
+    },
   });
 
+  // PT-B data so isolation checks have something real to (not) see (FH-20).
+  const apptB = await prisma.appointment.create({
+    data: {
+      patientId: ptB!.id,
+      clinicianId: cl1.id,
+      scheduledAt: new Date(Date.UTC(2026, 0, 20, 15, 0, 0)),
+      durationMin: 30,
+      visitType: "NEW_PATIENT",
+      status: "SCHEDULED",
+    },
+  });
+  const intakeBId = randomUUID();
+  const clinicalB = canonicalClinical("synthetic-med-b");
+  await prisma.intakeForm.create({
+    data: {
+      id: intakeBId,
+      patientId: ptB!.id,
+      appointmentId: apptB.id,
+      versionNo: 1,
+      status: "SUBMITTED",
+      clinicalEnc: encrypt(clinicalB, intakeBId),
+      contentHash: createHash("sha256").update(clinicalB).digest("hex"),
+      submittedAt: new Date(),
+    },
+  });
+  await seedDocument({ patientId: ptB!.id, category: "LAB_RESULT", uploadedById: cl1.id, sharedWithPatient: true });
+
   void fd1;
-  void ptBUser;
   void ptCUser;
 }
 
