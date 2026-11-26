@@ -1,6 +1,12 @@
 import { publicConfig } from "@/client/config";
+import { loginRedirectUrl } from "@/shared/security/safe-next-path";
 import { ApiError, parseApiErrorResponse } from "./errors";
 import { clearQueryClient } from "./query-client";
+
+function expiredLoginUrl(): string {
+  const next = typeof window !== "undefined" ? window.location.pathname : null;
+  return loginRedirectUrl({ expired: true, next });
+}
 
 export type ApiRequestOptions = {
   method?: string;
@@ -25,7 +31,7 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 
 let onUnauthenticated: () => void = () => {
   if (typeof window !== "undefined") {
-    window.location.assign("/login?expired=1");
+    window.location.assign(expiredLoginUrl());
   }
 };
 
@@ -37,7 +43,7 @@ export function setOnUnauthenticated(handler: () => void): void {
 export function resetOnUnauthenticated(): void {
   onUnauthenticated = () => {
     if (typeof window !== "undefined") {
-      window.location.assign("/login?expired=1");
+      window.location.assign(expiredLoginUrl());
     }
   };
 }

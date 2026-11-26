@@ -53,6 +53,9 @@ export type AdminCaseView = {
   documents: DocumentMeta[];
   /** docs/06 §7 — present on case detail, absent on list rows. */
   internalNotes?: InternalNoteView[];
+  /** Active break-glass grant for this admin (detail only); drives banner + remask. */
+  breakGlassExpiresAt?: string;
+  breakGlassReason?: string;
   allowedActions: string[];
 };
 
@@ -72,7 +75,7 @@ export type AuditEventView = {
 export type UserView = {
   id: string;
   email: string;
-  role: "CUSTOMER" | "TEAM" | "ADMIN";
+  role: "PATIENT" | "FRONT_DESK" | "CLINICIAN" | "ADMIN" | "PRIVACY_OFFICER";
   isActive: boolean;
   createdAt: string;
   lastLoginAt: string | null;

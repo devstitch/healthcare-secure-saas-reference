@@ -14,12 +14,12 @@ export interface TransitionRule {
 
 /** docs/10 §4 — the complete list of allowed transitions. Everything else is denied. */
 export const TRANSITIONS: readonly TransitionRule[] = [
-  { from: "DRAFT", to: "SUBMITTED", role: "CUSTOMER", scope: "owner" },
-  { from: "SUBMITTED", to: "IN_REVIEW", role: "TEAM", scope: "assignee" },
-  { from: "IN_REVIEW", to: "INFO_REQUESTED", role: "TEAM", scope: "assignee" },
-  { from: "INFO_REQUESTED", to: "IN_REVIEW", role: "CUSTOMER", scope: "owner" },
-  { from: "IN_REVIEW", to: "APPROVED", role: "TEAM", scope: "assignee" },
-  { from: "IN_REVIEW", to: "REJECTED", role: "TEAM", scope: "assignee" },
+  { from: "DRAFT", to: "SUBMITTED", role: "PATIENT", scope: "owner" },
+  { from: "SUBMITTED", to: "IN_REVIEW", role: "CLINICIAN", scope: "assignee" },
+  { from: "IN_REVIEW", to: "INFO_REQUESTED", role: "CLINICIAN", scope: "assignee" },
+  { from: "INFO_REQUESTED", to: "IN_REVIEW", role: "PATIENT", scope: "owner" },
+  { from: "IN_REVIEW", to: "APPROVED", role: "CLINICIAN", scope: "assignee" },
+  { from: "IN_REVIEW", to: "REJECTED", role: "CLINICIAN", scope: "assignee" },
   { from: "APPROVED", to: "CLOSED", role: "ADMIN", scope: "any" },
   { from: "REJECTED", to: "CLOSED", role: "ADMIN", scope: "any" },
   { from: "CLOSED", to: "IN_REVIEW", role: "ADMIN", scope: "any" },

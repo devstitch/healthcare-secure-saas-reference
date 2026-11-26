@@ -2,12 +2,18 @@
 
 import { useState, type FormEvent } from "react";
 import {
+  sfOutlineBtn,
+  sfPrimaryBtn,
+  sfTextarea,
+} from "@/components/cases/case-form-styles";
+import {
   teamTransitionsFromAllowed,
   type TeamTransitionKind,
 } from "@/components/cases/team-transitions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 type TeamTransitionPanelProps = {
   allowedActions: string[];
@@ -46,10 +52,13 @@ export function TeamTransitionPanel({
   return (
     <section
       aria-labelledby="team-actions-heading"
-      className="space-y-3"
+      className="space-y-4 rounded-2xl border border-[var(--sf-border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,95,252,0.04)] sm:p-6"
       data-testid="team-transition-panel"
     >
-      <h2 id="team-actions-heading" className="text-lg font-semibold">
+      <h2
+        id="team-actions-heading"
+        className="text-lg font-semibold tracking-tight text-[var(--sf-ink)] [font-family:var(--font-home-display),system-ui,sans-serif]"
+      >
         Status actions
       </h2>
       <div className="flex flex-wrap gap-2">
@@ -58,7 +67,11 @@ export function TeamTransitionPanel({
             key={action.to}
             type="button"
             size="sm"
-            variant={active === action.to ? "default" : "outline"}
+            className={cn(
+              active === action.to
+                ? sfPrimaryBtn
+                : "rounded-[4px] border border-[var(--sf-border)] bg-white text-[var(--sf-ink)] hover:bg-[var(--sf-surface)]",
+            )}
             onClick={() => {
               setActive(action.to);
               setHint(null);
@@ -71,25 +84,32 @@ export function TeamTransitionPanel({
       </div>
 
       {current ? (
-        <form onSubmit={onSubmit} className="space-y-2 rounded-md border border-border p-3" noValidate>
+        <form
+          onSubmit={onSubmit}
+          className="space-y-3 rounded-xl border border-[var(--sf-border)] bg-[var(--sf-surface)]/50 p-4"
+          noValidate
+        >
           {hint ? <Alert variant="destructive">{hint}</Alert> : null}
-          <Label htmlFor="transition-reason">{current.reasonLabel}</Label>
+          <Label htmlFor="transition-reason" className="text-sm font-normal text-[var(--sf-ink)]">
+            {current.reasonLabel}
+          </Label>
           <textarea
             id="transition-reason"
             name="reason"
             rows={3}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={sfTextarea}
           />
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={submitting}>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" className={sfPrimaryBtn} disabled={submitting}>
               {submitting ? "Saving…" : `Confirm ${current.label.toLowerCase()}`}
             </Button>
             <Button
               type="button"
               size="sm"
               variant="outline"
+              className={sfOutlineBtn}
               onClick={() => {
                 setActive(null);
                 setReason("");

@@ -31,10 +31,10 @@ const ids = {
 };
 
 const actors: Record<ActorKey, { user: PolicyUser; ctx: PolicyCtx }> = {
-  customerOwner: { user: { id: ids.owner, role: "CUSTOMER" }, ctx: { activeBreakGlass: false } },
-  customerOther: { user: { id: ids.otherCustomer, role: "CUSTOMER" }, ctx: { activeBreakGlass: false } },
-  teamAssignee: { user: { id: ids.assignee, role: "TEAM" }, ctx: { activeBreakGlass: false } },
-  teamOther: { user: { id: ids.otherTeam, role: "TEAM" }, ctx: { activeBreakGlass: false } },
+  customerOwner: { user: { id: ids.owner, role: "PATIENT" }, ctx: { activeBreakGlass: false } },
+  customerOther: { user: { id: ids.otherCustomer, role: "PATIENT" }, ctx: { activeBreakGlass: false } },
+  teamAssignee: { user: { id: ids.assignee, role: "CLINICIAN" }, ctx: { activeBreakGlass: false } },
+  teamOther: { user: { id: ids.otherTeam, role: "CLINICIAN" }, ctx: { activeBreakGlass: false } },
   admin: { user: { id: ids.admin, role: "ADMIN" }, ctx: { activeBreakGlass: false } },
   adminBG: { user: { id: ids.admin, role: "ADMIN" }, ctx: { activeBreakGlass: true } },
 };
@@ -54,7 +54,8 @@ const only = (...s: Status[]): readonly Status[] => s;
 const MATRIX: Record<Action, Record<ActorKey, Rule>> = {
   "case:list": { customerOwner: true, customerOther: true, teamAssignee: true, teamOther: true, admin: true, adminBG: true },
   "case:create": { customerOwner: true, customerOther: true, teamAssignee: false, teamOther: false, admin: false, adminBG: false },
-  "case:read": { customerOwner: true, customerOther: false, teamAssignee: true, teamOther: false, admin: true, adminBG: true },
+  // FH-01: admin no longer reads retired Week 1 case PII.
+  "case:read": { customerOwner: true, customerOther: false, teamAssignee: true, teamOther: false, admin: false, adminBG: false },
   "case:update": {
     customerOwner: only("DRAFT", "INFO_REQUESTED"),
     customerOther: false, teamAssignee: false, teamOther: false, admin: false, adminBG: false,
@@ -75,14 +76,16 @@ const MATRIX: Record<Action, Record<ActorKey, Rule>> = {
     admin: only("APPROVED", "REJECTED", "CLOSED"),
     adminBG: only("APPROVED", "REJECTED", "CLOSED"),
   },
-  "case:reveal": { customerOwner: false, customerOther: false, teamAssignee: true, teamOther: false, admin: false, adminBG: true },
-  "case:note": { customerOwner: false, customerOther: false, teamAssignee: true, teamOther: false, admin: true, adminBG: true },
-  "document:download": { customerOwner: true, customerOther: false, teamAssignee: true, teamOther: false, admin: false, adminBG: true },
-  "case:assign": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: true, adminBG: true },
-  "case:close": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: true, adminBG: true },
+  "case:reveal": { customerOwner: false, customerOther: false, teamAssignee: true, teamOther: false, admin: false, adminBG: false },
+  "case:note": { customerOwner: false, customerOther: false, teamAssignee: true, teamOther: false, admin: false, adminBG: false },
+  "document:download": { customerOwner: true, customerOther: false, teamAssignee: true, teamOther: false, admin: false, adminBG: false },
+  // Retired with the Week 1 assign endpoint (docs/10 §2).
+  "case:assign": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: false, adminBG: false },
+  "case:close": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: false, adminBG: false },
   "user:manage": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: true, adminBG: true },
   "audit:read": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: true, adminBG: true },
-  "breakglass:start": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: true, adminBG: true },
+  // ADR-007: admin break-glass is retired; can() always denies.
+  "breakglass:start": { customerOwner: false, customerOther: false, teamAssignee: false, teamOther: false, admin: false, adminBG: false },
 };
 
 const expected = (rule: Rule, status: Status) => (typeof rule === "boolean" ? rule : rule.includes(status));
@@ -146,29 +149,23 @@ describe("J9 can()", () => {
     expect(can(other, "document:upload", caseIn("INFO_REQUESTED"))).toBe(false);
   });
 
-  it("J9-T4 admin document:download false without break-glass, true with it", () => {
+  it("J9-T4 admin never gains document:download or reveal (break-glass retired)", () => {
     const admin = actors.admin.user;
     for (const status of STATUSES) {
       const c = caseIn(status);
       expect(can(admin, "document:download", c)).toBe(false);
-      expect(can(admin, "document:download", c, undefined)).toBe(false);
-      expect(can(admin, "document:download", c, { activeBreakGlass: false })).toBe(false);
-      expect(can(admin, "document:download", c, { activeBreakGlass: true })).toBe(true);
+      expect(can(admin, "document:download", c, { activeBreakGlass: true })).toBe(false);
+      expect(can(admin, "case:reveal", c, { activeBreakGlass: true })).toBe(false);
+      expect(can(admin, "breakglass:start", c, { activeBreakGlass: true })).toBe(false);
     }
   });
 
-  it("J9-T4 break-glass context never helps non-admins", () => {
+  it("J9-T4 break-glass context never helps any role", () => {
     const ctx = { activeBreakGlass: true };
-    for (const k of ["customerOther", "teamOther"] as const) {
+    for (const k of ["customerOther", "teamOther", "admin", "adminBG"] as const) {
       expect(can(actors[k].user, "document:download", caseIn("DRAFT"), ctx)).toBe(false);
       expect(can(actors[k].user, "case:reveal", caseIn("DRAFT"), ctx)).toBe(false);
     }
-  });
-
-  it("J9-T4 admin reveal requires break-glass", () => {
-    const admin = actors.admin.user;
-    expect(can(admin, "case:reveal", caseIn("IN_REVIEW"))).toBe(false);
-    expect(can(admin, "case:reveal", caseIn("IN_REVIEW"), { activeBreakGlass: true })).toBe(true);
   });
 });
 
@@ -189,11 +186,11 @@ const ALLOWED: ReadonlyArray<readonly [Status, Status, ActorKey]> = [
 // Roles that may ever move a case INTO a status (union over docs/10 §4).
 const TARGET_ROLES: Record<Status, readonly Role[]> = {
   DRAFT: [],
-  SUBMITTED: ["CUSTOMER"],
-  IN_REVIEW: ["TEAM", "CUSTOMER", "ADMIN"],
-  INFO_REQUESTED: ["TEAM"],
-  APPROVED: ["TEAM"],
-  REJECTED: ["TEAM"],
+  SUBMITTED: ["PATIENT"],
+  IN_REVIEW: ["CLINICIAN", "PATIENT", "ADMIN"],
+  INFO_REQUESTED: ["CLINICIAN"],
+  APPROVED: ["CLINICIAN"],
+  REJECTED: ["CLINICIAN"],
   CLOSED: ["ADMIN"],
 };
 
@@ -292,7 +289,7 @@ describe("J9 allowedActionsFor", () => {
     for (const to of STATUSES) {
       const allowed = canTransition(user, c, to) === "ALLOWED";
       if (to === "SUBMITTED") expect(got.includes("submit")).toBe(allowed);
-      else if (to === "CLOSED") expect(got.includes("close")).toBe(allowed);
+      else if (to === "CLOSED") expect(got.includes("close")).toBe(allowed && can(user, "case:close", c, ctx));
       else expect(got.includes(`transition:${to}`)).toBe(allowed);
     }
     // case:transition ⇔ at least one transition is available
@@ -308,24 +305,25 @@ describe("J9 allowedActionsFor", () => {
     expect(allowedActionsFor(actors.customerOwner.user, caseIn("DRAFT"), actors.customerOwner.ctx)).toEqual([
       "update", "upload", "submit", "download",
     ]);
-    expect(allowedActionsFor(actors.admin.user, caseIn("APPROVED"), actors.admin.ctx)).toEqual(["assign", "close"]);
+    // FH-01: admin has no Week 1 case actions (assign/close retired; no case:read).
+    expect(allowedActionsFor(actors.admin.user, caseIn("APPROVED"), actors.admin.ctx)).toEqual([]);
     expect(allowedActionsFor(actors.adminBG.user, caseIn("CLOSED"), actors.adminBG.ctx)).toEqual([
-      "reveal", "download", "transition:IN_REVIEW", "assign",
+      "transition:IN_REVIEW",
     ]);
     expect(allowedActionsFor(actors.customerOther.user, caseIn("DRAFT"))).toEqual([]);
   });
 
   it("J9-T7 ctx is optional and defaults to no break-glass", () => {
-    expect(allowedActionsFor(actors.admin.user, caseIn("IN_REVIEW"))).toEqual(["assign"]);
+    expect(allowedActionsFor(actors.admin.user, caseIn("IN_REVIEW"))).toEqual([]);
   });
 });
 
 describe("J9-T9 revealModeFor (docs/06 reveal matrix; M-08: decided by policy, not the service)", () => {
   const c = () => caseIn("IN_REVIEW");
-  it("assignee and break-glass admin get FULL for every field", () => {
+  it("assignee gets FULL for every field; admin never does (break-glass retired)", () => {
     for (const field of ["nationalId", "phone", "address"] as const) {
       expect(revealModeFor(actors.teamAssignee.user, c(), field, actors.teamAssignee.ctx)).toBe("FULL");
-      expect(revealModeFor(actors.adminBG.user, c(), field, actors.adminBG.ctx)).toBe("FULL");
+      expect(revealModeFor(actors.adminBG.user, c(), field, actors.adminBG.ctx)).toBe("DENY");
     }
   });
   it("owner gets LAST4 for nationalId only; other fields DENY", () => {
@@ -333,15 +331,15 @@ describe("J9-T9 revealModeFor (docs/06 reveal matrix; M-08: decided by policy, n
     expect(revealModeFor(actors.customerOwner.user, c(), "phone")).toBe("DENY");
     expect(revealModeFor(actors.customerOwner.user, c(), "address")).toBe("DENY");
   });
-  it("admin without break-glass, other customer and unassigned team are DENY", () => {
-    for (const key of ["admin", "customerOther", "teamOther"] as const) {
+  it("admin, other patient and unassigned clinician are DENY", () => {
+    for (const key of ["admin", "adminBG", "customerOther", "teamOther"] as const) {
       expect(revealModeFor(actors[key].user, c(), "nationalId", actors[key].ctx)).toBe("DENY");
     }
   });
 });
 
 it("J9 role/status/action catalogues are complete", () => {
-  expect(ROLES).toEqual(["CUSTOMER", "TEAM", "ADMIN"]);
+  expect(ROLES).toEqual(["PATIENT", "FRONT_DESK", "CLINICIAN", "ADMIN", "PRIVACY_OFFICER"]);
   expect(STATUSES).toHaveLength(7);
   expect(ACTIONS).toHaveLength(15);
 });

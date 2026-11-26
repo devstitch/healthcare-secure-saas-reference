@@ -29,7 +29,7 @@ export function DocumentList({
 
   if (documents.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground" data-testid="document-list-empty">
+      <p className="text-sm text-[var(--sf-muted)]" data-testid="document-list-empty">
         No documents uploaded yet.
       </p>
     );
@@ -46,20 +46,20 @@ export function DocumentList({
         {documents.map((doc) => (
           <li
             key={doc.id}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--sf-border)] bg-[var(--sf-surface)]/60 px-3 py-2.5 text-sm"
             data-testid="document-item"
           >
             <div className="min-w-0 space-y-0.5">
-              <p className="truncate font-medium" data-testid="document-name">
+              <p className="truncate font-medium text-[var(--sf-ink)]" data-testid="document-name">
                 {doc.name}
               </p>
-              <p className="text-xs text-muted-foreground" data-testid="document-size">
+              <p className="text-xs text-[var(--sf-muted)]" data-testid="document-size">
                 {formatBytes(doc.sizeBytes)}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground"
+                className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-[var(--sf-muted)] ring-1 ring-[var(--sf-border)]"
                 data-testid="document-scan-status"
               >
                 {scanStatusLabel(doc.scanStatus)}

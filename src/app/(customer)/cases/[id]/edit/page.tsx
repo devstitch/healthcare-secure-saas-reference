@@ -17,9 +17,5 @@ export default async function EditCasePage({
   const user = await getSessionUser();
   const initialCase = await getCaseForViewer(user, id);
 
-  return (
-    <main>
-      <CaseEditClient caseId={id} initialCase={initialCase} />
-    </main>
-  );
+  return <CaseEditClient caseId={id} initialCase={initialCase} />;
 }

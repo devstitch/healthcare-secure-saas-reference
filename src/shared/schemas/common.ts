@@ -26,7 +26,7 @@ export const Pagination = z
   .strict();
 export type PaginationInput = z.infer<typeof Pagination>;
 
-export const RoleEnum = z.enum(["CUSTOMER", "TEAM", "ADMIN"]);
+export const RoleEnum = z.enum(["PATIENT", "FRONT_DESK", "CLINICIAN", "ADMIN", "PRIVACY_OFFICER"]);
 export const StatusEnum = z.enum([
   "DRAFT",
   "SUBMITTED",

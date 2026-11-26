@@ -46,7 +46,7 @@ describe("H5 mid-session 401", () => {
         return jsonResponse(200, {
           id: "u1",
           email: "a@example.test",
-          role: "CUSTOMER",
+          role: "PATIENT",
         });
       }
       return jsonResponse(404, { error: { code: "NOT_FOUND", message: "x", requestId: "r" } });
@@ -75,7 +75,9 @@ describe("H5 mid-session 401", () => {
 
     await waitFor(() => {
       expect(getQueryClient().getQueryCache().getAll()).toHaveLength(0);
-      expect(replace).toHaveBeenCalledWith("/login?expired=1");
+      expect(replace).toHaveBeenCalled();
+      const dest = String(replace.mock.calls.find((c) => String(c[0]).startsWith("/login"))?.[0] ?? "");
+      expect(dest.startsWith("/login?expired=1")).toBe(true);
     });
   });
 });

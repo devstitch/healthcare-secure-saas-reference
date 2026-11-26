@@ -3,7 +3,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { UnsupportedMediaError, PayloadTooLargeError, ValidationFailedError } from "@/server/http/errors";
 
-const MAX_BYTES = 10 * 1024 * 1024;
+const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
+export const CLINICAL_MAX_BYTES = 20 * 1024 * 1024;
 
 type MagicRule = { mime: string; check: (b: Buffer) => boolean };
 
@@ -45,11 +46,40 @@ export function sanitiseFilename(name: string): string {
   return cleaned.length ? cleaned : "file";
 }
 
-export function inspectFile(file: {
-  name: string;
-  buffer: Buffer;
-}): { mimeType: string; sha256: string; originalNameSanitised: string; ext: string } {
-  if (file.buffer.byteLength > MAX_BYTES) {
+/** Strip JPEG APP1 (EXIF) segments; leave other formats unchanged. */
+export function stripExif(buffer: Buffer, mimeType: string): Buffer {
+  if (mimeType !== "image/jpeg") return buffer;
+  if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8) return buffer;
+  const out: number[] = [0xff, 0xd8];
+  let i = 2;
+  while (i + 3 < buffer.length) {
+    if (buffer[i] !== 0xff) {
+      out.push(...buffer.subarray(i));
+      break;
+    }
+    const marker = buffer[i + 1]!;
+    if (marker === 0xda) {
+      out.push(...buffer.subarray(i));
+      break;
+    }
+    const len = (buffer[i + 2]! << 8) | buffer[i + 3]!;
+    const next = i + 2 + len;
+    if (marker === 0xe1) {
+      i = next;
+      continue;
+    }
+    out.push(...buffer.subarray(i, next));
+    i = next;
+  }
+  return Buffer.from(out);
+}
+
+export function inspectFile(
+  file: { name: string; buffer: Buffer },
+  opts?: { maxBytes?: number },
+): { mimeType: string; sha256: string; originalNameSanitised: string; ext: string } {
+  const maxBytes = opts?.maxBytes ?? DEFAULT_MAX_BYTES;
+  if (file.buffer.byteLength > maxBytes) {
     throw new PayloadTooLargeError();
   }
   const sanitised = sanitiseFilename(file.name);

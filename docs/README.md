@@ -33,11 +33,35 @@ Everything learned and decided lives here, so this repository can grow into a re
 | [08-asvs-mapping.md](08-asvs-mapping.md) | OWASP ASVS areas → controls → evidence |
 | [qa/test-log.md](qa/test-log.md) | Manual test evidence |
 
+## Part D — Healthcare module (Week 2)
+
+> Engineering reference for handling PHI/ePHI; not legal advice. Index: **[healthcare/README.md](healthcare/README.md)**
+
+| Doc | What it answers |
+|---|---|
+| [healthcare/00-healthcare-context.md](healthcare/00-healthcare-context.md) | PHI/ePHI, CE/BA, BAAs, Minimum Necessary, safeguards, sources |
+| [healthcare/01-compliance-boundary-and-discovery.md](healthcare/01-compliance-boundary-and-discovery.md) | Engineering vs legal decisions; discovery questions |
+| [healthcare/02-phi-inventory-classification.md](healthcare/02-phi-inventory-classification.md) | PHI fields and minimum-necessary views |
+| [healthcare/03-ephi-data-flow.md](healthcare/03-ephi-data-flow.md) | Where ePHI enters, moves, is stored, accessed, leaves |
+| [healthcare/04-access-control-iam.md](healthcare/04-access-control-iam.md) | Roles, care team, MFA, emergency access |
+| [healthcare/05-security-controls.md](healthcare/05-security-controls.md) | Transit, at rest, logging, documents, integrity |
+| [healthcare/06-audit-controls.md](healthcare/06-audit-controls.md) | Audit of PHI access, hash chain, reports |
+| [healthcare/07-vendor-boundaries-baa.md](healthcare/07-vendor-boundaries-baa.md) | Vendors, BAA gate, AI summary service |
+| [healthcare/08-production-access.md](healthcare/08-production-access.md) | Restricted production access |
+| [healthcare/09-backup-retention-deletion.md](healthcare/09-backup-retention-deletion.md) | Backups, retention, deletion |
+| [healthcare/10-incident-breach-escalation.md](healthcare/10-incident-breach-escalation.md) | Incident escalation |
+| [healthcare/11-risk-analysis.md](healthcare/11-risk-analysis.md) | Technical risk register |
+| [healthcare/12-hipaa-safeguards-mapping.md](healthcare/12-hipaa-safeguards-mapping.md) | Safeguards → controls → evidence |
+| [healthcare/13-api-data-model.md](healthcare/13-api-data-model.md) | Healthcare API and data model |
+| [healthcare/14-implementation-rules.md](healthcare/14-implementation-rules.md) | R16–R27 |
+| [healthcare/15-hipaa-acceptance-criteria.md](healthcare/15-hipaa-acceptance-criteria.md) | HC-01..HC-30 |
+
 ## Plan
 
 | Doc | |
 |---|---|
 | [plan/week-1-plan.md](plan/week-1-plan.md) | Scope, day-by-day plan, demo script, definition of done, roadmap, risks |
+| [plan/week-2-plan.md](plan/week-2-plan.md) | Healthcare / HIPAA engineering week |
 
 ## Decisions, checklists, learning
 

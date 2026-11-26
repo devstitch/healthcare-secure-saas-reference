@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { ArrowLeft, FileText } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
@@ -29,6 +31,10 @@ function asTeamView(data: CaseView): TeamCaseView | null {
 
 function addressDisplay(address: { city: string; country: string }): string {
   return `${address.city}, ${address.country}`;
+}
+
+function shortId(id: string): string {
+  return id.length > 14 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
 }
 
 export function TeamCaseDetailClient({
@@ -118,7 +124,6 @@ export function TeamCaseDetailClient({
         ...prev,
         { id: created.id, body, createdAt: new Date().toISOString() },
       ]);
-      // Refresh to pick up server ordering / sanitised body if any.
       try {
         const refreshed = await getCase(caseId);
         applyCase(refreshed);
@@ -138,19 +143,23 @@ export function TeamCaseDetailClient({
 
   if (loading) {
     return (
-      <p className="text-sm text-muted-foreground" role="status">
+      <p className="px-6 py-10 text-sm text-[var(--sf-muted)]" role="status">
         Loading…
       </p>
     );
   }
 
   if (error && isResourceUnavailable(error)) {
-    return <ResourceNotFound error={error} />;
+    return (
+      <div className="px-4 py-8 sm:px-6 lg:px-8">
+        <ResourceNotFound error={error} />
+      </div>
+    );
   }
 
   if (error || !caseData) {
     return (
-      <p className="text-sm text-destructive" role="alert">
+      <p className="px-6 py-10 text-sm text-destructive" role="alert">
         Something went wrong
       </p>
     );
@@ -159,75 +168,128 @@ export function TeamCaseDetailClient({
   const canReveal = caseData.allowedActions.includes("reveal");
 
   return (
-    <main className="space-y-6">
-      <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">Case review</h1>
-        <CaseStatusBadge status={caseData.status} />
-      </header>
-
-      {actionError ? <Alert variant="destructive">{actionError}</Alert> : null}
-
-      <section aria-labelledby="team-summary-heading" className="space-y-4">
-        <h2 id="team-summary-heading" className="text-lg font-semibold">
-          Summary
-        </h2>
-        <dl className="grid gap-4 text-sm sm:grid-cols-2" data-testid="team-case-summary">
-          <div>
-            <dt className="text-muted-foreground">Full name</dt>
-            <dd>{caseData.fullName}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Date of birth</dt>
-            <dd>{caseData.dateOfBirth}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Reason</dt>
-            <dd>{caseData.reason}</dd>
-          </div>
-        </dl>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <MaskedField
-            label="Phone"
-            field="phone"
-            value={caseData.phone}
-            canReveal={canReveal}
-            caseId={caseId}
-          />
-          <MaskedField
-            label="National ID"
-            field="nationalId"
-            value={caseData.nationalId}
-            canReveal={canReveal}
-            caseId={caseId}
-          />
-          <MaskedField
-            label="Address"
-            field="address"
-            value={addressDisplay(caseData.address)}
-            display={addressDisplay(caseData.address)}
-            canReveal={canReveal}
-            caseId={caseId}
-          />
+    <main className="pb-16 text-[var(--sf-ink)]">
+      <section className="relative overflow-hidden border-b border-[var(--sf-border)] bg-[var(--sf-surface)] px-4 py-6 sm:px-6 lg:px-8">
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_85%_0%,rgba(21,185,254,0.14),transparent_50%),radial-gradient(ellipse_at_5%_50%,rgba(12,95,252,0.08),transparent_45%)]"
+          aria-hidden
+        />
+        <div className="relative space-y-4">
+          <Link
+            href="/review"
+            className="inline-flex items-center gap-1.5 text-sm font-normal text-[var(--sf-blue)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue)]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            Back to assigned cases
+          </Link>
+          <header className="flex flex-wrap items-center gap-3">
+            <h1 className="text-[clamp(1.5rem,2.5vw,1.875rem)] font-semibold tracking-tight [font-family:var(--font-home-display),system-ui,sans-serif]">
+              Case review
+            </h1>
+            <CaseStatusBadge status={caseData.status} />
+          </header>
+          <p className="font-mono text-xs text-[var(--sf-muted)]">{shortId(caseData.id)}</p>
+          <p className="max-w-xl text-sm text-[var(--sf-muted)]">
+            Review masked intake data, documents, and notes. Reveal and transitions follow{" "}
+            <span className="font-normal text-[var(--sf-ink)]">allowedActions</span> from the
+            server.
+          </p>
         </div>
       </section>
 
-      <section aria-labelledby="docs-heading" className="space-y-2">
-        <h2 id="docs-heading" className="text-lg font-semibold">
-          Documents
-        </h2>
-        <DocumentList
-          documents={caseData.documents}
-          canDownload={caseData.allowedActions.includes("download")}
-        />
-      </section>
+      <div className="space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+        {actionError ? <Alert variant="destructive">{actionError}</Alert> : null}
 
-      <TeamTransitionPanel
-        allowedActions={caseData.allowedActions}
-        submitting={submitting}
-        onTransition={handleTransition}
-      />
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <section
+            aria-labelledby="team-summary-heading"
+            className="rounded-2xl border border-[var(--sf-border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,95,252,0.04)] sm:p-6"
+          >
+            <h2
+              id="team-summary-heading"
+              className="mb-4 text-lg font-semibold tracking-tight [font-family:var(--font-home-display),system-ui,sans-serif]"
+            >
+              Summary
+            </h2>
+            <div
+              className="mb-4 grid gap-3 text-sm sm:grid-cols-2"
+              data-testid="team-case-summary"
+            >
+              <Field label="Full name" value={caseData.fullName} />
+              <Field label="Date of birth" value={caseData.dateOfBirth} />
+              <div className="sm:col-span-2">
+                <Field label="Reason" value={caseData.reason} />
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <MaskedField
+                label="Phone"
+                field="phone"
+                value={caseData.phone}
+                canReveal={canReveal}
+                caseId={caseId}
+              />
+              <MaskedField
+                label="National ID"
+                field="nationalId"
+                value={caseData.nationalId}
+                canReveal={canReveal}
+                caseId={caseId}
+              />
+              <div className="sm:col-span-2">
+                <MaskedField
+                  label="Address"
+                  field="address"
+                  value={addressDisplay(caseData.address)}
+                  display={addressDisplay(caseData.address)}
+                  canReveal={canReveal}
+                  caseId={caseId}
+                />
+              </div>
+            </div>
+          </section>
 
-      <TeamNotesPanel notes={notes} submitting={noteSubmitting} onAdd={handleAddNote} />
+          <TeamTransitionPanel
+            allowedActions={caseData.allowedActions}
+            submitting={submitting}
+            onTransition={handleTransition}
+          />
+        </div>
+
+        <section
+          aria-labelledby="docs-heading"
+          className="rounded-2xl border border-[var(--sf-border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,95,252,0.04)] sm:p-6"
+        >
+          <div className="mb-4 flex items-center gap-2">
+            <FileText className="h-5 w-5 text-[var(--sf-blue)]" aria-hidden />
+            <h2
+              id="docs-heading"
+              className="text-lg font-semibold tracking-tight [font-family:var(--font-home-display),system-ui,sans-serif]"
+            >
+              Documents
+            </h2>
+          </div>
+          <DocumentList
+            documents={caseData.documents}
+            canDownload={caseData.allowedActions.includes("download")}
+          />
+        </section>
+
+        <div className="rounded-2xl border border-[var(--sf-border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,95,252,0.04)] sm:p-6">
+          <TeamNotesPanel notes={notes} submitting={noteSubmitting} onAdd={handleAddNote} />
+        </div>
+      </div>
     </main>
+  );
+}
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-[var(--sf-surface)]/70 px-3 py-2.5">
+      <p className="mb-1 text-[0.6875rem] font-normal uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
+        {label}
+      </p>
+      <p className="text-sm text-[var(--sf-ink)]">{value}</p>
+    </div>
   );
 }

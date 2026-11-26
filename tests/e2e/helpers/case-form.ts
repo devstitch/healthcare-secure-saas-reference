@@ -15,5 +15,8 @@ export async function fillNewCaseForm(
   await page.getByLabel("City").fill("Springfield");
   await page.getByRole("textbox", { name: "Country", exact: true }).fill("US");
   await page.getByLabel("National ID").fill(nationalId);
-  await page.getByLabel("Reason").fill("H15 end-to-end onboarding walkthrough");
+  // Exact role match avoids strict-mode collisions with other "Reason" labels (F-05).
+  await page.getByRole("textbox", { name: "Reason", exact: true }).fill(
+    "H15 end-to-end onboarding walkthrough",
+  );
 }

@@ -12,6 +12,7 @@ test("H1-T4 Playwright smoke: home page loads with no console errors", async ({ 
 
   const response = await page.goto("/");
   expect(response?.ok()).toBe(true);
-  await expect(page.getByRole("heading", { name: "SecureFlow" })).toBeVisible();
+  // Hero brand is the only h1; other headings also contain "SecureFlow" (F-05).
+  await expect(page.locator("#home-brand")).toBeVisible();
   expect(consoleErrors).toEqual([]);
 });

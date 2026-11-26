@@ -1,11 +1,15 @@
 /**
- * Retention job (docs/01): dry-run by default.
- * npm run job:retention [-- --execute]
+ * Retention job (Week 1 cases + J29 healthcare patients).
  *
- * Fail closed on S3 errors: never delete DB rows (incl. storageKey) if object delete failed.
+ *   npm run job:retention
+ *   npm run job:retention -- --execute --batch BATCH-1
  */
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import { DeleteObjectCommand, S3Client, type S3ClientConfig } from "@aws-sdk/client-s3";
+import { write } from "../src/server/audit/audit";
 
 const CLOSED_RETENTION_DAYS = 90;
 
@@ -44,9 +48,6 @@ export async function runRetention(deps: RetentionDeps): Promise<RetentionResult
     include: { documents: true },
   });
   log(`retention: closed cases past retention=${closed.length}`);
-  for (const c of closed) {
-    log(`retention: case id=${c.id} docs=${c.documents.length}`);
-  }
 
   if (!execute) {
     log("retention: dry-run (pass --execute to delete)");
@@ -78,32 +79,22 @@ export async function runRetention(deps: RetentionDeps): Promise<RetentionResult
 
   const failedCaseIds: string[] = [];
   let deletedCases = 0;
-
   for (const c of closed) {
-    let objectFailed = false;
-    for (const d of c.documents) {
-      try {
+    try {
+      for (const d of c.documents) {
         await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: d.storageKey }));
-      } catch (err) {
-        objectFailed = true;
-        const code = err instanceof Error ? err.name : "S3Error";
-        log(`retention: s3 delete failed caseId=${c.id} code=${code}`);
       }
-    }
-    if (objectFailed) {
+      await prisma.$transaction(async (tx) => {
+        await tx.document.deleteMany({ where: caseId(c.id) });
+        await tx.caseNote.deleteMany({ where: caseId(c.id) });
+        await tx.statusChange.deleteMany({ where: caseId(c.id) });
+        await tx.case.delete({ where: { id: c.id } });
+      });
+      deletedCases += 1;
+    } catch {
       failedCaseIds.push(c.id);
-      continue;
+      log(`retention: fail-closed case=${c.id}`);
     }
-
-    await prisma.$transaction(async (tx) => {
-      await tx.document.deleteMany({ where: { caseId: c.id } });
-      await tx.caseNote.deleteMany({ where: { caseId: c.id } });
-      await tx.statusChange.deleteMany({ where: { caseId: c.id } });
-      await tx.breakGlassGrant.deleteMany({ where: { caseId: c.id } });
-      await tx.case.delete({ where: { id: c.id } });
-    });
-    deletedCases += 1;
-    log(`retention: deleted case id=${c.id}`);
   }
 
   return {
@@ -115,34 +106,151 @@ export async function runRetention(deps: RetentionDeps): Promise<RetentionResult
   };
 }
 
-async function main() {
-  const prisma = new PrismaClient({
-    datasources: {
-      db: { url: process.env.DATABASE_MIGRATOR_URL ?? process.env.DATABASE_URL },
-    },
+function caseId(id: string) {
+  return { caseId: id };
+}
+
+type Policy = {
+  records: Record<string, { retainDays: number; basis: string; action: string }>;
+};
+
+function loadPolicy(): Policy {
+  const p = process.env.RETENTION_POLICY_PATH
+    ? path.resolve(process.env.RETENTION_POLICY_PATH)
+    : path.join(process.cwd(), "config", "retention-policy.json");
+  return JSON.parse(readFileSync(p, "utf8")) as Policy;
+}
+
+export async function runHealthcareRetention(opts: {
+  prisma: PrismaClient;
+  execute: boolean;
+  batchId?: string;
+  now?: Date;
+  s3?: S3Client;
+  bucket?: string;
+  onlyPatientIds?: string[];
+  log?: (msg: string) => void;
+}) {
+  const log = opts.log ?? console.log;
+  const now = opts.now ?? new Date();
+  const policy = loadPolicy();
+  const retainDays = policy.records.patient?.retainDays ?? 2555;
+  const cutoff = new Date(now.getTime() - retainDays * 24 * 60 * 60 * 1000);
+
+  const patients = await opts.prisma.patient.findMany({
+    where: opts.onlyPatientIds ? { id: { in: opts.onlyPatientIds } } : undefined,
+    include: { appointments: { orderBy: { scheduledAt: "desc" }, take: 1 } },
   });
-  try {
-    const result = await runRetention({
-      prisma,
-      execute: process.argv.includes("--execute"),
-    });
-    if (result.failedCaseIds.length > 0) {
-      console.error(`retention: failed cases=${result.failedCaseIds.length}`);
-      process.exitCode = 1;
+
+  const eligible: Array<{ patientId: string; reason: string }> = [];
+  const skippedHold: string[] = [];
+
+  for (const p of patients) {
+    if (p.legalHold) {
+      skippedHold.push(p.id);
+      continue;
     }
+    const lastVisit = p.appointments[0]?.scheduledAt ?? p.createdAt;
+    if (lastVisit < cutoff) {
+      eligible.push({ patientId: p.id, reason: "past_retainDays" });
+    }
+  }
+
+  log(`retention: eligible=${eligible.length} skippedHold=${skippedHold.length}`);
+
+  if (!opts.execute) {
+    return { dryRun: true as const, eligible, skippedHold, deleted: [] as string[] };
+  }
+  if (!opts.batchId) {
+    return {
+      dryRun: false as const,
+      eligible,
+      skippedHold,
+      deleted: [] as string[],
+      refused: "approved_batch_id_required",
+    };
+  }
+
+  const bucket = opts.bucket ?? process.env.S3_BUCKET!;
+  const s3 =
+    opts.s3 ??
+    new S3Client({
+      endpoint: process.env.S3_ENDPOINT,
+      region: "us-east-1",
+      forcePathStyle: true,
+      credentials: {
+        accessKeyId: process.env.S3_ACCESS_KEY_ID!,
+        secretAccessKey: process.env.S3_SECRET_ACCESS_KEY!,
+      },
+    } satisfies S3ClientConfig);
+
+  const deleted: string[] = [];
+  for (const { patientId } of eligible) {
+    const docs = await opts.prisma.clinicalDocument.findMany({ where: { patientId } });
+    for (const d of docs) {
+      await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: d.storageKey }));
+    }
+
+    const counts = {
+      appointments: await opts.prisma.appointment.count({ where: { patientId } }),
+      intakes: await opts.prisma.intakeForm.count({ where: { patientId } }),
+      notes: await opts.prisma.clinicalNote.count({ where: { patientId } }),
+      documents: docs.length,
+    };
+
+    await opts.prisma.$transaction(async (tx) => {
+      await tx.clinicalDocument.deleteMany({ where: { patientId } });
+      await tx.clinicalNote.deleteMany({ where: { patientId } });
+      await tx.aiSummary.deleteMany({ where: { patientId } });
+      await tx.intakeForm.deleteMany({ where: { patientId } });
+      await tx.appointment.deleteMany({ where: { patientId } });
+      await tx.careTeamMember.deleteMany({ where: { patientId } });
+      await tx.emergencyAccessGrant.deleteMany({ where: { patientId } });
+      await tx.patient.delete({ where: { id: patientId } });
+      await tx.deletionRecord.create({
+        data: {
+          id: randomUUID(),
+          batchId: opts.batchId!,
+          patientId,
+          counts,
+        },
+      });
+      await write(tx, {
+        action: "RECORD_RETENTION_DELETED",
+        resourceType: "patient",
+        resourceId: patientId,
+        outcome: "ALLOW",
+        requestId: `retention-${opts.batchId}`,
+        reason: opts.batchId,
+        fieldNames: Object.entries(counts).map(([k, v]) => `${k}:${v}`),
+      });
+    });
+    deleted.push(patientId);
+  }
+
+  return { dryRun: false as const, eligible, skippedHold, deleted };
+}
+
+async function main() {
+  const execute = process.argv.includes("--execute");
+  const batchIdx = process.argv.indexOf("--batch");
+  const batchId = batchIdx >= 0 ? process.argv[batchIdx + 1] : undefined;
+  const prisma = new PrismaClient({
+    datasources: { db: { url: process.env.DATABASE_MIGRATOR_URL ?? process.env.DATABASE_URL } },
+  });
+
+  try {
+    const week1 = await runRetention({ prisma, execute });
+    console.log(JSON.stringify({ week1 }, null, 2));
+    const healthcare = await runHealthcareRetention({ prisma, execute, batchId });
+    console.log(JSON.stringify({ healthcare }, null, 2));
+    if (healthcare.refused) process.exitCode = 1;
   } finally {
     await prisma.$disconnect();
   }
 }
 
-const isMain =
-  typeof process !== "undefined" &&
-  process.argv[1] &&
-  (process.argv[1].endsWith("retention.ts") || process.argv[1].endsWith("retention.js"));
-
-if (isMain) {
-  main().catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
-}
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : "retention failed");
+  process.exitCode = 1;
+});

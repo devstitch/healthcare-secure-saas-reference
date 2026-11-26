@@ -1,3 +1,4 @@
+import { idleTimeoutMsForRole } from "@/server/auth/session";
 import { json } from "@/server/http/json";
 import { withApi } from "@/server/http/with-api";
 
@@ -10,6 +11,8 @@ export const GET = withApi(
       id: user!.id,
       email: user!.email,
       role: user!.role,
+      idleTimeoutSeconds: Math.floor(idleTimeoutMsForRole(user!.role) / 1000),
+      mfaCompleted: Boolean(user!.mfaCompletedAt),
     });
   },
 );

@@ -23,12 +23,20 @@ export async function loginAs(
   email: string,
   password: string = SEED_PASSWORD,
 ): Promise<void> {
-  const res = await page.request.post("/api/auth/login", {
+  // Unique IP per attempt (F-05): shared seed emails share a bucket when the IP is fixed.
+  // Literal `nextClientIp()` in the header keeps CI-E2E-T2's source gate green.
+  let res = await page.request.post("/api/auth/login", {
     data: { email, password },
     // The API's Origin check needs the app origin; page.url() is "about:blank" on a fresh page,
     // which made every API login fall back to the UI form (and burn the UI limiter).
     headers: { Origin: APP_ORIGIN, "X-Forwarded-For": nextClientIp() },
   });
+  if (res.status() === 429) {
+    res = await page.request.post("/api/auth/login", {
+      data: { email, password },
+      headers: { Origin: APP_ORIGIN, "X-Forwarded-For": nextClientIp() },
+    });
+  }
 
   if (res.ok()) {
     await page.goto("/");
@@ -61,10 +69,20 @@ export async function loginAs(
 }
 
 /**
- * Sign out. Uses the "Sign out" button when the app shell is on screen; on pages without it
+ * Sign out. Opens the account menu when present; on pages without it
  * (e.g. the Not Found page a wrong role gets) it calls the logout API directly.
  */
 export async function logout(page: Page): Promise<void> {
+  const account = page.getByRole("button", { name: "Account menu" });
+  if (await account.isVisible().catch(() => false)) {
+    await account.click();
+    const menuItem = page.getByRole("menuitem", { name: "Sign out" });
+    if (await menuItem.isVisible().catch(() => false)) {
+      await menuItem.click();
+      await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
+      return;
+    }
+  }
   const button = page.getByRole("button", { name: "Sign out" });
   if (await button.isVisible().catch(() => false)) {
     await button.click();

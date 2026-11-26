@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { sfPrimaryBtn, sfTextarea } from "@/components/cases/case-form-styles";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -39,25 +40,28 @@ export function TeamNotesPanel({ notes, submitting, onAdd }: TeamNotesPanelProps
   }
 
   return (
-    <section aria-labelledby="notes-heading" className="space-y-3" data-testid="notes-panel">
-      <h2 id="notes-heading" className="text-lg font-semibold">
+    <section aria-labelledby="notes-heading" className="space-y-4" data-testid="notes-panel">
+      <h2
+        id="notes-heading"
+        className="text-lg font-semibold tracking-tight text-[var(--sf-ink)] [font-family:var(--font-home-display),system-ui,sans-serif]"
+      >
         Internal notes
       </h2>
 
       <ul className="space-y-3" data-testid="notes-list">
         {notes.length === 0 ? (
-          <li className="text-sm text-muted-foreground">No notes yet.</li>
+          <li className="text-sm text-[var(--sf-muted)]">No notes yet.</li>
         ) : (
           notes.map((note) => (
             <li
               key={note.id}
-              className="rounded-md border border-border px-3 py-2 text-sm"
+              className="rounded-xl border border-[var(--sf-border)] bg-[var(--sf-surface)]/60 px-3 py-2.5 text-sm"
               data-testid="note-item"
             >
-              <time className="text-xs text-muted-foreground" dateTime={note.createdAt}>
+              <time className="text-xs text-[var(--sf-muted)]" dateTime={note.createdAt}>
                 {formatNoteDate(note.createdAt)}
               </time>
-              <p className="mt-1 whitespace-pre-wrap break-words">{note.body}</p>
+              <p className="mt-1 whitespace-pre-wrap break-words text-[var(--sf-ink)]">{note.body}</p>
             </li>
           ))
         )}
@@ -65,16 +69,19 @@ export function TeamNotesPanel({ notes, submitting, onAdd }: TeamNotesPanelProps
 
       <form onSubmit={onSubmit} className="space-y-2" noValidate>
         {hint ? <Alert variant="destructive">{hint}</Alert> : null}
-        <Label htmlFor="note-body">Add note</Label>
+        <Label htmlFor="note-body" className="text-sm font-normal text-[var(--sf-ink)]">
+          Add note
+        </Label>
         <textarea
           id="note-body"
           name="body"
           rows={3}
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={sfTextarea}
+          placeholder="Internal note for the review team…"
         />
-        <Button type="submit" size="sm" disabled={submitting}>
+        <Button type="submit" size="sm" className={sfPrimaryBtn} disabled={submitting}>
           {submitting ? "Saving…" : "Add note"}
         </Button>
       </form>

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { RegisterForm } from "@/components/auth/RegisterForm";
 import { homeForRole, type SessionRole } from "@/client/session";
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { resolveSessionFromToken, SESSION_COOKIE } from "@/server/auth/session";
 
 export default async function RegisterPage() {
@@ -15,22 +15,25 @@ export default async function RegisterPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
-      <Card>
-        <CardHeader>
-          <h1 className="text-2xl font-semibold leading-none tracking-tight">Register</h1>
-          <CardDescription>Create a customer account</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <RegisterForm />
-          <p className="text-sm text-muted-foreground">
-            Already registered?{" "}
-            <Link className="underline" href="/login">
-              Sign in
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </main>
+    <AuthShell
+      title="Create account"
+      description="Please enter your details to get started."
+      panelImage="sign_up"
+      panelTitle="SecureFlow"
+      panelBody="SecureFlow is the safest place for regulated client onboarding and document intake. Register as a customer and submit your first case today."
+      footer={
+        <p>
+          Already a member?{" "}
+          <Link
+            className="font-semibold text-[var(--sf-blue,#0c5ffc)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue,#0c5ffc)]"
+            href="/login"
+          >
+            Log in
+          </Link>
+        </p>
+      }
+    >
+      <RegisterForm />
+    </AuthShell>
   );
 }

@@ -24,6 +24,15 @@ import { postSessionLogout, subscribeSessionBroadcast } from "@/client/session-b
 import { subscribeSessionEstablished } from "@/client/session-sync";
 import type { SessionStatus, SessionUser } from "@/client/session";
 import { IdleSessionWatcher } from "@/components/providers/IdleSessionWatcher";
+import { loginRedirectUrl } from "@/shared/security/safe-next-path";
+
+function clientLoginRedirect(expired?: boolean): string {
+  const next =
+    typeof window !== "undefined"
+      ? window.location.pathname
+      : null;
+  return loginRedirectUrl({ expired, next });
+}
 
 type SessionContextValue = {
   status: SessionStatus;
@@ -64,13 +73,18 @@ export function SessionProvider({
 
   const markUnauthenticated = useCallback(
     (opts?: { expired?: boolean; broadcast?: boolean }) => {
-      setUser(null);
-      setStatus("unauthenticated");
+      // Flush so landing/header avatar drops before navigation.
+      flushSync(() => {
+        setUser(null);
+        setStatus("unauthenticated");
+      });
       clearQueryClient();
       if (opts?.broadcast !== false) {
         postSessionLogout();
       }
-      router.replace(opts?.expired ? "/login?expired=1" : "/login");
+      router.replace(clientLoginRedirect(opts?.expired));
+      // Drop any RSC payload that still thought the user was signed in.
+      router.refresh();
     },
     [router],
   );
@@ -103,17 +117,27 @@ export function SessionProvider({
 
   const signOut = useCallback(
     async (opts?: { expired?: boolean; broadcast?: boolean }) => {
+      // Clear UI first so the avatar cannot linger while /logout is in flight.
+      flushSync(() => {
+        setUser(null);
+        setStatus("unauthenticated");
+      });
+      clearQueryClient();
       try {
         await logout();
       } catch {
-        // Fail closed — still clear client state.
+        // Fail closed — cookie may already be gone; still finish redirect.
       }
-      markUnauthenticated({
-        expired: opts?.expired,
-        broadcast: opts?.broadcast !== false,
-      });
+      if (opts?.broadcast !== false) {
+        postSessionLogout();
+      }
+      // Voluntary sign-out → plain /login; expiry keeps deep-link `next` (F-17).
+      router.replace(
+        opts?.expired ? clientLoginRedirect(true) : "/login",
+      );
+      router.refresh();
     },
-    [markUnauthenticated],
+    [router],
   );
 
   useEffect(() => {

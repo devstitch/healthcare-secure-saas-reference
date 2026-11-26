@@ -161,7 +161,7 @@ describe("H4 auth forms", () => {
           return jsonResponse(200, {
             id: "u1",
             email: "team.t1@example.test",
-            role: "TEAM",
+            role: "CLINICIAN",
           });
         }
         return jsonResponse(500, { error: { code: "INTERNAL", message: "nope", requestId: "r" } });
@@ -191,7 +191,7 @@ describe("H4 auth forms", () => {
           return jsonResponse(200, {
             id: "u1",
             email: "a@example.test",
-            role: "CUSTOMER",
+            role: "PATIENT",
           });
         }
         return new Response(null, { status: 204 });

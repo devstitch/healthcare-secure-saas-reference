@@ -48,14 +48,16 @@ describe("H5 session route guards", () => {
 
     render(
       <SessionProvider>
-        <RequireRole allowed={["CUSTOMER"]}>
+        <RequireRole allowed={["PATIENT"]}>
           <h1>My cases</h1>
         </RequireRole>
       </SessionProvider>,
     );
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith("/login");
+      expect(replace).toHaveBeenCalled();
+      const dest = String(replace.mock.calls[0]?.[0] ?? "");
+      expect(dest.startsWith("/login")).toBe(true);
     });
     expect(screen.queryByRole("heading", { name: "My cases" })).not.toBeInTheDocument();
   });
@@ -67,7 +69,7 @@ describe("H5 session route guards", () => {
         jsonResponse(200, {
           id: "u1",
           email: "customer@example.test",
-          role: "CUSTOMER",
+          role: "PATIENT",
         }),
       ),
     );
@@ -98,20 +100,22 @@ describe("H5 session route guards", () => {
 
     render(
       <SessionProvider>
-        <RequireRole allowed={["CUSTOMER"]}>
+        <RequireRole allowed={["PATIENT"]}>
           <h1>My cases</h1>
         </RequireRole>
       </SessionProvider>,
     );
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith("/login");
+      expect(replace).toHaveBeenCalled();
+      const dest = String(replace.mock.calls[0]?.[0] ?? "");
+      expect(dest.startsWith("/login")).toBe(true);
     });
     replace.mockClear();
 
     publishSessionEstablished({
       id: "u1",
-      role: "CUSTOMER",
+      role: "PATIENT",
       email: "customer.a@example.test",
     });
 

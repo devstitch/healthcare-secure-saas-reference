@@ -1,171 +1,97 @@
-# 10 — API Contract, State Machine & Data Model
+# 10 — API Contract (index), Platform Endpoints & Data Model
 
-Every endpoint here needs: a schema in `src/shared/schemas`, a policy action, an audit action (if it changes state or reads sensitive data), and at least one attack test. **No endpoint exists unless it is listed here.**
+**The API contract has two parts.** An endpoint may exist only if it is listed in **this file (platform endpoints, §1)** or in **[healthcare/13-api-data-model.md](healthcare/13-api-data-model.md) (healthcare endpoints)**. Every endpoint needs a schema in `src/shared/schemas`, a policy action, an audit action (if it changes state or reads sensitive data or PHI), and at least one attack test.
 
-## 1. Endpoints
+Week 1's case workflow and admin break-glass were **retired in Week 2** (§2). Their history is in the `v0.1.0-week1` tag.
+
+## 1. Platform endpoints (current)
 
 | Method & path | Purpose | Authorization | Audit |
 |---|---|---|---|
-| `POST /api/auth/register` | Create customer account | Public, rate-limited | `USER_REGISTERED` |
-| `POST /api/auth/login` | Start session | Public, rate-limited | `AUTH_LOGIN_*` |
+| `POST /api/auth/register` | Create a patient account | Public, rate-limited | `USER_REGISTERED` |
+| `POST /api/auth/login` | Start session (MFA challenge follows for workforce) | Public, rate-limited | `AUTH_LOGIN_*` |
 | `POST /api/auth/logout` | End session | Authenticated | `AUTH_LOGOUT` |
-| `GET /api/me` | Current user + role | Authenticated | — |
-| `GET /api/cases` | List cases (paginated) | Scoped by role | — |
-| `POST /api/cases` | Create draft | Customer | `CASE_CREATED` |
-| `GET /api/cases/:id` | Case detail (role view) | `case:read` | — |
-| `PATCH /api/cases/:id` | Edit fields | `case:update` | `CASE_UPDATED` |
-| `POST /api/cases/:id/transitions` | Change status | State machine + role | `CASE_STATUS_CHANGED` |
-| `POST /api/cases/:id/reveal` | Unmask a field | `case:reveal` (+ reason) | `FIELD_REVEALED` |
-| `POST /api/cases/:id/notes` | Internal note | Team (assigned) / Admin | — |
-| `POST /api/cases/:id/documents` | Upload | `document:upload` | `DOCUMENT_UPLOADED` / `_REJECTED` |
-| `GET /api/cases/:id/documents` | List document metadata | `case:read` | — |
-| `GET /api/documents/:id/download-url` | Short-lived signed URL | `document:download` | `DOCUMENT_DOWNLOAD_URL_ISSUED` |
-| `POST /api/admin/cases/:id/assign` | Assign case | Admin | `CASE_ASSIGNED` |
-| `POST /api/admin/break-glass` | Time-boxed elevated access | Admin + reason | `BREAK_GLASS_STARTED` |
-| `GET /api/admin/users` | List users | Admin | — |
-| `PATCH /api/admin/users/:id` | Change role / deactivate | Admin, target ≠ self | `USER_ROLE_CHANGED` / `USER_DEACTIVATED` |
-| `GET /api/admin/audit` | Query audit log | Admin | — |
+| `POST /api/auth/mfa/enroll` · `/verify` · `/challenge` | TOTP enrolment and login challenge | Pre-MFA session | `MFA_*` |
+| `POST /api/auth/step-up` | Re-authenticate for sensitive admin actions | Workforce | `STEP_UP_SUCCESS` |
+| `GET /api/me` | Current user: id, role, display name, idle timeout | Authenticated | — |
+| `GET /api/admin/users` | List users (no hashes, MFA status only) | Admin | — |
+| `PATCH /api/admin/users/:id` | Change role / deactivate (step-up, target ≠ self) | Admin | `USER_ROLE_CHANGED` / `USER_DEACTIVATED` |
+| `POST /api/admin/users/:id/mfa-reset` | Reset MFA (step-up) | Admin | `MFA_RESET` |
+| `GET /api/admin/audit` | **Security events only** (logins, MFA, role changes) — no PHI access events | Admin | — |
 | `GET /api/health` | Liveness | Public | — |
 
-## 2. Request schemas (`src/shared/schemas`, all `.strict()`)
+Healthcare endpoints (patients, appointments, intakes, notes, documents, AI summary, emergency access, privacy-officer tools, care team, legal hold) are in [healthcare/13 §1](healthcare/13-api-data-model.md).
+
+## 2. Retired endpoints
+
+These must **not** exist in the codebase. A route found for any of them is a finding in review.
+
+| Retired (Week 1) | Replaced by | Decision |
+|---|---|---|
+| `GET/POST /api/cases`, `GET/PATCH /api/cases/:id` | `/api/intakes/*`, `/api/patients/*` | [ADR-006](adr/ADR-006-healthcare-domain-model.md) |
+| `POST /api/cases/:id/transitions` | `/api/intakes/:id/submit`, `/review`, `/amend`; `/api/appointments/:id/transitions` | ADR-006 |
+| `POST /api/cases/:id/reveal` | `POST /api/patients/:id/reveal-insurance` | ADR-006 |
+| `POST /api/cases/:id/notes` | `POST /api/patients/:id/notes` (append-only) | ADR-006 |
+| `POST/GET /api/cases/:id/documents` | `POST/GET /api/patients/:id/documents` | ADR-006 |
+| `POST /api/admin/cases/:id/assign` | `POST /api/admin/care-team` | [ADR-007](adr/ADR-007-care-team-access-and-emergency.md) |
+| `POST /api/admin/break-glass` | `POST /api/emergency-access` (clinicians only; admins have no clinical access) | ADR-007 |
+
+## 3. Platform request schemas (`src/shared/schemas`, all `.strict()`)
 
 ```ts
-CreateCase  = { fullName: str(2..100),
-                dateOfBirth: date (past, age 18..120),
-                phone: E.164,
-                address: { line1: str(..120), city: str(..60), country: ISO-3166 alpha-2 },
-                nationalId: /^[A-Z0-9-]{6,20}$/,
-                reason: str(..1000) }
-UpdateCase  = CreateCase.partial()          // no status, ownerId, assignedToId, role
-Transition  = { to: enum(Status), reason?: str(10..500) }   // reason required for some transitions
-Reveal      = { field: enum("nationalId","address","phone"), reason: str(10..300) }
-Assign      = { assigneeId: uuid }          // must be an active TEAM user
-BreakGlass  = { caseId: uuid, reason: str(20..500) }
-UpdateUser  = { role?: enum(Role), isActive?: bool }        // target != self
 Login       = { email: email(..254), password: str(12..128) }
 Register    = Login
+MfaVerify   = { code: /^\d{6}$/ } | { recoveryCode: str(10..20) }
+StepUp      = { password: str(12..128), code: /^\d{6}$/ }
+UpdateUser  = { role?: enum(Role), isActive?: bool }        // target != self, step-up required
 Pagination  = { page: int ≥ 1, size: int 1..50 }
 Path params = uuid only
 ```
 
-## 3. Response examples
+Healthcare schemas are defined with the endpoints in [healthcare/13](healthcare/13-api-data-model.md).
+
+## 4. Response examples
 
 ```jsonc
-// GET /api/cases/:id as Team (assigned)
-{
-  "id": "4f1c…",
-  "status": "IN_REVIEW",
-  "fullName": "Aria Testperson",
-  "dateOfBirth": "1990-04-12",
-  "phone": "••• ••• •• 47",
-  "address": { "city": "Springfield", "country": "US" },
-  "nationalId": "•••• 4417",
-  "documents": [{ "id": "9b2e…", "name": "id-scan.pdf", "sizeBytes": 182034, "scanStatus": "CLEAN" }],
-  "allowedActions": ["reveal", "transition:INFO_REQUESTED", "transition:APPROVED", "transition:REJECTED", "download"]
-}
+// GET /api/me → 200
+{ "id": "7a1d…", "role": "CLINICIAN", "displayName": "Clinician One", "idleTimeoutSeconds": 900 }
 
-// POST /api/cases/:id/reveal → 200
-{ "field": "nationalId", "value": "AB-1234-4417" }   // Cache-Control: no-store
-
-// GET /api/documents/:id/download-url → 200
+// GET /api/documents/:id/download-url → 200   (healthcare endpoint, shown for the URL shape)
 { "url": "https://storage…?X-Amz-Expires=60…", "expiresInSeconds": 60 }
 ```
 
-## 4. Status state machine
+## 5. State machines
 
-```mermaid
-stateDiagram-v2
-  [*] --> DRAFT
-  DRAFT --> SUBMITTED: Customer (owner) · ≥1 document
-  SUBMITTED --> IN_REVIEW: Team (assignee)
-  IN_REVIEW --> INFO_REQUESTED: Team · message required
-  INFO_REQUESTED --> IN_REVIEW: Customer · response provided
-  IN_REVIEW --> APPROVED: Team · reason
-  IN_REVIEW --> REJECTED: Team · reason
-  APPROVED --> CLOSED: Admin
-  REJECTED --> CLOSED: Admin
-  CLOSED --> IN_REVIEW: Admin · reopen reason
-```
+The Week 1 case state machine is retired. Current state machines (appointment, intake) are in [healthcare/13 §2](healthcare/13-api-data-model.md). Implement each as a **pure function** over a transition table in `src/server/policy/transitions.ts`, with unit tests for every allowed and every disallowed pair. Wrong role → 403; right role, wrong status → 409.
 
-| From | To | Allowed role | Condition |
-|---|---|---|---|
-| DRAFT | SUBMITTED | Customer (owner) | Required fields valid, ≥ 1 document |
-| SUBMITTED | IN_REVIEW | Team (assignee) | Case is assigned |
-| IN_REVIEW | INFO_REQUESTED | Team (assignee) | Message to customer required |
-| INFO_REQUESTED | IN_REVIEW | Customer (owner) | Response or new document |
-| IN_REVIEW | APPROVED / REJECTED | Team (assignee) | Decision reason required |
-| APPROVED / REJECTED | CLOSED | Admin | — |
-| CLOSED | IN_REVIEW | Admin | Reopen reason (audited) |
-
-Implement as a **pure function** over a transition table (`src/server/policy/transitions.ts`) with unit tests for every allowed **and** every disallowed pair. Wrong role → 403; right role, wrong status → 409.
-
-## 5. Data model
+## 6. Platform data model
 
 ```prisma
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique            // PII, lower-cased
-  passwordHash String                      // Secret (Argon2id)
-  role         Role                        // CUSTOMER | TEAM | ADMIN
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  lastLoginAt  DateTime?
+  id                 String   @id @default(uuid())
+  email              String   @unique            // PII, lower-cased
+  passwordHash       String                      // Secret (Argon2id)
+  role               Role                        // PATIENT | FRONT_DESK | CLINICIAN | ADMIN | PRIVACY_OFFICER
+  displayName        String
+  isActive           Boolean  @default(true)
+  mfaSecretEnc       String?                     // Secret, field-encrypted
+  mfaEnabledAt       DateTime?
+  recoveryCodeHashes String[]
+  createdAt          DateTime @default(now())
+  lastLoginAt        DateTime?
 }
 
 model Session {
-  id        String   @id @default(uuid())
-  userId    String
-  tokenHash String   @unique               // SHA-256(token)
-  expiresAt DateTime
-  lastSeenAt DateTime
-  ip        String?
-  userAgent String?
-}
-
-model Case {
-  id              String   @id @default(uuid())
-  ownerId         String
-  assignedToId    String?
-  status          Status   @default(DRAFT)
-  fullName        String                   // PII
-  dateOfBirth     DateTime                 // PII
-  phone           String                   // PII
-  address         Json                     // PII
-  nationalIdEnc   String                   // Sensitive: v1:iv:ct:tag
-  nationalIdLast4 String
-  reason          String                   // PII (free text)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-}
-
-model CaseNote       { id String @id @default(uuid()) caseId String authorId String body String createdAt DateTime @default(now()) }
-model StatusChange   { id String @id @default(uuid()) caseId String from Status to Status actorId String reason String? createdAt DateTime @default(now()) }
-model BreakGlassGrant{ id String @id @default(uuid()) caseId String adminId String reason String expiresAt DateTime createdAt DateTime @default(now()) }
-
-model Document {
-  id                    String   @id @default(uuid())
-  caseId                String
-  uploaderId            String
-  storageKey            String   @unique  // cases/{caseId}/{uuid}
-  mimeType              String
-  sizeBytes             Int
-  sha256                String
-  originalNameSanitised String
-  scanStatus            ScanStatus @default(PENDING)
-  createdAt             DateTime @default(now())
-}
-
-model AuditEvent {                          // append-only
-  id           String   @id @default(uuid())
-  at           DateTime @default(now())
-  actorId      String?
-  actorRole    Role?
-  action       AuditAction
-  resourceType String
-  resourceId   String?
-  outcome      Outcome                     // ALLOW | DENY
-  reason       String?
-  ip           String?
-  requestId    String
+  id             String   @id @default(uuid())
+  userId         String
+  tokenHash      String   @unique                // SHA-256(token)
+  expiresAt      DateTime
+  lastSeenAt     DateTime
+  mfaCompletedAt DateTime?
+  stepUpAt       DateTime?
+  ip             String?
+  userAgent      String?
 }
 ```
+
+`AuditEvent` (hash-chained) and all healthcare models are in [healthcare/13 §3](healthcare/13-api-data-model.md). Retired models: `Case`, `CaseNote`, `StatusChange` (case), `BreakGlassGrant`, `Document` (replaced by `ClinicalDocument`).

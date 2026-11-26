@@ -7,6 +7,7 @@ import {
   hashToken,
   invalidateAllSessions,
   invalidateSessionByTokenHash,
+  isWorkforceRole,
 } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma";
 import { AppError, UnauthenticatedError } from "@/server/http/errors";
@@ -49,7 +50,14 @@ export async function login(
   }
 
   await invalidateAllSessions(user.id);
-  const { token } = await createSession({ userId: user.id, ip: meta.ip, userAgent: meta.userAgent });
+  // Patients may use the app without MFA; workforce must complete /api/auth/mfa/challenge.
+  const mfaCompletedAt = isWorkforceRole(user.role) ? null : new Date();
+  const { token } = await createSession({
+    userId: user.id,
+    ip: meta.ip,
+    userAgent: meta.userAgent,
+    mfaCompletedAt,
+  });
 
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
@@ -79,11 +87,11 @@ export async function register(body: RegisterInput, meta: ReqMeta): Promise<void
       const existing = await tx.user.findUnique({ where: { email: body.email } });
       if (existing) return;
       const user = await tx.user.create({
-        data: { email: body.email, passwordHash, role: "CUSTOMER" },
+        data: { email: body.email, passwordHash, role: "PATIENT" },
       });
       await write(tx, {
         actorId: user.id,
-        actorRole: "CUSTOMER",
+        actorRole: "PATIENT",
         action: "USER_REGISTERED",
         resourceType: "user",
         resourceId: user.id,

@@ -1,7 +1,7 @@
 import "server-only";
 
 /** Roles (docs/10 §5 `Role`). */
-export const ROLES = ["CUSTOMER", "TEAM", "ADMIN"] as const;
+export const ROLES = ["PATIENT", "FRONT_DESK", "CLINICIAN", "ADMIN", "PRIVACY_OFFICER"] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Case statuses (docs/10 §4). */
@@ -53,4 +53,8 @@ export interface PolicyCase {
 /** Request-scoped context computed server-side. */
 export interface PolicyCtx {
   activeBreakGlass: boolean;
+  /** ISO expiry when an active grant exists (admin case detail banner). */
+  breakGlassExpiresAt?: string;
+  /** Grant reason when an active grant exists (admin case detail banner). */
+  breakGlassReason?: string;
 }

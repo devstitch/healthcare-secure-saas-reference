@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "note": "Placeholder retention periods — client decision. Synthetic environments only.",
+  "records": {
+    "patient": {
+      "retainDays": 2555,
+      "basis": "lastVisit",
+      "action": "delete"
+    },
+    "intakeForm": {
+      "retainDays": 2555,
+      "basis": "createdAt",
+      "action": "delete"
+    },
+    "clinicalNote": {
+      "retainDays": 2555,
+      "basis": "createdAt",
+      "action": "delete"
+    },
+    "clinicalDocument": {
+      "retainDays": 2555,
+      "basis": "createdAt",
+      "action": "delete"
+    },
+    "appointment": {
+      "retainDays": 2555,
+      "basis": "createdAt",
+      "action": "delete"
+    },
+    "auditEvent": {
+      "retainDays": 2190,
+      "basis": "createdAt",
+      "action": "review"
+    },
+    "vendorDisclosure": {
+      "retainDays": 2190,
+      "basis": "createdAt",
+      "action": "review"
+    }
+  }
+}

@@ -35,7 +35,13 @@ export class MemoryRateLimitStore implements RateLimitStore {
   }
 }
 
-export type RateLimitName = "login" | "register" | "reveal" | "downloadUrl" | "default";
+export type RateLimitName =
+  | "login"
+  | "register"
+  | "reveal"
+  | "downloadUrl"
+  | "default"
+  | "mfaChallenge";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -97,6 +103,11 @@ export function checkDefaultRateLimit(userId: string): void {
   enforce(`default:user:${userId}`, 300, MINUTE);
 }
 
+/** MFA challenge: 5 attempts / 10 min per user (6th → 429). */
+export function checkMfaChallengeRateLimit(userId: string): void {
+  enforce(`mfaChallenge:user:${userId}`, 5, 10 * MINUTE);
+}
+
 export function applyNamedRateLimit(
   name: RateLimitName,
   ctx: { ip: string; email?: string; userId?: string },
@@ -120,6 +131,10 @@ export function applyNamedRateLimit(
       if (!ctx.userId) throw new RateLimitedError(60);
       checkDefaultRateLimit(ctx.userId);
       return;
+    case "mfaChallenge":
+      if (!ctx.userId) throw new RateLimitedError(60);
+      checkMfaChallengeRateLimit(ctx.userId);
+      return;
     default: {
       const _exhaustive: never = name;
       void _exhaustive;
@@ -128,5 +143,7 @@ export function applyNamedRateLimit(
 }
 
 export function isRateLimitName(value: string): value is RateLimitName {
-  return ["login", "register", "reveal", "downloadUrl", "default"].includes(value);
+  return ["login", "register", "reveal", "downloadUrl", "default", "mfaChallenge"].includes(
+    value,
+  );
 }

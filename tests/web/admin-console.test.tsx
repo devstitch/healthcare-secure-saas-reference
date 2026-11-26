@@ -107,7 +107,10 @@ describe("H13 admin console", () => {
     renderAdmin(<AdminUsersPanel />);
     expect(await screen.findByTestId("admin-users-panel")).toBeInTheDocument();
     const selfRow = screen.getByTestId("user-row-self");
-    expect(within(selfRow).getByTestId("role-select-self")).toBeDisabled();
+    // Own role is read-only text — no select so the admin cannot reassign themselves.
+    const selfRole = within(selfRow).getByTestId("role-select-self");
+    expect(selfRole.tagName).not.toBe("SELECT");
+    expect(within(selfRow).queryByRole("combobox")).not.toBeInTheDocument();
     expect(within(selfRow).getByTestId("deactivate-self")).toBeDisabled();
   });
 

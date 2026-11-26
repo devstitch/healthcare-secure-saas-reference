@@ -13,8 +13,7 @@ export default async function AdminUsersPage() {
   const initialItems = await listUsersForAdmin(user, { requestId: "page" });
 
   return (
-    <main className="space-y-4">
-      <h1 className="text-2xl font-semibold">Users</h1>
+    <main>
       <AdminUsersPanel initialItems={initialItems} />
     </main>
   );

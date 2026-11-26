@@ -78,8 +78,19 @@ jobs:
       SF_MIGRATOR_PASSWORD: test-migrator
       DATABASE_URL: postgresql://sf_app:test-app@127.0.0.1:5433/secureflow_test
       DATABASE_MIGRATOR_URL: postgresql://sf_migrator:test-migrator@127.0.0.1:5433/secureflow_test
-      FIELD_ENCRYPTION_KEY: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
+      FIELD_ENCRYPTION_KEYRING: '{"v1":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="}'
       FIELD_ENCRYPTION_KEY_VERSION: v1
+      MFA_ISSUER: SecureFlow-CI
+      MFA_SECRET_KEY_VERSION: v1
+      STAFF_IDLE_TIMEOUT_MIN: "15"
+      PATIENT_IDLE_TIMEOUT_MIN: "30"
+      AUDIT_SEARCH_HMAC_KEY: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
+      RETENTION_POLICY_PATH: config/retention-policy.json
+      VENDOR_AI_ENABLED: "false"
+      VENDOR_AI_ADAPTER: mock
+      VENDOR_AI_BASE_URL: ""
+      VENDOR_AI_API_KEY: ""
+      VENDOR_AI_BAA_REFERENCE: ""
       S3_ENDPOINT: http://127.0.0.1:9002
       S3_BUCKET: secureflow-documents-test
       S3_ACCESS_KEY_ID: test-access-key
@@ -154,8 +165,20 @@ jobs:
       - name: Unit + integration
         run: npm test
 
+      - name: Web component tests
+        run: npm run test:web
+
       - name: Security attack suite
         run: npm run test:security
+
+      - name: Healthcare security suite
+        run: npm run test:security:healthcare
+
+      - name: Vendor-call static check
+        run: npm run check:vendor-calls
+
+      - name: Audit chain verify
+        run: npm run audit:verify
 
       - name: Workflow pin checks
         run: node scripts/check-workflow-pins.mjs

@@ -13,7 +13,8 @@ test("H14-T5 Playwright: after a full journey, localStorage and sessionStorage a
   await expect(page.getByRole("heading", { name: "My cases" })).toBeVisible();
   await page.goto("/cases/new");
   await page.goto("/cases");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
 
   const local = await page.evaluate(() => Object.keys(localStorage));

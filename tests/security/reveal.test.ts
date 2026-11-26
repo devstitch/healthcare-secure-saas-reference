@@ -1,46 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { POST as revealPost } from "@/app/api/cases/[id]/reveal/route";
+import { POST as revealInsurance } from "@/app/api/patients/[id]/reveal-insurance/route";
 import { callRoute } from "../helpers/call-route";
-import {
-  ORIGIN,
-  auditEventsFor,
-  loginAs,
-  makeCase,
-  setupSecurityFixtures,
-} from "./helpers/fixtures";
+import { ORIGIN, auditEventsFor, loginAs, makePatient, setupSecurityFixtures } from "./helpers/fixtures";
 
+/** AC-22 re-pointed from the case national-ID reveal to the insurance member ID (docs/07, FH-01). */
 const fx = setupSecurityFixtures();
-const NID = "AB-1234-4417";
+const MEMBER = "INS-REVEAL-77441";
 
 describe("AC reveal", () => {
-  it("AC-22 reveal without reason → 400; with reason → value + FIELD_REVEALED", async () => {
-    const c = await makeCase(fx.prisma, fx.users.customerA.id, {
-      assignedToId: fx.users.teamT1.id,
-      status: "IN_REVIEW",
-      nationalId: NID,
-    });
-    const { cookie } = await loginAs(fx.users.teamT1.email);
+  it("AC-22 reveal without reason → 400; with reason → value + INSURANCE_REVEALED with reason, no value", async () => {
+    const p = await makePatient(fx.prisma, { insuranceMemberId: MEMBER });
+    const { cookie } = await loginAs(fx.users.frontDesk.email);
+    const call = (body: unknown) =>
+      callRoute(revealInsurance, {
+        method: "POST",
+        url: `http://localhost:3000/api/patients/${p.id}/reveal-insurance`,
+        headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+        params: { id: p.id },
+        body: JSON.stringify(body),
+      });
 
-    const missing = await callRoute(revealPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/reveal`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ field: "nationalId" }),
-    });
+    const missing = await call({});
     expect(missing.status).toBe(400);
+    expect(await auditEventsFor(fx.prisma, { action: "INSURANCE_REVEALED", patientId: p.id })).toHaveLength(0);
 
-    const ok = await callRoute(revealPost, {
-      method: "POST",
-      url: `http://localhost:3000/api/cases/${c.id}/reveal`,
-      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-      params: { id: c.id },
-      body: JSON.stringify({ field: "nationalId", reason: "Need to verify identity" }),
-    });
+    const ok = await call({ reason: "Verify coverage for today's visit" });
     expect(ok.status).toBe(200);
-    expect((await ok.json()).value).toBe(NID);
-    const events = await auditEventsFor(fx.prisma, { action: "FIELD_REVEALED" });
-    expect(events[0]?.reason).toContain("Need to verify identity");
-    expect(events[0]?.reason).not.toContain(NID);
+    expect((await ok.json()).insuranceMemberId).toBe(MEMBER);
+    const events = await auditEventsFor(fx.prisma, { action: "INSURANCE_REVEALED", patientId: p.id });
+    expect(events).toHaveLength(1);
+    expect(events[0]!.reason).toContain("Verify coverage for today's visit");
+    expect(events[0]!.reason).not.toContain(MEMBER);
   });
 });

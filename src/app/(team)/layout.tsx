@@ -4,6 +4,6 @@ import { AppShell } from "@/components/layout/AppShell";
 
 export default async function TeamLayout({ children }: { children: ReactNode }) {
   const user = await getSessionUser();
-  requireRole(user, ["TEAM"]);
+  requireRole(user, ["CLINICIAN"]);
   return <AppShell>{children}</AppShell>;
 }

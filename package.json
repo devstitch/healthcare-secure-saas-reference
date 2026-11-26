@@ -26,7 +26,16 @@
     "docker:down": "docker compose down",
     "docker:test:up": "docker compose -f docker-compose.test.yml up -d --wait db minio && docker compose -f docker-compose.test.yml up minio-init",
     "docker:test:down": "docker compose -f docker-compose.test.yml down -v",
-    "job:retention": "npx tsx scripts/retention.ts"
+    "job:retention": "npx tsx --conditions=react-server scripts/retention.ts",
+    "job:reencrypt": "npx tsx --conditions=react-server scripts/reencrypt.ts",
+    "job:document-integrity": "npx tsx --conditions=react-server scripts/document-integrity.ts",
+    "job:alerts": "npx tsx --conditions=react-server scripts/alerts.ts",
+    "audit:verify": "npx tsx --conditions=react-server scripts/audit-verify.ts",
+    "audit:anchor": "npx tsx --conditions=react-server scripts/audit-anchor.ts",
+    "audit:backfill": "npx tsx --conditions=react-server scripts/audit-backfill-chain.ts",
+    "restore:verify": "npx tsx --conditions=react-server scripts/restore-verify.ts",
+    "check:vendor-calls": "node scripts/check-vendor-calls.mjs",
+    "test:security:healthcare": "vitest run --project security tests/security/healthcare"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.888.0",
@@ -40,6 +49,7 @@
     "clsx": "^2.1.1",
     "lucide-react": "^1.73.0",
     "next": "^15.5.29",
+    "otpauth": "^9.6.0",
     "pino": "^9.14.0",
     "react": "19.1.0",
     "react-dom": "19.1.0",
@@ -79,7 +89,7 @@
     "vitest": "^3.2.4"
   },
   "prisma": {
-    "seed": "npx tsx prisma/seed.ts"
+    "seed": "npx tsx --conditions=react-server prisma/seed.ts"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
