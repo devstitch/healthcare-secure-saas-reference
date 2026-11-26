@@ -161,6 +161,7 @@ describe("H4 auth forms", () => {
           return jsonResponse(200, {
             id: "u1",
             email: "team.t1@example.test",
+            displayName: "Clinician One",
             role: "CLINICIAN",
           });
         }
@@ -216,6 +217,7 @@ describe("H4 auth forms", () => {
           return jsonResponse(200, {
             id: "u1",
             email: "a@example.test",
+            displayName: "Patient A",
             role: "PATIENT",
           });
         }

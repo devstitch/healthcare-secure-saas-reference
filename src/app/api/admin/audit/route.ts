@@ -7,7 +7,7 @@ import * as adminService from "@/server/services/admin.service";
 export const runtime = "nodejs";
 
 export const GET = withApi(
-  { auth: true, query: AuditQuery, rateLimit: "default", route: "/api/admin/audit" },
+  { auth: ["ADMIN"], query: AuditQuery, rateLimit: "default", route: "/api/admin/audit" },
   async ({ user, query, requestId, request }) =>
     json(200, await adminService.listAudit(user!, query, { requestId, ip: clientIp(request) })),
 );

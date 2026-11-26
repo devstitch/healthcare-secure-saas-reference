@@ -33,7 +33,7 @@ export function AuthShell({
   footer,
   banner,
   panelTitle = "SecureFlow",
-  panelBody = "SecureFlow is the safest place for regulated client onboarding and document intake. Get started today.",
+  panelBody = "SecureFlow is the safest place for regulated patient intake. Access to patient information is monitored.",
   panelImage = "sign_in",
 }: AuthShellProps) {
   const panelSrc =

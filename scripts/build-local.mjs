@@ -27,6 +27,12 @@ const overrides = {
   MFA_ISSUER: "SecureFlow",
   MFA_SECRET_KEY_VERSION: "v1",
   AUDIT_SEARCH_HMAC_KEY: "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg=",
+  // Prod rejects .env.example placeholders; keep AI off for local builds.
+  VENDOR_AI_ENABLED: "false",
+  VENDOR_AI_ADAPTER: "mock",
+  VENDOR_AI_API_KEY: "local-build-vendor-ai-key",
+  VENDOR_AI_BAA_REFERENCE: "",
+  VENDOR_AI_BASE_URL: "",
 };
 
 const child = spawn("npx", ["next", "build"], {

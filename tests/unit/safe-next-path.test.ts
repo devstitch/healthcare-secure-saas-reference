@@ -10,6 +10,7 @@ describe("safeNextPath (F-21)", () => {
     expect(safeNextPath("/mfa")).toBe("/mfa");
     expect(safeNextPath("/admin/users")).toBe("/admin/users");
     expect(safeNextPath("/admin/audit")).toBe("/admin/audit");
+    expect(safeNextPath("/admin/care-team")).toBe("/admin/care-team");
     expect(safeNextPath("/care/patients/4f1c0000-0000-4000-8000-000000000001")).toBe(
       "/care/patients/4f1c0000-0000-4000-8000-000000000001",
     );

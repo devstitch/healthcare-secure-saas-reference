@@ -1,3 +1,4 @@
+import type { StepUpInput } from "@/shared/schemas";
 import { apiRequest } from "./client";
 
 export type MfaEnrollResponse = {
@@ -20,5 +21,12 @@ export function challengeMfa(code: string) {
   return apiRequest<{ ok: true }>("/api/auth/mfa/challenge", {
     method: "POST",
     json: { code },
+  });
+}
+
+export function stepUp(input: StepUpInput) {
+  return apiRequest<{ ok: true }>("/api/auth/step-up", {
+    method: "POST",
+    json: input,
   });
 }

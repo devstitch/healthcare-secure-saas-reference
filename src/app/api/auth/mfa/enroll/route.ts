@@ -6,7 +6,7 @@ import * as mfaService from "@/server/services/mfa.service";
 export const runtime = "nodejs";
 
 export const POST = withApi(
-  { auth: true, rateLimit: "default", route: "/api/auth/mfa/enroll" },
+  { auth: true, rateLimit: "mfaChallenge", route: "/api/auth/mfa/enroll" },
   async ({ user, requestId, request }) => {
     const out = await mfaService.enrollMfa(user!, {
       requestId,

@@ -43,6 +43,19 @@ export function middleware(request: NextRequest) {
     response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
 
+  // H30 / HC-23 — PHI workspace pages must not be bfcache'd or shared-cached.
+  const path = request.nextUrl.pathname;
+  if (
+    path.startsWith("/portal") ||
+    path.startsWith("/desk") ||
+    path.startsWith("/care") ||
+    path.startsWith("/privacy") ||
+    path.startsWith("/admin") ||
+    path.startsWith("/mfa")
+  ) {
+    response.headers.set("Cache-Control", "no-store");
+  }
+
   return response;
 }
 

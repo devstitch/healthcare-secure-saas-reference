@@ -6,13 +6,18 @@ import { ForbiddenError, NotFoundError } from "@/server/http/errors";
 import type { SessionUser } from "@/server/http/with-api";
 import type { PrivacyAuditQueryInput } from "@/shared/schemas";
 
+/** Patient-facing labels (H20 / HF-6) — no internal action codes in the UI. */
 const FRIENDLY: Record<string, string> = {
-  PHI_VIEWED: "Viewed record",
-  PHI_LISTED: "Saw on a list",
-  INSURANCE_REVEALED: "Insurance revealed",
-  DOCUMENT_VIEWED: "Viewed document",
-  DOCUMENT_DOWNLOADED: "Downloaded document",
-  EMERGENCY_ACCESS_STARTED: "Emergency access started",
+  PHI_VIEWED: "Viewed your chart",
+  PHI_LISTED: "Saw you on a list",
+  INSURANCE_REVEALED: "Revealed insurance details",
+  DOCUMENT_VIEWED: "Viewed a document",
+  DOCUMENT_DOWNLOADED: "Downloaded a document",
+  DOCUMENT_UPLOADED: "Uploaded a document",
+  DOCUMENT_SHARED: "Shared a document with you",
+  EMERGENCY_ACCESS_STARTED: "Started emergency access",
+  INTAKE_SUBMITTED: "Submitted intake (you)",
+  ACCESS_REPORT_VIEWED: "Opened this access report",
 };
 
 export async function listPrivacyAudit(

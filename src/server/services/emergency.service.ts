@@ -154,6 +154,9 @@ export async function reviewEmergency(
   }
   const grant = await prisma.emergencyAccessGrant.findUnique({ where: { id } });
   if (!grant) throw new NotFoundError();
+  if (body.outcome === "INAPPROPRIATE" && (!body.notes || body.notes.trim().length < 1)) {
+    throw new ValidationFailedError([{ path: "notes", issue: "required" }]);
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.emergencyAccessGrant.update({

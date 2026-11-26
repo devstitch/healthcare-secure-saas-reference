@@ -5,6 +5,22 @@ import { SEED_PASSWORD, WORKFORCE_SEED_EMAILS } from "./seed-users";
 /** Same origin the server is started with (playwright.config.ts → APP_ORIGIN = baseURL). */
 const APP_ORIGIN = new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000").origin;
 
+/** TOTP secrets captured during workforce MFA enrol (for step-up in H30). */
+const totpSecretsByEmail = new Map<string, string>();
+
+function totpCodeForEmail(email: string): string {
+  const secret = totpSecretsByEmail.get(email);
+  if (!secret) {
+    throw new Error(`No cached TOTP secret for ${email} — loginAs first`);
+  }
+  return new OTPAuth.TOTP({
+    algorithm: "SHA1",
+    digits: 6,
+    period: 30,
+    secret: OTPAuth.Secret.fromBase32(secret),
+  }).generate();
+}
+
 /**
  * One simulated client address per login (F-05). The e2e server trusts X-Forwarded-For
  * (playwright.config.ts), so each test login uses its own rate-limit bucket. TEST-NET-2 range.
@@ -15,9 +31,13 @@ function nextClientIp(): string {
   return `198.51.100.${(clientSeq % 254) + 1}`;
 }
 
-function totpFromOtpauthUri(otpauthUri: string): string {
+function secretFromOtpauthUri(otpauthUri: string): string {
   const secret = new URL(otpauthUri).searchParams.get("secret");
   if (!secret) throw new Error("enroll response missing secret in otpauthUri");
+  return secret;
+}
+
+function totpFromSecret(secret: string): string {
   return new OTPAuth.TOTP({
     algorithm: "SHA1",
     digits: 6,
@@ -27,10 +47,10 @@ function totpFromOtpauthUri(otpauthUri: string): string {
 }
 
 /**
- * FH-17: workforce sessions are MFA-incomplete after login. Enrol + verify (or challenge)
+ * FH-17: workforce sessions are MFA-incomplete after login. Enrol + verify
  * via API so subsequent page navigations pass getSessionUser().
  */
-async function completeWorkforceMfa(page: Page): Promise<void> {
+async function completeWorkforceMfa(page: Page, email: string): Promise<void> {
   const me = await page.request.get("/api/me", {
     headers: { Origin: APP_ORIGIN, "X-Forwarded-For": nextClientIp() },
   });
@@ -47,7 +67,9 @@ async function completeWorkforceMfa(page: Page): Promise<void> {
     throw new Error(`MFA enroll failed: ${enroll.status()} ${await enroll.text()}`);
   }
   const enrolled = (await enroll.json()) as { otpauthUri: string };
-  const code = totpFromOtpauthUri(enrolled.otpauthUri);
+  const secret = secretFromOtpauthUri(enrolled.otpauthUri);
+  totpSecretsByEmail.set(email, secret);
+  const code = totpFromSecret(secret);
 
   const verify = await page.request.post("/api/auth/mfa/verify", {
     data: { code },
@@ -84,7 +106,7 @@ export async function loginAs(
 
   if (res.ok()) {
     if (WORKFORCE_SEED_EMAILS.has(email)) {
-      await completeWorkforceMfa(page);
+      await completeWorkforceMfa(page, email);
     }
     await page.goto("/");
     await page.waitForURL((url) => !url.pathname.startsWith("/login") && !url.pathname.startsWith("/mfa"), {
@@ -101,7 +123,7 @@ export async function loginAs(
   try {
     if (WORKFORCE_SEED_EMAILS.has(email)) {
       await page.waitForURL(/\/mfa(?:\/|$)/, { timeout: 45_000 });
-      await completeWorkforceMfa(page);
+      await completeWorkforceMfa(page, email);
       await page.goto("/");
     }
     await page.waitForURL((url) => !url.pathname.startsWith("/login") && !url.pathname.startsWith("/mfa"), {
@@ -117,6 +139,39 @@ export async function loginAs(
     throw new Error(
       `Login did not leave /login for ${email}${alertText ? `: ${alertText}` : ""} (api=${res.status()})`,
     );
+  }
+}
+
+/**
+ * Complete step-up via UI dialog (H30 / HC-11). Requires prior loginAs for this email.
+ */
+export async function completeStepUpDialog(
+  page: Page,
+  email: string,
+  password: string = SEED_PASSWORD,
+): Promise<void> {
+  const dialog = page.getByTestId("step-up-dialog");
+  await expect(dialog).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId("step-up-password").fill(password);
+  await page.getByTestId("step-up-code").fill(totpCodeForEmail(email));
+  await page.getByTestId("step-up-submit").click();
+  await expect(dialog).toHaveCount(0, { timeout: 15_000 });
+}
+
+/**
+ * API step-up for the current session (when UI dialog is not needed).
+ */
+export async function stepUpApi(
+  page: Page,
+  email: string,
+  password: string = SEED_PASSWORD,
+): Promise<void> {
+  const res = await page.request.post("/api/auth/step-up", {
+    data: { password, code: totpCodeForEmail(email) },
+    headers: { Origin: APP_ORIGIN, "X-Forwarded-For": nextClientIp() },
+  });
+  if (!res.ok()) {
+    throw new Error(`step-up failed: ${res.status()} ${await res.text()}`);
   }
 }
 

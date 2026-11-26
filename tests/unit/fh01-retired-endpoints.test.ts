@@ -19,6 +19,13 @@ describe("FH-01 retired Week 1 case endpoints stay gone", () => {
     }
   });
 
+  it("FH-01-T1b client endpoints omit retired /api/cases and break-glass", () => {
+    const src = fs.readFileSync(path.join(root, "src/client/api/endpoints.ts"), "utf8");
+    expect(src).not.toMatch(/\/api\/cases/);
+    expect(src).not.toMatch(/\/api\/admin\/break-glass/);
+    expect(src).not.toMatch(/\/api\/admin\/cases/);
+  });
+
   it("FH-01-T2 the download-url route has no fallback to Week 1 case documents", () => {
     const src = fs.readFileSync(path.join(root, "src/app/api/documents/[id]/download-url/route.ts"), "utf8");
     expect(src).not.toMatch(/services\/documents\.service/);

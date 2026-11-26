@@ -40,7 +40,7 @@ function mintRecoveryCodes(): string[] {
 /** Enrol MFA for the signed-in user. Returns otpauth URI + recovery codes once. */
 export async function enrollMfa(
   user: SessionUser,
-  meta: ReqMeta,
+  _meta: ReqMeta,
 ): Promise<{ otpauthUri: string; recoveryCodes: string[] }> {
   const secret = new OTPAuth.Secret({ size: 20 });
   const secretBase32 = secret.base32;

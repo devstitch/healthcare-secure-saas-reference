@@ -149,14 +149,19 @@ describe("J8 authentication & sessions", () => {
     expect(wrongBody.error.code).toBe("UNAUTHENTICATED");
   });
 
-  it("J8-T6 GET /api/me without cookie → 401; with cookie → {id,email,role} only", async () => {
+  it("J8-T6 GET /api/me without cookie → 401; with cookie → identity fields only", async () => {
     const unauth = await callRoute(meGet);
     expect(unauth.status).toBe(401);
 
     const email = "me@j8.example.test";
     const password = "CorrectHorseBattery!";
     await prisma.user.create({
-      data: { email, passwordHash: await hashPassword(password), role: "PATIENT" },
+      data: {
+        email,
+        passwordHash: await hashPassword(password),
+        role: "PATIENT",
+        displayName: "Me Patient",
+      },
     });
     const login = await callRoute(loginPost, {
       method: "POST",
@@ -170,6 +175,7 @@ describe("J8 authentication & sessions", () => {
     expect(me.status).toBe(200);
     const body = await me.json();
     expect(Object.keys(body).sort()).toEqual([
+      "displayName",
       "email",
       "id",
       "idleTimeoutSeconds",
@@ -177,6 +183,7 @@ describe("J8 authentication & sessions", () => {
       "role",
     ]);
     expect(body.email).toBe(email);
+    expect(body.displayName).toBe("Me Patient");
     expect(body.role).toBe("PATIENT");
   });
 

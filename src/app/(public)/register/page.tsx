@@ -16,19 +16,19 @@ export default async function RegisterPage() {
 
   return (
     <AuthShell
-      title="Create account"
-      description="Please enter your details to get started."
+      title="Create patient account"
+      description="Register to open your care portal — appointments, intake, and shared documents."
       panelImage="sign_up"
       panelTitle="SecureFlow"
-      panelBody="SecureFlow is the safest place for regulated client onboarding and document intake. Register as a customer and submit your first case today."
+      panelBody="Register as a patient to manage your own record. Workforce accounts are provisioned by clinic administrators."
       footer={
         <p>
-          Already a member?{" "}
+          Already registered?{" "}
           <Link
             className="font-semibold text-[var(--sf-blue,#0c5ffc)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue,#0c5ffc)]"
             href="/login"
           >
-            Log in
+            Sign in
           </Link>
         </p>
       }

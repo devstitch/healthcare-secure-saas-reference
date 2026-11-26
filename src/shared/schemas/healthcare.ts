@@ -240,7 +240,16 @@ export const EmergencyReview = z
     outcome: z.enum(["APPROPRIATE", "INAPPROPRIATE", "NEEDS_FOLLOW_UP"]),
     notes: trimmed(1, 2000).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.outcome === "INAPPROPRIATE" && !v.notes) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "notes_required",
+        path: ["notes"],
+      });
+    }
+  });
 export type EmergencyReviewInput = z.infer<typeof EmergencyReview>;
 
 export const PrivacyAuditQuery = z

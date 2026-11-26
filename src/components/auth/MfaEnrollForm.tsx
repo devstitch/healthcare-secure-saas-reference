@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ApiError, getMe } from "@/client/api";
+import { ApiError, getMe, sessionFromMe } from "@/client/api";
 import { enrollMfa, verifyMfaEnrollment } from "@/client/api/mfa";
 import { homeForRole } from "@/client/session";
 import { publishSessionEstablished } from "@/client/session-sync";
+import { MfaQrCode } from "@/components/auth/MfaQrCode";
 import { authFieldClassName, authFormErrorClassName } from "@/components/auth/auth-styles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,17 +25,20 @@ type Step = "loading" | "setup" | "recovery" | "done";
 export function MfaEnrollForm() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("loading");
+  const [otpauthUri, setOtpauthUri] = useState<string | null>(null);
   const [manualKey, setManualKey] = useState<string | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [savedConfirm, setSavedConfirm] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const startEnroll = useCallback(async () => {
     setError(null);
     try {
       const out = await enrollMfa();
+      setOtpauthUri(out.otpauthUri);
       setManualKey(secretFromOtpauth(out.otpauthUri));
       setRecoveryCodes(out.recoveryCodes);
       setStep("setup");
@@ -48,10 +52,21 @@ export function MfaEnrollForm() {
     void startEnroll();
   }, [startEnroll]);
 
+  async function copyManualKey() {
+    if (!manualKey) return;
+    try {
+      await navigator.clipboard.writeText(manualKey);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("Could not copy key");
+    }
+  }
+
   async function onVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    const trimmed = code.trim();
+    const trimmed = code.trim().replace(/\s+/g, "");
     if (trimmed.length < 6) {
       setError("Enter the 6-digit code from your authenticator app");
       return;
@@ -60,6 +75,8 @@ export function MfaEnrollForm() {
     try {
       await verifyMfaEnrollment(trimmed);
       setCode("");
+      setOtpauthUri(null);
+      setManualKey(null);
       setStep("recovery");
     } catch {
       setCode("");
@@ -77,9 +94,10 @@ export function MfaEnrollForm() {
     // Clear recovery codes from component state before leaving (H17-T3).
     setRecoveryCodes([]);
     setManualKey(null);
+    setOtpauthUri(null);
     setStep("done");
     const me = await getMe({ handleUnauthorized: false });
-    publishSessionEstablished({ id: me.id, role: me.role, email: me.email });
+    publishSessionEstablished(sessionFromMe(me));
     router.push(homeForRole(me.role));
     router.refresh();
   }
@@ -134,17 +152,36 @@ export function MfaEnrollForm() {
           {error}
         </p>
       ) : null}
-      <div className="space-y-2">
+      <div className="space-y-3">
         <p className="text-sm text-[var(--sf-ink,#171b26)]">
-          Add this key in your authenticator app, then enter the 6-digit code.
+          Scan this QR with your authenticator app, or enter the key manually.
         </p>
+        {otpauthUri ? (
+          <div className="flex justify-center">
+            <MfaQrCode otpauthUri={otpauthUri} />
+          </div>
+        ) : null}
         {manualKey ? (
-          <p
-            className="break-all rounded-xl border border-[var(--sf-border,#e5e7eb)] bg-slate-50 px-3 py-2 font-mono text-sm"
-            data-testid="mfa-manual-key"
-          >
-            {manualKey}
-          </p>
+          <div className="space-y-2">
+            <Label className="text-[0.8125rem] font-medium">Manual key</Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <p
+                className="min-w-0 flex-1 break-all rounded-xl border border-[var(--sf-border,#e5e7eb)] bg-slate-50 px-3 py-2 font-mono text-sm"
+                data-testid="mfa-manual-key"
+              >
+                {manualKey}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0"
+                onClick={() => void copyManualKey()}
+                data-testid="mfa-copy-key"
+              >
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+          </div>
         ) : null}
       </div>
       <div className="space-y-2">
@@ -157,6 +194,13 @@ export function MfaEnrollForm() {
           autoComplete="one-time-code"
           value={code}
           onChange={(e) => setCode(e.target.value)}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData("text").replace(/\s+/g, "");
+            if (text) {
+              e.preventDefault();
+              setCode(text);
+            }
+          }}
           className={authFieldClassName(Boolean(error))}
           placeholder="000000"
           data-testid="mfa-enroll-code"

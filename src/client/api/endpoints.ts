@@ -1,47 +1,43 @@
 import type {
-  AssignInput,
   AuditQueryInput,
-  BreakGlassInput,
-  CreateCaseInput,
   LoginInput,
-  NoteBodyInput,
-  PaginationInput,
   RegisterInput,
-  RevealInput,
-  TransitionInput,
-  UpdateCaseInput,
   UpdateUserInput,
 } from "@/shared/schemas";
-import type {
-  AdminCaseView,
-  AuditEventView,
-  CustomerCaseView,
-  DocumentMeta,
-  TeamCaseView,
-  UserView,
-} from "@/shared/types/dto";
+import type { AuditEventView, UserView } from "@/shared/types/dto";
 import { apiRequest } from "./client";
 
 export type MeResponse = {
   id: string;
   email: string;
+  displayName: string;
   role: "PATIENT" | "FRONT_DESK" | "CLINICIAN" | "ADMIN" | "PRIVACY_OFFICER";
   idleTimeoutSeconds?: number;
   mfaCompleted?: boolean;
 };
 
-export type CaseView = CustomerCaseView | TeamCaseView | AdminCaseView;
+/** Map /api/me → client session (H16 chrome + H17 idle). */
+export function sessionFromMe(me: MeResponse): {
+  id: string;
+  role: MeResponse["role"];
+  displayName: string;
+  email?: string;
+  idleTimeoutSeconds?: number;
+} {
+  return {
+    id: me.id,
+    role: me.role,
+    displayName: me.displayName || me.email.split("@")[0] || "User",
+    email: me.email,
+    idleTimeoutSeconds: me.idleTimeoutSeconds,
+  };
+}
 
 export type Paginated<T> = {
   items: T[];
   page: number;
   size: number;
   total: number;
-};
-
-export type RevealResponse = {
-  field: RevealInput["field"];
-  value: string | Record<string, string>;
 };
 
 export type DownloadUrlResponse = {
@@ -89,66 +85,72 @@ export function getMe(options?: { handleUnauthorized?: boolean }) {
   });
 }
 
-// —— Cases ——
-export function listCases(pagination: PaginationInput = { page: 1, size: 20 }) {
-  return apiRequest<Paginated<CaseView>>(
-    `/api/cases${qs({ page: pagination.page, size: pagination.size })}`,
-  );
-}
-
-export function createCase(input: CreateCaseInput) {
-  return apiRequest<CaseView>("/api/cases", { method: "POST", json: input });
-}
-
-export function getCase(id: string) {
-  return apiRequest<CaseView>(`/api/cases/${id}`);
-}
-
-export function updateCase(id: string, input: UpdateCaseInput) {
-  return apiRequest<CaseView>(`/api/cases/${id}`, { method: "PATCH", json: input });
-}
-
-export function transitionCase(id: string, input: TransitionInput) {
-  return apiRequest<CaseView>(`/api/cases/${id}/transitions`, { method: "POST", json: input });
-}
-
-/** Sensitive — never put the result in the query cache (use mutation gcTime: 0). */
-export function revealCase(id: string, input: RevealInput) {
-  return apiRequest<RevealResponse>(`/api/cases/${id}/reveal`, { method: "POST", json: input });
-}
-
-export function addCaseNote(id: string, input: NoteBodyInput) {
-  return apiRequest<{ id: string }>(`/api/cases/${id}/notes`, { method: "POST", json: input });
-}
-
-export function listCaseDocuments(id: string) {
-  return apiRequest<{ items: DocumentMeta[] }>(`/api/cases/${id}/documents`);
-}
-
-export function uploadCaseDocument(id: string, file: Blob, filename: string) {
-  const body = new FormData();
-  body.append("file", file, filename);
-  return apiRequest<DocumentMeta>(`/api/cases/${id}/documents`, { method: "POST", body });
-}
-
+/** Healthcare + platform document download (not Week 1 cases). */
 export function getDocumentDownloadUrl(documentId: string) {
   return apiRequest<DownloadUrlResponse>(`/api/documents/${documentId}/download-url`);
 }
 
 // —— Admin ——
-export function assignCase(id: string, input: AssignInput) {
-  return apiRequest<CaseView>(`/api/admin/cases/${id}/assign`, { method: "POST", json: input });
+export function listUsers() {
+  return apiRequest<{ items: UserView[] }>("/api/admin/users");
 }
 
-export function startBreakGlass(input: BreakGlassInput) {
-  return apiRequest<{ expiresAt: string }>("/api/admin/break-glass", {
+export function resetUserMfa(userId: string) {
+  return apiRequest<{ ok: boolean }>(`/api/admin/users/${userId}/mfa-reset`, {
     method: "POST",
-    json: input,
   });
 }
 
-export function listUsers() {
-  return apiRequest<{ items: UserView[] }>("/api/admin/users");
+export type AdminPatientRef = {
+  id: string;
+  mrn: string;
+  legalName: string;
+  legalHold?: boolean;
+};
+
+export type CareTeamAssignment = {
+  id: string;
+  staffUserId: string;
+  staffDisplayName: string;
+  relation: string;
+  active: boolean;
+  startsAt: string;
+  endsAt: string | null;
+};
+
+export function listAdminCareTeam(patientId: string) {
+  return apiRequest<{ patient: AdminPatientRef; assignments: CareTeamAssignment[] }>(
+    `/api/admin/care-team?patientId=${encodeURIComponent(patientId)}`,
+  );
+}
+
+export function assignAdminCareTeam(input: {
+  patientId: string;
+  staffUserId: string;
+  relation: string;
+  endsAt?: string;
+}) {
+  return apiRequest<{
+    id: string;
+    patientId: string;
+    staffUserId: string;
+    relation: string;
+    endsAt: string | null;
+    active: boolean;
+  }>("/api/admin/care-team", { method: "POST", json: input });
+}
+
+export function removeAdminCareTeam(assignmentId: string) {
+  return apiRequest<{ ok: boolean }>(`/api/admin/care-team/${assignmentId}`, {
+    method: "DELETE",
+  });
+}
+
+export function setPatientLegalHold(patientId: string, input: { hold: boolean; reason: string }) {
+  return apiRequest<{ id: string; legalHold: boolean }>(
+    `/api/admin/patients/${patientId}/legal-hold`,
+    { method: "POST", json: input },
+  );
 }
 
 export function updateUser(id: string, input: UpdateUserInput) {
@@ -174,24 +176,13 @@ export function getHealth() {
   return apiRequest<{ status: string }>("/api/health");
 }
 
-/** All endpoint fns — used by H3-T7 storage spy. */
+/** Platform endpoint fns — used by H3-T7 storage spy (Week 1 case clients removed). */
 export const endpointFns = {
   register,
   login,
   logout,
   getMe,
-  listCases,
-  createCase,
-  getCase,
-  updateCase,
-  transitionCase,
-  revealCase,
-  addCaseNote,
-  listCaseDocuments,
-  uploadCaseDocument,
   getDocumentDownloadUrl,
-  assignCase,
-  startBreakGlass,
   listUsers,
   updateUser,
   listAudit,

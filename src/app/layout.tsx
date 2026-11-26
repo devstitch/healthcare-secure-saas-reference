@@ -38,7 +38,7 @@ const mono = localFont({
 
 export const metadata = {
   title: "SecureFlow",
-  description: "Secure client onboarding and document intake portal",
+  description: "Secure healthcare patient intake portal",
   icons: {
     icon: [{ url: "/nav_ico.ico", type: "image/x-icon" }],
     shortcut: "/nav_ico.ico",
@@ -51,7 +51,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // Resolve the session on the server so the client never has to probe /api/me on load
   // (no 401 noise on public pages). Only the /api/me fields cross into the client.
   const user = await getOptionalSessionUser();
-  const initialSession = user ? { id: user.id, role: user.role, email: user.email } : null;
+  const initialSession = user
+    ? { id: user.id, role: user.role, displayName: user.displayName, email: user.email }
+    : null;
 
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>

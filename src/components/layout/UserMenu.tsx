@@ -4,7 +4,7 @@ import { LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { AuthTransitionOverlay } from "@/components/auth/AuthTransitionOverlay";
-import { homeForRole } from "@/client/session";
+import { homeForRole, roleBadgeLabel } from "@/client/session";
 import { navItemsForRole } from "@/components/layout/nav-items";
 import { useSession } from "@/components/providers/SessionProvider";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -17,25 +17,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
-function initialsFromEmail(email: string | undefined): string {
-  if (!email) return "?";
-  const local = email.split("@")[0] ?? email;
-  const parts = local.split(/[._-]+/).filter(Boolean);
+function initialsFromDisplayName(name: string | undefined): string {
+  if (!name?.trim()) return "?";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
     return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
   }
-  return local.slice(0, 2).toUpperCase();
-}
-
-/** Display label from email local-part — no displayName field in the contract. */
-function labelFromEmail(email: string | undefined): string {
-  if (!email) return "Account";
-  const local = email.split("@")[0] ?? email;
-  return local
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  return name.trim().slice(0, 2).toUpperCase();
 }
 
 export function UserMenu() {
@@ -60,14 +48,14 @@ export function UserMenu() {
   if (status !== "authenticated" || !user) return null;
 
   const items = navItemsForRole(user.role);
-  const displayName = labelFromEmail(user.email);
+  const displayName = user.displayName || "Account";
   const dashboardHref = homeForRole(user.role);
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label="Account menu">
         <Avatar>
-          <AvatarFallback>{initialsFromEmail(user.email)}</AvatarFallback>
+          <AvatarFallback>{initialsFromDisplayName(displayName)}</AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64 p-0">
@@ -75,22 +63,20 @@ export function UserMenu() {
           <div className="flex items-center gap-3">
             <Avatar className="h-10 w-10">
               <AvatarFallback className="text-[0.8125rem]">
-                {initialsFromEmail(user.email)}
+                {initialsFromDisplayName(displayName)}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-[var(--sf-ink)]">{displayName}</p>
-              <p className="truncate text-xs text-[var(--sf-muted)]" title={user.email}>
-                {user.email}
-              </p>
             </div>
           </div>
 
           <div
             className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--sf-surface)] px-2.5 py-1 text-[0.6875rem] font-medium uppercase tracking-wide text-[var(--sf-ink)] [font-family:var(--font-home-mono),ui-monospace,monospace]"
+            data-testid="role-badge"
           >
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
-            {user.role}
+            {roleBadgeLabel(user.role)}
           </div>
         </div>
 

@@ -11,7 +11,7 @@ const ALLOWED_ROOTS = new Set([
   "mfa",
 ]);
 /** Admin subpaths still allowed after Week 1 cases/break-glass retirement (FH-21). */
-const ALLOWED_ADMIN_SEGMENTS = new Set(["users", "audit"]);
+const ALLOWED_ADMIN_SEGMENTS = new Set(["users", "audit", "care-team"]);
 const SEGMENT = /^[A-Za-z0-9-]+$/;
 
 function isAllowedNextPath(pathOnly: string): boolean {

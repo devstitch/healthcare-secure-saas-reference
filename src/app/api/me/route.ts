@@ -10,6 +10,7 @@ export const GET = withApi(
     return json(200, {
       id: user!.id,
       email: user!.email,
+      displayName: user!.displayName,
       role: user!.role,
       idleTimeoutSeconds: Math.floor(idleTimeoutMsForRole(user!.role) / 1000),
       mfaCompleted: Boolean(user!.mfaCompletedAt),

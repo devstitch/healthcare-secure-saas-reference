@@ -4,7 +4,7 @@ import { DocList, DocSection, LegalDocShell } from "@/components/home/LegalDocSh
 export const metadata: Metadata = {
   title: "Privacy Policy · SecureFlow",
   description:
-    "How SecureFlow handles personal data in this secure-engineering reference: classification, masking, encryption, retention, and access.",
+    "How SecureFlow handles PHI in this secure-engineering reference: classification, masking, encryption, retention, and access.",
 };
 
 export default function PrivacyPolicyPage() {
@@ -12,14 +12,15 @@ export default function PrivacyPolicyPage() {
     <LegalDocShell
       eyebrow="Security & legal"
       title="Privacy Policy"
-      description="SecureFlow is a DevStitch secure-engineering reference for client onboarding and document intake. This page describes how personal data is classified and handled in the reference implementation — not a production SaaS privacy notice for a live product."
+      description="SecureFlow is a DevStitch secure-engineering reference for regulated patient intake. This page describes how personal and health data is classified and handled in the reference implementation — not a production SaaS privacy notice for a live product."
     >
       <DocSection title="1. Scope">
         <p>
           This policy covers data processed by the SecureFlow reference application: account
-          credentials, case intake fields, uploaded documents, session metadata, and append-only
-          audit events. Synthetic seed data (Faker) is used for demos; do not load real personal
-          data into local or shared environments.
+          credentials, patient demographics, appointments, intake forms, clinical notes, uploaded
+          documents, session metadata, and append-only audit events. Synthetic seed data (Faker)
+          is used for demos; do not load real personal or health data into local or shared
+          environments.
         </p>
       </DocSection>
 
@@ -27,10 +28,10 @@ export default function PrivacyPolicyPage() {
         <DocList
           items={[
             "Account: email and Argon2id password hash (never returned to the client).",
-            "Case PII: full name, date of birth, phone, address, and free-text reason.",
-            "Sensitive: national ID encrypted at rest (AES-256-GCM); only last-4 stored in clear for masked views.",
+            "Demographics: legal name, date of birth, phone, address, and insurance identifiers (masked by role).",
+            "Clinical: intake answers, notes, and documents — visible only to patients (own) and care-team clinicians.",
             "Documents: private object storage with sanitised filenames; downloads use short-lived signed URLs.",
-            "Operational: role, session idle/absolute timers, and audit events (who did what, without PII payloads).",
+            "Operational: role, MFA state, care-team membership, emergency grants, and audit events (who did what, without PHI payloads).",
           ]}
         />
       </DocSection>
@@ -38,11 +39,11 @@ export default function PrivacyPolicyPage() {
       <DocSection title="3. How data is protected">
         <DocList
           items={[
-            "Classification drives handling — public, internal, PII, sensitive, and secret each have explicit rules.",
-            "Authorization runs only on the server via policy (can(), scoped lists, role DTOs). The browser is never trusted.",
-            "TEAM views mask phone and national ID by default; reveal requires a reason, is rate-limited, and is audited.",
+            "Classification drives handling — public, internal, PII/PHI, sensitive, and secret each have explicit rules.",
+            "Authorization runs only on the server via policy (canHealth(), care team, emergency). The browser is never trusted.",
+            "Front desk, admin, and privacy never receive clinical content; insurance reveal requires a reason and re-masks.",
             "Sessions use HttpOnly cookies (sf_session); tokens are never stored in localStorage or sessionStorage.",
-            "Logs redact passwords, tokens, cookies, PII, national IDs, and signed URLs.",
+            "Every PHI read is audited before data returns. Logs redact passwords, tokens, cookies, PHI, and signed URLs.",
           ]}
         />
       </DocSection>
@@ -50,10 +51,12 @@ export default function PrivacyPolicyPage() {
       <DocSection title="4. Who can access what">
         <DocList
           items={[
-            "CUSTOMER: own cases only.",
-            "TEAM: assigned cases with masked sensitive fields unless an audited reveal is granted.",
-            "ADMIN: user management, assignment, case oversight, and the append-only audit viewer.",
-            "DevStitch / operators: production access must follow the client–DevStitch–vendor responsibility matrix; this reference does not grant production privileges by itself.",
+            "PATIENT: own record, appointments, intake, and shared documents only.",
+            "FRONT_DESK: search, register, schedule, and demographics — no clinical chart content.",
+            "CLINICIAN: care-team patients (or time-boxed emergency access); audited PHI reads.",
+            "ADMIN: users, care team, legal hold, MFA reset — never clinical data.",
+            "PRIVACY_OFFICER: audit explorer, access reports, emergency review — never clinical content.",
+            "DevStitch / operators: production access must follow the responsibility matrix; this reference does not grant production privileges by itself.",
           ]}
         />
       </DocSection>
@@ -61,7 +64,7 @@ export default function PrivacyPolicyPage() {
       <DocSection title="5. Retention (reference defaults)">
         <p>
           Demo retention values are documented for learning and may be confirmed per deployment:
-          closed-case PII and documents after a short post-close window; audit events longer;
+          inactive patient records and documents after a documented window; audit events longer;
           sessions until expiry plus cleanup; application logs briefly. Deletion must cover database
           rows and storage objects together.
         </p>
@@ -71,7 +74,7 @@ export default function PrivacyPolicyPage() {
         <p>
           A production operator would need processes for access, correction, and deletion requests.
           In this reference, account deactivation and session invalidation are enforced on the
-          server; there is no public self-service export portal beyond role-scoped DTOs.
+          server; patients can view an access report of who opened their record.
         </p>
       </DocSection>
 

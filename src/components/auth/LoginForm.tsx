@@ -59,7 +59,13 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       await login(parsed.data);
       try {
         const me = await getMe({ handleUnauthorized: false });
-        publishSessionEstablished({ id: me.id, role: me.role, email: me.email });
+        publishSessionEstablished({
+          id: me.id,
+          role: me.role,
+          displayName: me.displayName,
+          email: me.email,
+          idleTimeoutSeconds: me.idleTimeoutSeconds,
+        });
         setPassword("");
         setEmail("");
         const dest = safeNextPath(nextPath) ?? homeForRole(me.role);

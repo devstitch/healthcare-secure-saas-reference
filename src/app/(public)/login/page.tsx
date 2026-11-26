@@ -9,6 +9,7 @@ import {
   resolveSessionFromToken,
   SESSION_COOKIE,
 } from "@/server/auth/session";
+import { loginWarningBanner } from "@/client/config";
 import { safeNextPath } from "@/shared/security/safe-next-path";
 
 export default async function LoginPage({
@@ -31,7 +32,7 @@ export default async function LoginPage({
   return (
     <AuthShell
       title="Sign in"
-      description="Please enter your details to access your workspace."
+      description="Patients use the portal. Staff use their role workspace after MFA."
       panelImage="sign_in"
       panelTitle="SecureFlow"
       panelBody="SecureFlow is the safest place for regulated patient intake. Access to patient information is monitored."
@@ -42,7 +43,7 @@ export default async function LoginPage({
             role="note"
             data-testid="login-authorised-use-banner"
           >
-            Authorised use only. Access to patient information is monitored.
+            {loginWarningBanner()}
           </p>
           {params.expired === "1" ? (
             <p
@@ -56,12 +57,12 @@ export default async function LoginPage({
       }
       footer={
         <p>
-          Don&apos;t have an account?{" "}
+          Need a patient account?{" "}
           <Link
             className="font-semibold text-[var(--sf-blue,#0c5ffc)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue,#0c5ffc)]"
             href="/register"
           >
-            Sign Up
+            Register
           </Link>
         </p>
       }

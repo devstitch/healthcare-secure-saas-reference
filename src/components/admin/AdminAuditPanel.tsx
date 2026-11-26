@@ -20,9 +20,13 @@ import { cn } from "@/lib/utils";
 import { AuditActionEnum } from "@/shared/schemas";
 import type { AuditQueryInput } from "@/shared/schemas";
 import type { AuditEventView } from "@/shared/types/dto";
+import {
+  ADMIN_SECURITY_AUDIT_ACTIONS,
+  isAdminSecurityAuditAction,
+} from "@/lib/admin-security-audit";
 
 const PAGE_SIZE = 6;
-const ACTIONS = AuditActionEnum.options;
+const ALL_ACTIONS = AuditActionEnum.options;
 
 type Filters = {
   action: string;
@@ -78,13 +82,27 @@ function shortId(id: string): string {
 
 export function AdminAuditPanel({
   initialData,
+  /** When true, only security events — no PHI access (H28). */
+  securityOnly = false,
 }: {
   initialData?: Paginated<AuditEventView>;
+  securityOnly?: boolean;
 }) {
+  const ACTIONS = securityOnly
+    ? (ADMIN_SECURITY_AUDIT_ACTIONS as readonly string[])
+    : ALL_ACTIONS;
+
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState<Filters>(emptyFilters);
   const [applied, setApplied] = useState<Filters>(emptyFilters);
-  const [data, setData] = useState<Paginated<AuditEventView> | null>(initialData ?? null);
+  const [data, setData] = useState<Paginated<AuditEventView> | null>(() => {
+    if (!initialData) return null;
+    if (!securityOnly) return initialData;
+    return {
+      ...initialData,
+      items: initialData.items.filter((i) => isAdminSecurityAuditAction(i.action)),
+    };
+  });
   const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<ApiError | null>(null);
   const seededRef = useRef(Boolean(initialData));
@@ -94,14 +112,21 @@ export function AdminAuditPanel({
     setError(null);
     try {
       const res = await listAudit(buildAuditQuery(page, applied));
-      setData(res);
+      if (securityOnly) {
+        setData({
+          ...res,
+          items: res.items.filter((i) => isAdminSecurityAuditAction(i.action)),
+        });
+      } else {
+        setData(res);
+      }
     } catch (err: unknown) {
       if (err instanceof ApiError) setError(err);
       else setError(new ApiError(500, "INTERNAL", "Something went wrong", "unknown"));
     } finally {
       setLoading(false);
     }
-  }, [applied, page]);
+  }, [applied, page, securityOnly]);
 
   useEffect(() => {
     if (seededRef.current) {
@@ -169,11 +194,12 @@ export function AdminAuditPanel({
             </span>
           </div>
           <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] font-semibold tracking-tight text-[var(--sf-ink)] [font-family:var(--font-home-display),system-ui,sans-serif]">
-            Audit log
+            {securityOnly ? "Security events" : "Audit log"}
           </h1>
           <p className="text-sm leading-relaxed text-[var(--sf-muted)] sm:text-base">
-            Review security-relevant events across cases, users, and break-glass sessions. Denied
-            access and break-glass rows are emphasized for faster triage.
+            {securityOnly
+              ? "Logins, MFA, role changes, and access administration. PHI access events are for the privacy officer — they are not shown here."
+              : "Review security-relevant events across users and access administration. Denied access rows are emphasized for faster triage."}
           </p>
         </div>
       </section>

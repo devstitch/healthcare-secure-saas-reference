@@ -9,7 +9,7 @@ import { resetRateLimits } from "@/server/http/rate-limit";
 import { runRetention } from "../../scripts/retention";
 import { callRoute } from "../helpers/call-route";
 import { applyTestEnv } from "../helpers/test-env";
-import { ORIGIN, ensureUser, loginAs } from "../helpers/auth";
+import { ORIGIN, ensureUser, loginAs, markSessionStepUp } from "../helpers/auth";
 import { execFileSync } from "node:child_process";
 import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
@@ -136,7 +136,8 @@ describe("J14 workflow, admin, retention, RLS", () => {
 
   it("J14-T8 ADMIN PATCH own role → 403 + ACCESS_DENIED (AC-09)", async () => {
     const before = (await prisma.user.findUniqueOrThrow({ where: { id: adminX.id } })).role;
-    const { cookie } = await loginAs(adminX.email);
+    const { cookie, token } = await loginAs(adminX.email);
+    await markSessionStepUp(token);
     const res = await callRoute(usersPatch, {
       method: "PATCH",
       url: `http://localhost:3000/api/admin/users/${adminX.id}`,
@@ -153,7 +154,8 @@ describe("J14 workflow, admin, retention, RLS", () => {
 
   it("J14-T9 role change invalidates the target's sessions", async () => {
     const { token } = await createSession({ userId: teamT1.id });
-    const { cookie } = await loginAs(adminX.email);
+    const { cookie, token: adminToken } = await loginAs(adminX.email);
+    await markSessionStepUp(adminToken);
     const res = await callRoute(usersPatch, {
       method: "PATCH",
       url: `http://localhost:3000/api/admin/users/${teamT1.id}`,
@@ -179,7 +181,8 @@ describe("J14 workflow, admin, retention, RLS", () => {
   });
 
   it("J14-T18 (FH-02) admin user list holds workforce accounts only; patient accounts are 404 to admin", async () => {
-    const { cookie } = await loginAs(adminX.email);
+    const { cookie, token } = await loginAs(adminX.email);
+    await markSessionStepUp(token);
     const res = await callRoute(usersGet, { headers: { cookie } });
     expect(res.status).toBe(200);
     const { items: list } = (await res.json()) as { items: Array<{ id: string; email: string; role: string }> };

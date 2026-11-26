@@ -41,7 +41,8 @@ export type RateLimitName =
   | "reveal"
   | "downloadUrl"
   | "default"
-  | "mfaChallenge";
+  | "mfaChallenge"
+  | "aiSummary";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -103,9 +104,14 @@ export function checkDefaultRateLimit(userId: string): void {
   enforce(`default:user:${userId}`, 300, MINUTE);
 }
 
-/** MFA challenge: 5 attempts / 10 min per user (6th → 429). */
+/** MFA challenge / verify / step-up / enroll: 5 attempts / 10 min per user (6th → 429). */
 export function checkMfaChallengeRateLimit(userId: string): void {
   enforce(`mfaChallenge:user:${userId}`, 5, 10 * MINUTE);
+}
+
+/** Vendor AI summarise: 10 / hour per user (cost abuse bound). */
+export function checkAiSummaryRateLimit(userId: string): void {
+  enforce(`aiSummary:user:${userId}`, 10, HOUR);
 }
 
 export function applyNamedRateLimit(
@@ -135,6 +141,10 @@ export function applyNamedRateLimit(
       if (!ctx.userId) throw new RateLimitedError(60);
       checkMfaChallengeRateLimit(ctx.userId);
       return;
+    case "aiSummary":
+      if (!ctx.userId) throw new RateLimitedError(60);
+      checkAiSummaryRateLimit(ctx.userId);
+      return;
     default: {
       const _exhaustive: never = name;
       void _exhaustive;
@@ -143,7 +153,13 @@ export function applyNamedRateLimit(
 }
 
 export function isRateLimitName(value: string): value is RateLimitName {
-  return ["login", "register", "reveal", "downloadUrl", "default", "mfaChallenge"].includes(
-    value,
-  );
+  return [
+    "login",
+    "register",
+    "reveal",
+    "downloadUrl",
+    "default",
+    "mfaChallenge",
+    "aiSummary",
+  ].includes(value);
 }

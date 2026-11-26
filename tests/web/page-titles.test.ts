@@ -1,32 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { CASE_PAGE_TITLES, pageTitle } from "@/lib/page-title";
+import { HEALTHCARE_PAGE_TITLES, pageTitle } from "@/lib/page-title";
 
-/** Fixtures that must never appear in document.title (H6-T4). */
-const PII_FIXTURES = [
+/** Seeded fixtures that must never appear in document.title (H16-T3 / HC-25). */
+const PHI_FIXTURES = [
   "Ada Lovelace",
-  "customer.a@example.test",
-  "1234567890123",
-  "case-B-1-owner-name",
+  "PHI-CANARY-NAME",
+  "patient.a@example.test",
+  "MRN-TEST-000001",
+  "MRN-CANARY-000001",
+  "1990-01-15",
 ];
 
-describe("H6 page titles", () => {
-  it("H6-T4 document.title on case pages contains no name/email/ID (assert against fixtures)", () => {
+describe("H16 page titles", () => {
+  it("H16-T3 (HC-25) document.title for every screen contains no seeded name, DOB or MRN", () => {
     const titles = [
-      CASE_PAGE_TITLES.list,
-      CASE_PAGE_TITLES.detail,
-      CASE_PAGE_TITLES.review,
-      pageTitle("Case review"),
+      ...Object.values(HEALTHCARE_PAGE_TITLES),
+      pageTitle("Patient chart"),
+      pageTitle("Intake review"),
+      pageTitle("Patient"),
     ];
 
-    expect(CASE_PAGE_TITLES.detail).toBe("Case review · SecureFlow");
+    expect(HEALTHCARE_PAGE_TITLES.chart).toBe("Patient chart · SecureFlow");
+    expect(HEALTHCARE_PAGE_TITLES.portal).toBe("My care · SecureFlow");
 
     for (const title of titles) {
-      for (const pii of PII_FIXTURES) {
-        expect(title.toLowerCase()).not.toContain(pii.toLowerCase());
+      for (const phi of PHI_FIXTURES) {
+        expect(title.toLowerCase()).not.toContain(phi.toLowerCase());
       }
-      // No raw email shape / long digit runs in titles we ship.
       expect(title).not.toMatch(/@/);
-      expect(title).not.toMatch(/\d{6,}/);
+      expect(title).not.toMatch(/MRN/i);
+      expect(title).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     }
   });
 });

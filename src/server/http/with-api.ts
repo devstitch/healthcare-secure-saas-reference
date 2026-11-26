@@ -24,6 +24,8 @@ import { isWorkforceRole, STEP_UP_TTL_MS } from "@/server/auth/session";
 export type SessionUser = {
   id: string;
   email: string;
+  /** Non-email label for UI chrome (docs/10 §4). Never put PHI in page titles. */
+  displayName: string;
   role: "PATIENT" | "FRONT_DESK" | "CLINICIAN" | "ADMIN" | "PRIVACY_OFFICER";
   isActive: boolean;
   mfaCompletedAt?: Date | null;
@@ -202,7 +204,8 @@ export function withApi<
         rateName === "reveal" ||
         rateName === "downloadUrl" ||
         rateName === "default" ||
-        rateName === "mfaChallenge"
+        rateName === "mfaChallenge" ||
+        rateName === "aiSummary"
       ) {
         applyNamedRateLimit(rateName, { ip, userId: user?.id ?? "anonymous" });
       }

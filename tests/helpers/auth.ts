@@ -94,3 +94,11 @@ export async function sessionFor(
   const { token } = await createSession({ userId, mfaCompletedAt });
   return { token, cookie: cookieHeader(token) };
 }
+
+/** Mark session step-up fresh (H17 / HC-11) so stepUp:true routes can proceed in tests. */
+export async function markSessionStepUp(token: string): Promise<void> {
+  await prisma.session.update({
+    where: { tokenHash: hashToken(token) },
+    data: { stepUpAt: new Date() },
+  });
+}

@@ -66,7 +66,7 @@ export function LandingFooter() {
           </div>
 
           <p className={cn(landing.muted, "mt-4 text-sm leading-relaxed")}>
-            Secure client onboarding and document intake — roles, sessions, masking, and audit
+            Secure patient intake for clinics — roles, MFA, care-team scope, masking, and audit
             enforced on the server.
           </p>
 
@@ -111,7 +111,7 @@ export function LandingFooter() {
           "mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--sf-border)] pt-5 text-[0.6875rem] text-[var(--sf-muted)]",
         )}
       >
-        <p>SecureFlow reference · intake without leaks</p>
+        <p>SecureFlow reference · PHI without leaks</p>
         <p>© {new Date().getFullYear()} DevStitch</p>
       </div>
     </footer>

@@ -13,29 +13,29 @@ const NODES = [
   {
     step: "01",
     icon: LayoutDashboard,
-    title: "Cases & role UI",
-    body: "Customer, team, and admin workspaces share one Next.js app — each page reads through server queries and allowedActions.",
+    title: "Role workspaces",
+    body: "Patient, front desk, clinician, admin, and privacy share one Next.js app — each page reads through server queries and allowedActions.",
     tag: "UX clarity",
   },
   {
     step: "02",
     icon: ShieldCheck,
     title: "Auth & policy",
-    body: "HTTP-only session cookies. Authorization via can() — owner, assignee, and role never come from the request body.",
+    body: "HTTP-only sessions. Authorization via canHealth() — care team, emergency, and role never come from the request body.",
     tag: "Secure access",
   },
   {
     step: "03",
     icon: KeyRound,
-    title: "Masking & reveal",
-    body: "Phone and national ID stay masked for TEAM. Reveal needs a reason, writes audit, and leaves the DOM on hide.",
+    title: "Minimum necessary",
+    body: "Role DTOs hide clinical content from front desk, admin, and privacy. Insurance reveal needs a reason and re-masks.",
     tag: "Zero exposure",
   },
   {
     step: "04",
     icon: Database,
     title: "Postgres & Prisma",
-    body: "Case lifecycle, encrypted national ID at rest (AES-256-GCM), and transactional state change + audit together.",
+    body: "Patients, appointments, intakes, and documents with field encryption and transactional state change + audit together.",
     tag: "Reliable data",
   },
   {
@@ -48,8 +48,8 @@ const NODES = [
   {
     step: "06",
     icon: ScrollText,
-    title: "Audit & break-glass",
-    body: "Append-only audit log for admins. Break-glass is time-boxed, reasoned, and flagged in the viewer.",
+    title: "Audit & emergency",
+    body: "Every PHI read is audited before data returns. Clinician emergency access is time-boxed and reviewed by the privacy officer.",
     tag: "Ops visibility",
   },
 ] as const;
@@ -69,8 +69,8 @@ export function LandingArchitecture() {
             How SecureFlow keeps intake closed.
           </h2>
           <p className={cn(landing.muted, "mt-3 text-base leading-relaxed")}>
-            One application, three roles, server-enforced boundaries — from the case form to
-            document download.
+            One application, five roles, server-enforced boundaries — from patient portal to
+            privacy audit explorer.
           </p>
         </div>
 

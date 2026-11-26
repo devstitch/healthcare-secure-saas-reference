@@ -103,7 +103,8 @@ export type BreakGlassInput = z.infer<typeof BreakGlass>;
 
 export const UpdateUser = z
   .object({
-    role: z.enum(["PATIENT", "FRONT_DESK", "CLINICIAN", "ADMIN", "PRIVACY_OFFICER"]).optional(),
+    // Workforce roles only (FH-02) — admin never assigns PATIENT via this API.
+    role: z.enum(["FRONT_DESK", "CLINICIAN", "ADMIN", "PRIVACY_OFFICER"]).optional(),
     isActive: z.boolean().optional(),
   })
   .strict();
