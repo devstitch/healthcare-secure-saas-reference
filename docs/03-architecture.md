@@ -75,49 +75,57 @@ secureflow/
 ├── src/
 │   ├── middleware.ts                 # request ID, security headers, CSP nonce (no DB, no authz)
 │   ├── app/
-│   │   ├── (public)/login, register
-│   │   ├── (customer)/cases/...      # Server Components → src/server/queries
-│   │   ├── (team)/review/...
+│   │   ├── (public)/login, register, mfa
+│   │   ├── (patient)/portal/...      # Server Components → src/server/queries
+│   │   ├── (frontdesk)/desk/...
+│   │   ├── (clinician)/care/...
 │   │   ├── (admin)/admin/...
+│   │   ├── (privacy)/privacy/...
 │   │   └── api/                      # Route Handlers — the only mutation entry points
-│   │       ├── auth/{register,login,logout}/route.ts
-│   │       ├── me/route.ts
-│   │       ├── cases/route.ts, cases/[id]/route.ts
-│   │       ├── cases/[id]/{transitions,reveal,notes,documents}/route.ts
-│   │       ├── documents/[id]/download-url/route.ts
-│   │       ├── admin/{users,users/[id],cases/[id]/assign,break-glass,audit}/route.ts
+│   │       ├── auth/{register,login,logout,step-up}/route.ts, auth/mfa/{enroll,verify,challenge}/route.ts
+│   │       ├── me/route.ts, me/patient/route.ts, me/access-report/route.ts
+│   │       ├── patients/...          # see docs/healthcare/13
+│   │       ├── appointments/..., intakes/..., notes/..., documents/..., ai-summaries/...
+│   │       ├── emergency-access/route.ts
+│   │       ├── privacy/...           # audit, access reports, emergency review, verify
+│   │       ├── admin/{users,users/[id],care-team,patients/[id]/legal-hold}/...
 │   │       └── health/route.ts
 │   ├── server/                       # import "server-only" in every file
 │   │   ├── config/env.ts             # Zod-validated env; the only process.env reader
 │   │   ├── http/with-api.ts          # pipeline wrapper for every Route Handler
 │   │   ├── http/errors.ts            # AppError types + error contract
 │   │   ├── http/rate-limit.ts        # named limiters
-│   │   ├── auth/                     # password.ts, session.ts, get-session-user.ts
-│   │   ├── policy/                   # can.ts, transitions.ts, authorize.ts
-│   │   ├── crypto/field-crypto.ts
-│   │   ├── audit/                    # actions.ts (closed enum), audit.ts
+│   │   ├── auth/                     # password.ts, session.ts, mfa.ts, step-up.ts, get-session-user.ts
+│   │   ├── policy/                   # can.ts, healthcare.ts, healthcare-context.ts, transitions.ts, authorize.ts
+│   │   ├── crypto/field-crypto.ts    # AES-256-GCM with keyring and AAD
+│   │   ├── audit/                    # actions.ts (closed enum), audit.ts (hash chain), disclosures.ts
 │   │   ├── logging/logger.ts
-│   │   ├── db/prisma.ts              # client + withUserContext() for RLS
+│   │   ├── db/prisma.ts              # client + withUserContext()
 │   │   ├── storage/                  # s3.ts, file-inspector.ts, scanner.ts
-│   │   ├── services/                 # cases, documents, admin, break-glass (rules + authz)
+│   │   ├── vendors/                  # gateway.ts + adapters — the only outbound path for PHI
+│   │   ├── services/                 # patients, appointments, intakes, documents, notes, emergency, admin
 │   │   ├── repos/                    # DB access only
-│   │   ├── dto/                      # role views + allowedActions
-│   │   └── queries/                  # read functions for Server Components (return DTOs)
+│   │   ├── dto/                      # role views + allowedActions (dto/healthcare/* per role)
+│   │   └── queries/                  # read functions for Server Components (return DTOs, write audit)
 │   ├── shared/
 │   │   ├── schemas/                  # Zod schemas (safe for client and server)
-│   │   └── types/                    # role DTO types (no Prisma leakage)
+│   │   └── types/                    # DTO types shared by server and UI (no runtime code)
+│   ├── lib/                          # framework-neutral helpers safe on both sides (formatting, masking display); no secrets, no server-only imports
 │   ├── client/                       # browser API client, error mapping, hooks
 │   ├── components/                   # UI components (no server imports)
-│   ├── lib/                          # small UI helpers (e.g. cn); no server imports
-│   └── mocks/                        # MSW handlers for unit/web only (not the live app)
+│   └── mocks/                        # MSW handlers for component tests and local UI work; never imported by production code
 ├── prisma/                           # schema.prisma, migrations, seed.ts
-├── tests/{unit,integration,security,web,e2e}/
-├── scripts/check-bundle.mjs
+├── config/retention-policy.json
+├── tests/
+│   ├── unit/ · integration/          # server logic and Route Handlers
+│   ├── security/                     # AC-01..AC-22, healthcare/ HC-01..HC-30
+│   ├── web/                          # component tests (Vitest + React Testing Library + MSW)
+│   └── e2e/                          # Playwright flows
+├── scripts/                          # check-bundle.mjs, audit-verify.ts, audit-anchor.ts, retention.ts, document-integrity.ts, reencrypt.ts
 └── docker-compose.yml
 ```
 
-
-**Layer rules:** Route Handlers and Server Components → `services` / `queries` → `policy` + `repos` → Prisma. Pages and components never import Prisma or `repos`. Client Components never import anything from `src/server/`.
+**Layer rules:** Route Handlers and Server Components → `services` / `queries` → `policy` + `repos` → Prisma. Pages and components never import Prisma or `repos`. Client Components never import anything from `src/server/`. `src/lib`, `src/shared` and `src/mocks` never import from `src/server/`; production code never imports `src/mocks`.
 
 ## 5. Request pipeline (`withApi()`, order is mandatory)
 

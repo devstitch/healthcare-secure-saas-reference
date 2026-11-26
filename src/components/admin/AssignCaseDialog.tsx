@@ -42,7 +42,7 @@ export function AssignCaseDialog({
     void listUsers()
       .then((res) => {
         if (cancelled) return;
-        const activeTeam = res.items.filter((u) => u.role === "TEAM" && u.isActive);
+        const activeTeam = res.items.filter((u) => u.role === "CLINICIAN" && u.isActive);
         setTeamUsers(activeTeam);
       })
       .catch((err: unknown) => {

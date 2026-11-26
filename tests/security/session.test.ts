@@ -67,7 +67,7 @@ describe("AC session", () => {
 
   it("AC-21 deactivated user keeps using existing session → 401", async () => {
     const email = "deactivated@sec.example.test";
-    const { user } = await ensureUser(fx.prisma, { email, role: "CUSTOMER" });
+    const { user } = await ensureUser(fx.prisma, { email, role: "PATIENT" });
     await fx.prisma.user.update({
       where: { id: user.id },
       data: { isActive: true },

@@ -33,9 +33,7 @@ export function allowedActionsFor(
   for (const to of allowedTransitionsFor(user, c)) {
     if (to !== "SUBMITTED" && to !== "CLOSED") out.push(`transition:${to}`);
   }
-  if (can(user, "case:assign", c, ctx)) out.push("assign");
-  if (can(user, "case:close", c, ctx) && allowedTransitionsFor(user, c).includes("CLOSED")) {
-    out.push("close");
-  }
+  // "assign" / "close" belonged to the retired Week 1 admin case workflow (docs/10 §2):
+  // case:assign and case:close are always denied, so they are never offered.
   return out;
 }

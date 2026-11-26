@@ -23,6 +23,8 @@ describe("J9 coverage", () => {
             "--project",
             "unit",
             "tests/unit/j9-policy.test.ts",
+            "tests/unit/j19-healthcare-policy.test.ts",
+            "tests/unit/appointment-transitions.test.ts",
             "--coverage.enabled",
             `--coverage.reportsDirectory=${dir}`,
             "--coverage.reporter=json-summary",

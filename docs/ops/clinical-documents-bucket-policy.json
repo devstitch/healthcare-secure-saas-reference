@@ -1,0 +1,21 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyInsecureTransport",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": ["arn:aws:s3:::secureflow-clinical/*", "arn:aws:s3:::secureflow-clinical"],
+      "Condition": { "Bool": { "aws:SecureTransport": "false" } }
+    },
+    {
+      "Sid": "DenyPublicACLs",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": ["s3:PutObjectAcl", "s3:PutBucketAcl"],
+      "Resource": ["arn:aws:s3:::secureflow-clinical/*", "arn:aws:s3:::secureflow-clinical"]
+    }
+  ],
+  "_notes": "Block public access + default SSE configured on the bucket. Local MinIO mirrors private bucket settings."
+}

@@ -1,5 +1,7 @@
 # 09 — Security Approach (Technical Specification)
 
+> **Week 2 status:** the case workflow and admin break-glass described here are **retired** ([10 §2](10-api-contract.md#2-retired-endpoints), ADR-006, ADR-007). The patterns (policy, 404/403, scoped queries, DTOs, audit, files) still apply; current endpoints and roles are in [healthcare/](healthcare/README.md). Keep this document as the Week 1 baseline.
+
 ## 1. Error contract
 
 ```json

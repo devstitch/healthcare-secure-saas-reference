@@ -84,7 +84,7 @@ describe("J8 authentication & sessions", () => {
     const email = "login@j8.example.test";
     const password = "CorrectHorseBattery!";
     await prisma.user.create({
-      data: { email, passwordHash: await hashPassword(password), role: "CUSTOMER" },
+      data: { email, passwordHash: await hashPassword(password), role: "PATIENT" },
     });
     const res = await callRoute(loginPost, {
       method: "POST",
@@ -104,7 +104,7 @@ describe("J8 authentication & sessions", () => {
     const email = "tok@j8.example.test";
     const password = "CorrectHorseBattery!";
     await prisma.user.create({
-      data: { email, passwordHash: await hashPassword(password), role: "CUSTOMER" },
+      data: { email, passwordHash: await hashPassword(password), role: "PATIENT" },
     });
     const res = await callRoute(loginPost, {
       method: "POST",
@@ -127,7 +127,7 @@ describe("J8 authentication & sessions", () => {
       data: {
         email,
         passwordHash: await hashPassword("CorrectHorseBattery!"),
-        role: "CUSTOMER",
+        role: "PATIENT",
       },
     });
     const wrong = await callRoute(loginPost, {
@@ -156,7 +156,7 @@ describe("J8 authentication & sessions", () => {
     const email = "me@j8.example.test";
     const password = "CorrectHorseBattery!";
     await prisma.user.create({
-      data: { email, passwordHash: await hashPassword(password), role: "CUSTOMER" },
+      data: { email, passwordHash: await hashPassword(password), role: "PATIENT" },
     });
     const login = await callRoute(loginPost, {
       method: "POST",
@@ -169,16 +169,22 @@ describe("J8 authentication & sessions", () => {
     });
     expect(me.status).toBe(200);
     const body = await me.json();
-    expect(Object.keys(body).sort()).toEqual(["email", "id", "role"]);
+    expect(Object.keys(body).sort()).toEqual([
+      "email",
+      "id",
+      "idleTimeoutSeconds",
+      "mfaCompleted",
+      "role",
+    ]);
     expect(body.email).toBe(email);
-    expect(body.role).toBe("CUSTOMER");
+    expect(body.role).toBe("PATIENT");
   });
 
   it("J8-T7 old cookie after logout → 401 (AC-15)", async () => {
     const email = "out@j8.example.test";
     const password = "CorrectHorseBattery!";
     await prisma.user.create({
-      data: { email, passwordHash: await hashPassword(password), role: "CUSTOMER" },
+      data: { email, passwordHash: await hashPassword(password), role: "PATIENT" },
     });
     const login = await callRoute(loginPost, {
       method: "POST",
@@ -201,7 +207,7 @@ describe("J8 authentication & sessions", () => {
       data: {
         email,
         passwordHash: await hashPassword("CorrectHorseBattery!"),
-        role: "CUSTOMER",
+        role: "PATIENT",
       },
     });
     const start = new Date("2020-01-01T00:00:00.000Z");
@@ -218,7 +224,7 @@ describe("J8 authentication & sessions", () => {
     const email = "dead@j8.example.test";
     const password = "CorrectHorseBattery!";
     const user = await prisma.user.create({
-      data: { email, passwordHash: await hashPassword(password), role: "CUSTOMER" },
+      data: { email, passwordHash: await hashPassword(password), role: "PATIENT" },
     });
     const { token } = await createSession({ userId: user.id });
     await prisma.user.update({ where: { id: user.id }, data: { isActive: false } });
@@ -232,7 +238,7 @@ describe("J8 authentication & sessions", () => {
     const email = "rot@j8.example.test";
     const password = "CorrectHorseBattery!";
     const user = await prisma.user.create({
-      data: { email, passwordHash: await hashPassword(password), role: "CUSTOMER" },
+      data: { email, passwordHash: await hashPassword(password), role: "PATIENT" },
     });
     const { token: oldToken } = await createSession({ userId: user.id });
     const login = await callRoute(loginPost, {
@@ -318,7 +324,7 @@ describe("J8 authentication & sessions", () => {
     const email = "cust@j8.example.test";
     const password = "CorrectHorseBattery!";
     await prisma.user.create({
-      data: { email, passwordHash: await hashPassword(password), role: "CUSTOMER" },
+      data: { email, passwordHash: await hashPassword(password), role: "PATIENT" },
     });
     const login = await callRoute(loginPost, {
       method: "POST",

@@ -7,6 +7,10 @@ import {
   resetEnvCache,
 } from "@/server/config/env";
 
+function keyringFor(key: string): string {
+  return JSON.stringify({ v1: key });
+}
+
 function validDevEnv(overrides: Record<string, string> = {}): NodeJS.ProcessEnv {
   const key = Buffer.alloc(32, 7).toString("base64");
   return {
@@ -19,8 +23,19 @@ function validDevEnv(overrides: Record<string, string> = {}): NodeJS.ProcessEnv 
     SF_MIGRATOR_PASSWORD: "change-me-migrator",
     DATABASE_URL: "postgresql://sf_app:change-me-app@localhost:5432/secureflow",
     DATABASE_MIGRATOR_URL: "postgresql://sf_migrator:change-me-migrator@localhost:5432/secureflow",
-    FIELD_ENCRYPTION_KEY: key,
+    FIELD_ENCRYPTION_KEYRING: keyringFor(key),
     FIELD_ENCRYPTION_KEY_VERSION: "v1",
+    MFA_ISSUER: "SecureFlow",
+    MFA_SECRET_KEY_VERSION: "v1",
+    STAFF_IDLE_TIMEOUT_MIN: "15",
+    PATIENT_IDLE_TIMEOUT_MIN: "30",
+    AUDIT_SEARCH_HMAC_KEY: key,
+    RETENTION_POLICY_PATH: "config/retention-policy.json",
+    VENDOR_AI_ENABLED: "false",
+    VENDOR_AI_ADAPTER: "mock",
+    VENDOR_AI_BASE_URL: "",
+    VENDOR_AI_API_KEY: "",
+    VENDOR_AI_BAA_REFERENCE: "",
     S3_ENDPOINT: "http://localhost:9000",
     S3_BUCKET: "secureflow-documents",
     S3_ACCESS_KEY_ID: "change-me-access-key",
@@ -45,13 +60,16 @@ describe("J3 server-only config", () => {
     expect(Object.isFrozen(env)).toBe(true);
   });
 
-  it("J3-T2 production with placeholder FIELD_ENCRYPTION_KEY → throws", () => {
+  it("J3-T2 production with placeholder FIELD_ENCRYPTION_KEYRING → throws", () => {
     expect(() =>
       loadEnv(
         validDevEnv({
           NODE_ENV: "production",
           COOKIE_SECURE: "true",
-          FIELD_ENCRYPTION_KEY: "REPLACE_WITH_32_BYTE_BASE64_KEY",
+          DATABASE_URL:
+            "postgresql://sf_app:x@localhost:5432/secureflow?sslmode=verify-full",
+          S3_ENDPOINT: "https://s3.example.test",
+          FIELD_ENCRYPTION_KEYRING: '{"v1":"REPLACE_WITH_32_BYTE_BASE64_KEY"}',
         }),
       ),
     ).toThrow(ConfigError);
@@ -59,8 +77,12 @@ describe("J3 server-only config", () => {
 
   it("J3-T3 key not 32 bytes → throws", () => {
     expect(() =>
-      loadEnv(validDevEnv({ FIELD_ENCRYPTION_KEY: Buffer.from("short").toString("base64") })),
-    ).toThrow(/FIELD_ENCRYPTION_KEY/);
+      loadEnv(
+        validDevEnv({
+          FIELD_ENCRYPTION_KEYRING: keyringFor(Buffer.from("short").toString("base64")),
+        }),
+      ),
+    ).toThrow(/FIELD_ENCRYPTION_KEYRING/);
   });
 
   it('J3-T4 APP_ORIGIN "*" or with a path → throws', () => {
@@ -78,7 +100,11 @@ describe("J3 server-only config", () => {
           NODE_ENV: "production",
           COOKIE_SECURE: "true",
           LOG_LEVEL: "debug",
-          FIELD_ENCRYPTION_KEY: key,
+          FIELD_ENCRYPTION_KEYRING: keyringFor(key),
+          AUDIT_SEARCH_HMAC_KEY: key,
+          DATABASE_URL:
+            "postgresql://sf_app:x@localhost:5432/secureflow?sslmode=verify-full",
+          S3_ENDPOINT: "https://s3.example.test",
           S3_ACCESS_KEY_ID: "prod-access-key",
           S3_SECRET_ACCESS_KEY: "prod-secret-key-long",
           POSTGRES_PASSWORD: "prod-postgres-pass",
@@ -96,7 +122,11 @@ describe("J3 server-only config", () => {
         validDevEnv({
           NODE_ENV: "production",
           COOKIE_SECURE: "false",
-          FIELD_ENCRYPTION_KEY: key,
+          FIELD_ENCRYPTION_KEYRING: keyringFor(key),
+          AUDIT_SEARCH_HMAC_KEY: key,
+          DATABASE_URL:
+            "postgresql://sf_app:x@localhost:5432/secureflow?sslmode=verify-full",
+          S3_ENDPOINT: "https://s3.example.test",
           S3_ACCESS_KEY_ID: "prod-access-key",
           S3_SECRET_ACCESS_KEY: "prod-secret-key-long",
           POSTGRES_PASSWORD: "prod-postgres-pass",

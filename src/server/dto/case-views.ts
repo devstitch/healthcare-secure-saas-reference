@@ -124,7 +124,7 @@ export function toCaseViewFor(
   c: CaseWithDocs,
   ctx?: PolicyCtx,
 ): CustomerCaseView | TeamCaseView | AdminCaseView {
-  if (user.role === "CUSTOMER") return toCustomerView(user, c, ctx);
-  if (user.role === "TEAM") return toTeamView(user, c, ctx);
+  if (user.role === "PATIENT") return toCustomerView(user, c, ctx);
+  if (user.role === "CLINICIAN") return toTeamView(user, c, ctx);
   return toAdminView(user, c, ctx);
 }

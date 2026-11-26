@@ -1,11 +1,15 @@
 # 07 — Security Acceptance Criteria & QA Attack Matrix
 
+> **Week 2 status:** the case workflow and admin break-glass described here are **retired** ([10 §2](10-api-contract.md#2-retired-endpoints), ADR-006, ADR-007). The patterns (policy, 404/403, scoped queries, DTOs, audit, files) still apply; current endpoints and roles are in [healthcare/](healthcare/README.md). Keep this document as the Week 1 baseline.
+
 Each criterion is:
 
 1. an **automated test** in `tests/security/` that runs in CI, and
 2. a **manual check** with evidence (request, response, screenshot) in [qa/test-log.md](qa/test-log.md).
 
 A control is **accepted** only when the attack fails *and* the expected audit event is written.
+
+> AC tests stay in CI as the platform baseline. Where an AC targeted a retired case endpoint, the test is re-pointed to the healthcare equivalent (e.g. AC-01 → patient chart/intake) and keeps its AC ID.
 
 ## Test fixtures
 

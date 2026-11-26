@@ -1,6 +1,8 @@
 # ADR-005 — Case RLS is opt-in defence-in-depth (Week 1)
 
-**Status:** Proposed (awaiting architecture-review approval) · **Date:** 2026-11-16
+- Status: Superseded by [ADR-006](ADR-006-healthcare-domain-model.md)
+- Superseded: Week 2 — the `Case` model is retired; Postgres RLS is revisited with multi-tenancy in Week 3.
+- Date: 2026-11-16
 
 ## Context
 

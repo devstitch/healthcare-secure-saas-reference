@@ -41,6 +41,11 @@ export async function hashPassword(password: string): Promise<string> {
   return hash(password, ARGON2_OPTS);
 }
 
+/** Hash recovery codes / opaque tokens (no interactive password policy). */
+export async function hashOpaqueSecret(value: string): Promise<string> {
+  return hash(value, ARGON2_OPTS);
+}
+
 export async function verifyPassword(passwordHash: string, password: string): Promise<boolean> {
   try {
     return await verify(passwordHash, password);

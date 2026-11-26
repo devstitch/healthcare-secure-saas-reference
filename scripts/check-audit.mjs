@@ -36,6 +36,18 @@ export const ALLOW = [
       "config loading, not at request time. Fix needs Prisma 7 (breaking).",
     expires: "2026-12-31",
   },
+  {
+    // NOT APPROVED (FH-23): Asad decides this exception. Until he does it expires the day after it
+    // was added, so the dependency gate goes red again rather than staying silently relaxed.
+    // If approved, set the agreed expiry; if rejected, delete the entry and upgrade to Prisma 7.
+    id: "GHSA-7589-6fvf-x4pw",
+    pkg: "effect (via prisma CLI @prisma/config)",
+    reason:
+      "ReDoS in Effect Schema.TemplateLiteral; same path as GHSA-38f7-945m-qr2g: Effect runs only " +
+      "when the Prisma CLI loads its config from trusted repo files, never on request data. " +
+      "Fix needs Prisma 7 (breaking).",
+    expires: "2026-11-27",
+  },
 ];
 
 const BLOCKING = new Set(["high", "critical"]);

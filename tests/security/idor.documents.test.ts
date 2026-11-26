@@ -1,19 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { GET as downloadUrl } from "@/app/api/documents/[id]/download-url/route";
 import { callRoute } from "../helpers/call-route";
-import {
-  loginAs,
-  makeCase,
-  makeCleanDocument,
-  setupSecurityFixtures,
-} from "./helpers/fixtures";
+import { deniedFor, loginAs, makeClinicalDocument, setupSecurityFixtures } from "./helpers/fixtures";
 
+/** AC-03 re-pointed to clinical documents (docs/07, FH-01). */
 const fx = setupSecurityFixtures();
 
 describe("AC IDOR documents", () => {
-  it("AC-03 Customer A requests download URL for B's document → 404", async () => {
-    const c = await makeCase(fx.prisma, fx.users.customerB.id);
-    const doc = await makeCleanDocument(fx.prisma, c.id, fx.users.customerB.id);
+  it("AC-03 Patient A requests a download URL for B's document → 404 + ACCESS_DENIED", async () => {
+    const doc = await makeClinicalDocument(fx.prisma, fx.patients.patientB.id, fx.users.customerB.id, {
+      sharedWithPatient: true,
+    });
     const { cookie } = await loginAs(fx.users.customerA.email);
     const res = await callRoute(downloadUrl, {
       url: `http://localhost:3000/api/documents/${doc.id}/download-url`,
@@ -21,5 +18,7 @@ describe("AC IDOR documents", () => {
       params: { id: doc.id },
     });
     expect(res.status).toBe(404);
+    expect(await res.text()).not.toMatch(/X-Amz|patients\//);
+    expect((await deniedFor(fx.prisma, fx.users.customerA.id, doc.id)).length).toBeGreaterThanOrEqual(1);
   });
 });

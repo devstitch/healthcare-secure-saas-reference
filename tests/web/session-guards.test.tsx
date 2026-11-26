@@ -48,7 +48,7 @@ describe("H5 session route guards", () => {
 
     render(
       <SessionProvider>
-        <RequireRole allowed={["CUSTOMER"]}>
+        <RequireRole allowed={["PATIENT"]}>
           <h1>My cases</h1>
         </RequireRole>
       </SessionProvider>,
@@ -69,7 +69,7 @@ describe("H5 session route guards", () => {
         jsonResponse(200, {
           id: "u1",
           email: "customer@example.test",
-          role: "CUSTOMER",
+          role: "PATIENT",
         }),
       ),
     );
@@ -100,7 +100,7 @@ describe("H5 session route guards", () => {
 
     render(
       <SessionProvider>
-        <RequireRole allowed={["CUSTOMER"]}>
+        <RequireRole allowed={["PATIENT"]}>
           <h1>My cases</h1>
         </RequireRole>
       </SessionProvider>,
@@ -115,7 +115,7 @@ describe("H5 session route guards", () => {
 
     publishSessionEstablished({
       id: "u1",
-      role: "CUSTOMER",
+      role: "PATIENT",
       email: "customer.a@example.test",
     });
 

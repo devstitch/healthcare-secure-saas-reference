@@ -103,7 +103,7 @@ export type BreakGlassInput = z.infer<typeof BreakGlass>;
 
 export const UpdateUser = z
   .object({
-    role: z.enum(["CUSTOMER", "TEAM", "ADMIN"]).optional(),
+    role: z.enum(["PATIENT", "FRONT_DESK", "CLINICIAN", "ADMIN", "PRIVACY_OFFICER"]).optional(),
     isActive: z.boolean().optional(),
   })
   .strict();
@@ -112,7 +112,7 @@ export type UpdateUserInput = z.infer<typeof UpdateUser>;
 export const NoteBody = z.object({ body: trimmed(1, 2000) }).strict();
 export type NoteBodyInput = z.infer<typeof NoteBody>;
 
-/** Closed AuditAction catalogue (prisma enum / docs/09 §6). */
+/** Closed AuditAction catalogue (prisma enum / docs/09 §6 + docs/healthcare/06 §1). */
 export const AuditActionEnum = z.enum([
   "AUTH_LOGIN_SUCCESS",
   "AUTH_LOGIN_FAILURE",
@@ -131,6 +131,45 @@ export const AuditActionEnum = z.enum([
   "USER_ROLE_CHANGED",
   "USER_DEACTIVATED",
   "ACCESS_DENIED",
+  "MFA_ENROLLED",
+  "MFA_CHALLENGE_FAILED",
+  "MFA_RESET",
+  "STEP_UP_SUCCESS",
+  "AUTH_SESSION_EXPIRED",
+  "PHI_VIEWED",
+  "PHI_LISTED",
+  "PATIENT_SEARCHED",
+  "INSURANCE_REVEALED",
+  "ACCESS_REPORT_VIEWED",
+  "PATIENT_CREATED",
+  "PATIENT_UPDATED",
+  "APPOINTMENT_CREATED",
+  "APPOINTMENT_UPDATED",
+  "APPOINTMENT_STATUS_CHANGED",
+  "INTAKE_CREATED",
+  "INTAKE_UPDATED",
+  "INTAKE_SUBMITTED",
+  "INTAKE_REVIEWED",
+  "INTAKE_AMENDED",
+  "NOTE_CREATED",
+  "NOTE_AMENDED",
+  "DOCUMENT_VIEWED",
+  "DOCUMENT_DOWNLOADED",
+  "DOCUMENT_SHARED",
+  "DOCUMENT_UNSHARED",
+  "DOCUMENT_INTEGRITY_FAILED",
+  "CARE_TEAM_ASSIGNED",
+  "CARE_TEAM_REMOVED",
+  "EMERGENCY_ACCESS_STARTED",
+  "EMERGENCY_ACCESS_ENDED",
+  "EMERGENCY_ACCESS_REVIEWED",
+  "VENDOR_DISCLOSURE",
+  "VENDOR_DISCLOSURE_BLOCKED",
+  "AI_SUMMARY_ACCEPTED",
+  "AI_SUMMARY_REJECTED",
+  "RECORD_RETENTION_DELETED",
+  "LEGAL_HOLD_SET",
+  "LEGAL_HOLD_RELEASED",
 ]);
 
 export const AuditQuery = z

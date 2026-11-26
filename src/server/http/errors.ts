@@ -4,8 +4,12 @@ export type ErrorCode =
   | "VALIDATION_FAILED"
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
+  | "MFA_REQUIRED"
+  | "STEP_UP_REQUIRED"
   | "NOT_FOUND"
   | "INVALID_TRANSITION"
+  | "CONFLICT"
+  | "VENDOR_DISABLED"
   | "PAYLOAD_TOO_LARGE"
   | "UNSUPPORTED_MEDIA"
   | "RATE_LIMITED"
@@ -15,8 +19,12 @@ const HTTP_STATUS = new Map<ErrorCode, number>([
   ["VALIDATION_FAILED", 400],
   ["UNAUTHENTICATED", 401],
   ["FORBIDDEN", 403],
+  ["MFA_REQUIRED", 403],
+  ["STEP_UP_REQUIRED", 403],
   ["NOT_FOUND", 404],
   ["INVALID_TRANSITION", 409],
+  ["CONFLICT", 409],
+  ["VENDOR_DISABLED", 503],
   ["PAYLOAD_TOO_LARGE", 413],
   ["UNSUPPORTED_MEDIA", 415],
   ["RATE_LIMITED", 429],
@@ -39,7 +47,6 @@ export class AppError extends Error {
     super(message);
     this.name = "AppError";
     this.code = code;
-    // ErrorCode is a closed union; Map avoids object-injection lint on dynamic index.
     this.httpStatus = HTTP_STATUS.get(code) ?? 500;
     this.fields = options?.fields;
     this.retryAfterSeconds = options?.retryAfterSeconds;
@@ -67,6 +74,20 @@ export class ForbiddenError extends AppError {
   }
 }
 
+export class MfaRequiredError extends AppError {
+  constructor(message = "Multi-factor authentication required") {
+    super("MFA_REQUIRED", message);
+    this.name = "MfaRequiredError";
+  }
+}
+
+export class StepUpRequiredError extends AppError {
+  constructor(message = "Step-up authentication required") {
+    super("STEP_UP_REQUIRED", message);
+    this.name = "StepUpRequiredError";
+  }
+}
+
 export class NotFoundError extends AppError {
   constructor(message = "Resource not found") {
     super("NOT_FOUND", message);
@@ -78,6 +99,20 @@ export class InvalidTransitionError extends AppError {
   constructor(message = "Invalid status transition") {
     super("INVALID_TRANSITION", message);
     this.name = "InvalidTransitionError";
+  }
+}
+
+export class ConflictError extends AppError {
+  constructor(message = "Conflict") {
+    super("CONFLICT", message);
+    this.name = "ConflictError";
+  }
+}
+
+export class VendorDisabledError extends AppError {
+  constructor(message = "Vendor integration disabled") {
+    super("VENDOR_DISABLED", message);
+    this.name = "VendorDisabledError";
   }
 }
 
