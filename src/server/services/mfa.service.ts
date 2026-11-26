@@ -92,10 +92,16 @@ export async function verifyMfaEnrollment(
   }
 
   await prisma.$transaction(async (tx) => {
+    const now = new Date();
     await tx.user.update({
       where: { id: user.id },
-      data: { mfaEnabledAt: new Date() },
+      data: { mfaEnabledAt: now },
     });
+    // FH-13: a valid code here proves possession of the factor, so this session is MFA-complete.
+    // Without this the user had to sign in again right after enrolling.
+    if (user.sessionId) {
+      await tx.session.update({ where: { id: user.sessionId }, data: { mfaCompletedAt: now } });
+    }
     await write(tx, {
       actorId: user.id,
       actorRole: user.role,
