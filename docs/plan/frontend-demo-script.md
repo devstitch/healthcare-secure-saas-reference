@@ -1,4 +1,7 @@
-# Frontend demo script (≈5 minutes)
+# Frontend demo script (≈5 minutes) — Week 1 (retired)
+
+> **Retired:** the Week 1 case workflow UI was removed. Use
+> [week-2-ui-demo-script.md](./week-2-ui-demo-script.md) for the healthcare demo.
 
 Live walkthrough against docker compose / seeded users. Shared password from seed
 (printed once by `npm run db:seed`; set `SEED_PASSWORD` in the environment before seeding).

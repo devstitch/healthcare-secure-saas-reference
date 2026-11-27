@@ -5,7 +5,7 @@ import { getSessionUser } from "@/server/auth/get-session-user";
 import { listAuditForAdmin } from "@/server/queries";
 
 export const metadata: Metadata = {
-  title: pageTitle("Audit log"),
+  title: pageTitle("Security events"),
 };
 
 export default async function AdminAuditPage() {
@@ -16,5 +16,5 @@ export default async function AdminAuditPage() {
     { requestId: "page" },
   );
 
-  return <AdminAuditPanel initialData={initialData} />;
+  return <AdminAuditPanel initialData={initialData} securityOnly />;
 }

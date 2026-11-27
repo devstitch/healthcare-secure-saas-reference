@@ -21,15 +21,15 @@ export function LandingCta() {
 
         <div className="relative z-10 max-w-2xl">
           <h2 id="cta-heading" className={cn(landing.h2, "mb-4")}>
-            Have a case that needs to move forward?
+            Ready for a visit that stays accountable?
           </h2>
           <p className={cn(landing.muted, "mb-8 text-base leading-relaxed sm:text-[1.0625rem]")}>
-            Register as a customer to open intake, or sign in to your TEAM / ADMIN workspace. Same
-            API contract — role-scoped DTOs and allowedActions drive every screen.
+            Register as a patient to open your portal, or sign in to a workforce role. Same API
+            contract — role DTOs and allowedActions drive every screen.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Link href="/register" className={landingCta("primary")}>
-              Register customer
+              Register as patient
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
             <Link href="/login" className={landingCta("secondary")}>

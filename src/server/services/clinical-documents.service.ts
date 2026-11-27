@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { write } from "@/server/audit/audit";
 import { auditRead, withAuditedPhiRead } from "@/server/audit/phi-read";
 import { prisma } from "@/server/db/prisma";
@@ -255,8 +255,11 @@ export async function verifyDocumentIntegrity(): Promise<
     let reason: "hash_mismatch" | "object_unreadable" | undefined;
     try {
       const buf = await getObjectBuffer(doc.storageKey);
-      const hash = createHash("sha256").update(buf).digest("hex");
-      if (hash !== doc.sha256) reason = "hash_mismatch";
+      const hash = Buffer.from(createHash("sha256").update(buf).digest("hex"), "utf8");
+      const expected = Buffer.from(doc.sha256, "utf8");
+      if (hash.length !== expected.length || !timingSafeEqual(hash, expected)) {
+        reason = "hash_mismatch";
+      }
     } catch {
       reason = "object_unreadable";
     }

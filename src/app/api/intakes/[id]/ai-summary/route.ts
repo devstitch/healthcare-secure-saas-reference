@@ -10,7 +10,7 @@ export const POST = withApi(
   {
     auth: ["CLINICIAN"],
     params: IdParam,
-    rateLimit: "default",
+    rateLimit: "aiSummary",
     route: "/api/intakes/[id]/ai-summary",
   },
   async ({ user, params, requestId, request }) =>

@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { withApi } from "@/server/http/with-api";
 import { json } from "@/server/http/json";
-import { checkRevealRateLimit, resetRateLimits } from "@/server/http/rate-limit";
+import {
+  checkAiSummaryRateLimit,
+  checkRevealRateLimit,
+  resetRateLimits,
+} from "@/server/http/rate-limit";
 import { RateLimitedError } from "@/server/http/errors";
 import { callRoute } from "../helpers/call-route";
 import { getEnv, resetEnvCache } from "@/server/config/env";
@@ -64,6 +68,12 @@ describe("J7 rate limiting & Origin check", () => {
     for (let i = 0; i < 10; i++) checkRevealRateLimit("user-a");
     expect(() => checkRevealRateLimit("user-a")).toThrow(RateLimitedError);
     expect(() => checkRevealRateLimit("user-b")).not.toThrow();
+  });
+
+  it("J7-T3b aiSummary limiter keyed by user (10/hour)", () => {
+    for (let i = 0; i < 10; i++) checkAiSummaryRateLimit("clin-a");
+    expect(() => checkAiSummaryRateLimit("clin-a")).toThrow(RateLimitedError);
+    expect(() => checkAiSummaryRateLimit("clin-b")).not.toThrow();
   });
 
   it("J7-T4 POST with Origin ≠ APP_ORIGIN → 403", async () => {

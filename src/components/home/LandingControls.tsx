@@ -1,19 +1,19 @@
-import { CasePreviewCard } from "@/components/home/CasePreviewCard";
+import { ChartPreviewCard } from "@/components/home/ChartPreviewCard";
 import { landing } from "@/components/home/landing-styles";
 import { cn } from "@/lib/utils";
 
 const POINTS = [
   {
-    title: "Product thinking before exposure",
-    body: "Understand who owns the case, who is assigned, and which fields are sensitive before any UI shows clear text.",
+    title: "Minimum necessary before exposure",
+    body: "Know who owns the record, who is on the care team, and which fields are PHI before any UI shows clear text.",
   },
   {
-    title: "Server speed, human-readable audit",
-    body: "Transitions, reveals, downloads, and break-glass write durable events an ADMIN can filter and review.",
+    title: "Server-enforced, human-readable audit",
+    body: "PHI reads, reveals, downloads, and emergency grants write durable events a privacy officer can filter and review.",
   },
   {
     title: "Architecture proportional to risk",
-    body: "Cookie sessions, no tokens in storage, CSP without third-party fonts or images on this page, and fail-closed reveals.",
+    body: "Cookie sessions, MFA for workforce, CSP without third-party fonts or images on this page, and fail-closed PHI reads.",
   },
   {
     title: "Full-stack ownership of the control plane",
@@ -30,11 +30,11 @@ export function LandingControls() {
       <div className={cn(landing.max, "grid grid-cols-1 items-start gap-10 lg:grid-cols-12")}>
         <div className="lg:col-span-6">
           <h2 id="controls-heading" className={landing.h2}>
-            Built for teams that need judgment, not just forms.
+            Built for clinics that need judgment, not just forms.
           </h2>
           <p className={cn(landing.muted, "mt-3 mb-8 text-base leading-relaxed")}>
-            SecureFlow is a reference portal: every security control has an automated test that fails
-            if the control is removed.
+            SecureFlow is a healthcare intake reference: every security control has an automated
+            test that fails if the control is removed.
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {POINTS.map((point) => (
@@ -53,7 +53,7 @@ export function LandingControls() {
           </div>
         </div>
         <div className="lg:col-span-6">
-          <CasePreviewCard />
+          <ChartPreviewCard />
         </div>
       </div>
     </section>

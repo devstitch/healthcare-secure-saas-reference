@@ -1,6 +1,13 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { IDLE_EXPIRE_MS, IDLE_WARN_MS } from "@/client/session";
+import {
+  IDLE_EXPIRE_MS,
+  IDLE_WARN_MS,
+  PRIVACY_BLUR_MS,
+  STAFF_IDLE_EXPIRE_MS,
+  STAFF_IDLE_WARN_MS,
+  idleTimersFromSeconds,
+} from "@/client/session";
 import {
   __setQueryClientForTests,
   clearQueryClient,
@@ -8,8 +15,9 @@ import {
   getQueryClient,
 } from "@/client/api";
 import { IdleSessionWatcher } from "@/components/providers/IdleSessionWatcher";
+import { PrivacyBlurWatcher } from "@/components/providers/PrivacyBlurWatcher";
 
-describe("H5 idle session", () => {
+describe("H5 / H17 idle session", () => {
   beforeEach(() => {
     __setQueryClientForTests(createAppQueryClient());
     vi.useFakeTimers();
@@ -17,6 +25,7 @@ describe("H5 idle session", () => {
 
   afterEach(() => {
     cleanup();
+    document.body.classList.remove("sf-privacy-blur");
     vi.useRealTimers();
     vi.restoreAllMocks();
     __setQueryClientForTests(null);
@@ -75,5 +84,86 @@ describe("H5 idle session", () => {
     expect(onExpire).toHaveBeenCalledTimes(1);
     expect(getQueryClient().getQueryCache().getAll()).toHaveLength(0);
     expect(redirect).toHaveBeenCalledWith("/login?expired=1");
+  });
+
+  it("H17-T5 (HC-24) staff warning at 13 min and logout at 15; patient at 28/30", async () => {
+    expect(idleTimersFromSeconds(15 * 60)).toEqual({
+      warnMs: STAFF_IDLE_WARN_MS,
+      expireMs: STAFF_IDLE_EXPIRE_MS,
+    });
+    expect(idleTimersFromSeconds(30 * 60)).toEqual({
+      warnMs: IDLE_WARN_MS,
+      expireMs: IDLE_EXPIRE_MS,
+    });
+
+    const onExpireStaff = vi.fn();
+    const { unmount } = render(
+      <IdleSessionWatcher
+        warnMs={STAFF_IDLE_WARN_MS}
+        expireMs={STAFF_IDLE_EXPIRE_MS}
+        onStaySignedIn={async () => undefined}
+        onExpire={onExpireStaff}
+        onSignOut={async () => undefined}
+      />,
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STAFF_IDLE_WARN_MS);
+    });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STAFF_IDLE_EXPIRE_MS - STAFF_IDLE_WARN_MS);
+    });
+    expect(onExpireStaff).toHaveBeenCalledTimes(1);
+    unmount();
+
+    const onExpirePatient = vi.fn();
+    render(
+      <IdleSessionWatcher
+        warnMs={IDLE_WARN_MS}
+        expireMs={IDLE_EXPIRE_MS}
+        onStaySignedIn={async () => undefined}
+        onExpire={onExpirePatient}
+        onSignOut={async () => undefined}
+      />,
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(IDLE_WARN_MS);
+    });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(IDLE_EXPIRE_MS - IDLE_WARN_MS);
+    });
+    expect(onExpirePatient).toHaveBeenCalledTimes(1);
+  });
+
+  it("H17-T6 (HC-24) privacy blur after 2 min idle; un-blurs on input", async () => {
+    render(
+      <div>
+        <span data-phi data-testid="phi-field">
+          PHI-CANARY-NAME
+        </span>
+        <PrivacyBlurWatcher blurMs={PRIVACY_BLUR_MS} enabled />
+      </div>,
+    );
+
+    expect(screen.queryByTestId("privacy-blur-overlay")).not.toBeInTheDocument();
+    expect(document.body.classList.contains("sf-privacy-blur")).toBe(false);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PRIVACY_BLUR_MS);
+    });
+
+    expect(screen.getByTestId("privacy-blur-overlay")).toBeInTheDocument();
+    expect(screen.getByText("Move the mouse to continue")).toBeInTheDocument();
+    expect(document.body.classList.contains("sf-privacy-blur")).toBe(true);
+
+    await act(async () => {
+      fireEvent.pointerDown(screen.getByTestId("privacy-blur-overlay"));
+    });
+
+    expect(screen.queryByTestId("privacy-blur-overlay")).not.toBeInTheDocument();
+    expect(document.body.classList.contains("sf-privacy-blur")).toBe(false);
   });
 });

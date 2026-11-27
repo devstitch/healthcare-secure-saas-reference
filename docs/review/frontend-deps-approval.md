@@ -41,4 +41,7 @@ Reviewed the UI-branch edits to `src/server/**` (diff `2e25a04..main`):
 | `prisma/seed.ts` | `SEED_PASSWORD` mandatory (F-07) | ✅ Accepted. Follow-up fix `71e86cc`: the seed no longer prints the password (CodeQL `js/clear-text-logging`, SEED-T1). |
 | `.github/workflows/ci.yml` | Random `SEED_PASSWORD` per run (F-07) | ✅ Accepted. Follow-up `1c99e66`: the e2e step never ran (glob never matched); it now always runs and fails on zero specs (CI-E2E-T1). |
 
-The dependency list above still needs Asad's approval.
+## Decision
+
+**Approved** by Asad (architecture review), 2026-11-27: every package in the table above, as listed.
+A new package still needs its own approval (CLAUDE.md: ask before adding a dependency).

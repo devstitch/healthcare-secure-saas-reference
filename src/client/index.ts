@@ -3,8 +3,15 @@ export { loadPublicConfig, publicConfig, type PublicConfig } from "./config";
 export * from "./api";
 export {
   homeForRole,
+  idleTimersForRole,
+  idleTimersFromSeconds,
+  isWorkforceSessionRole,
+  roleBadgeLabel,
   IDLE_EXPIRE_MS,
   IDLE_WARN_MS,
+  PRIVACY_BLUR_MS,
+  STAFF_IDLE_EXPIRE_MS,
+  STAFF_IDLE_WARN_MS,
   type SessionRole,
   type SessionStatus,
   type SessionUser,

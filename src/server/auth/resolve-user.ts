@@ -14,6 +14,7 @@ export async function resolveUserFromRequest(
   return {
     id: resolved.user.id,
     email: resolved.user.email,
+    displayName: resolved.user.displayName,
     role: resolved.user.role,
     isActive: resolved.user.isActive,
     mfaCompletedAt: resolved.session.mfaCompletedAt,

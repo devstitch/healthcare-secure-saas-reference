@@ -18,12 +18,19 @@ import {
   getMe,
   logout,
   resetOnUnauthenticated,
+  sessionFromMe,
   setOnUnauthenticated,
 } from "@/client/api";
 import { postSessionLogout, subscribeSessionBroadcast } from "@/client/session-broadcast";
 import { subscribeSessionEstablished } from "@/client/session-sync";
-import type { SessionStatus, SessionUser } from "@/client/session";
+import {
+  idleTimersForRole,
+  isWorkforceSessionRole,
+  type SessionStatus,
+  type SessionUser,
+} from "@/client/session";
 import { IdleSessionWatcher } from "@/components/providers/IdleSessionWatcher";
+import { PrivacyBlurWatcher } from "@/components/providers/PrivacyBlurWatcher";
 import { loginRedirectUrl } from "@/shared/security/safe-next-path";
 
 function clientLoginRedirect(expired?: boolean): string {
@@ -95,7 +102,7 @@ export function SessionProvider({
     try {
       // Bootstrap must not treat missing cookie as session expiry redirect.
       const me = await getMe({ handleUnauthorized: false });
-      setUser({ id: me.id, role: me.role, email: me.email });
+      setUser(sessionFromMe(me));
       setStatus("authenticated");
     } catch (err) {
       setUser(null);
@@ -111,7 +118,7 @@ export function SessionProvider({
   /** Idle "Stay signed in" — 401 runs full expiry logout (AC-15/21). */
   const stayAlive = useCallback(async () => {
     const me = await getMe();
-    setUser({ id: me.id, role: me.role, email: me.email });
+    setUser(sessionFromMe(me));
     setStatus("authenticated");
   }, []);
 
@@ -184,15 +191,27 @@ export function SessionProvider({
     [status, user, refresh, signOut, markUnauthenticated],
   );
 
+  const idleTimers =
+    status === "authenticated" && user
+      ? idleTimersForRole(user.role, user.idleTimeoutSeconds)
+      : null;
+  const staffPrivacyBlur =
+    status === "authenticated" && user ? isWorkforceSessionRole(user.role) : false;
+
   return (
     <SessionContext.Provider value={value}>
       {children}
-      {status === "authenticated" ? (
+      {status === "authenticated" && idleTimers ? (
         <IdleSessionWatcher
+          warnMs={idleTimers.warnMs}
+          expireMs={idleTimers.expireMs}
           onStaySignedIn={stayAlive}
           onExpire={() => markUnauthenticated({ expired: true })}
           onSignOut={() => signOut({ broadcast: true })}
         />
+      ) : null}
+      {status === "authenticated" ? (
+        <PrivacyBlurWatcher enabled={staffPrivacyBlur} />
       ) : null}
     </SessionContext.Provider>
   );

@@ -118,6 +118,15 @@ export const CareTeamQuery = z
   .strict();
 export type CareTeamQueryInput = z.infer<typeof CareTeamQuery>;
 
+/** Admin patient lookup (ADR-011): exact legal name + exact MRN, body only (never in the URL, R13). */
+export const AdminPatientLookup = z
+  .object({
+    legalName: trimmed(1, 200),
+    mrn: trimmed(1, 32),
+  })
+  .strict();
+export type AdminPatientLookupInput = z.infer<typeof AdminPatientLookup>;
+
 export const AppointmentListQuery = z
   .object({
     page: z.coerce.number().int().min(1).default(1),
@@ -240,7 +249,16 @@ export const EmergencyReview = z
     outcome: z.enum(["APPROPRIATE", "INAPPROPRIATE", "NEEDS_FOLLOW_UP"]),
     notes: trimmed(1, 2000).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.outcome === "INAPPROPRIATE" && !v.notes) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "notes_required",
+        path: ["notes"],
+      });
+    }
+  });
 export type EmergencyReviewInput = z.infer<typeof EmergencyReview>;
 
 export const PrivacyAuditQuery = z

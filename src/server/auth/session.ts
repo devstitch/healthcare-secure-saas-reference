@@ -84,6 +84,7 @@ export type ResolvedSession = {
   user: {
     id: string;
     email: string;
+    displayName: string;
     role: "PATIENT" | "FRONT_DESK" | "CLINICIAN" | "ADMIN" | "PRIVACY_OFFICER";
     isActive: boolean;
   };
@@ -144,6 +145,7 @@ export async function resolveSessionFromToken(
     user: {
       id: session.user.id,
       email: session.user.email,
+      displayName: session.user.displayName || session.user.email.split("@")[0] || "User",
       role: session.user.role,
       isActive: session.user.isActive,
     },

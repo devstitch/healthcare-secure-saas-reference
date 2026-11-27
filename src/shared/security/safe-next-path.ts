@@ -2,7 +2,16 @@
  * Same-origin post-login redirect allowlist (F-21 / F-17).
  * Rejects protocol-relative URLs, backslash tricks (`/\`, `%5C`), and off-site targets.
  */
-const ALLOWED_ROOTS = new Set(["cases", "review", "admin"]);
+const ALLOWED_ROOTS = new Set([
+  "portal",
+  "care",
+  "desk",
+  "privacy",
+  "admin",
+  "mfa",
+]);
+/** Admin subpaths still allowed after Week 1 cases/break-glass retirement (FH-21). */
+const ALLOWED_ADMIN_SEGMENTS = new Set(["users", "audit", "care-team"]);
 const SEGMENT = /^[A-Za-z0-9-]+$/;
 
 function isAllowedNextPath(pathOnly: string): boolean {
@@ -10,8 +19,12 @@ function isAllowedNextPath(pathOnly: string): boolean {
   const parts = pathOnly.slice(1).split("/");
   const [root, ...rest] = parts;
   if (!root || !ALLOWED_ROOTS.has(root)) return false;
+  if (root === "admin") {
+    if (rest.length === 0) return true;
+    if (!ALLOWED_ADMIN_SEGMENTS.has(rest[0]!)) return false;
+  }
   for (const seg of rest) {
-    // Empty segment means trailing slash (`/cases/`) — reject.
+    // Empty segment means trailing slash (`/portal/`) — reject.
     if (!seg || !SEGMENT.test(seg)) return false;
   }
   return true;

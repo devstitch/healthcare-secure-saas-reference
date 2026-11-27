@@ -115,6 +115,7 @@ export function canHealth(
       return (
         user.role === "FRONT_DESK" ||
         user.role === "CLINICIAN" ||
+        user.role === "ADMIN" ||
         user.role === "PRIVACY_OFFICER"
       );
 

@@ -2,12 +2,13 @@
 
 import { ChevronDown, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, listUsers, updateUser } from "@/client/api";
+import { ApiError, listUsers, resetUserMfa, updateUser } from "@/client/api";
+import { StepUpDialog } from "@/components/auth/StepUpDialog";
 import {
   sfOutlineBtn,
   sfPrimaryBtn,
   sfSelect,
-} from "@/components/cases/case-form-styles";
+} from "@/lib/sf-form-styles";
 import { useSession } from "@/components/providers/SessionProvider";
 import { isResourceUnavailable, ResourceNotFound } from "@/components/errors/ResourceNotFound";
 import { Alert } from "@/components/ui/alert";
@@ -17,7 +18,13 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { UserView } from "@/shared/types/dto";
 
-const ROLES = ["PATIENT", "FRONT_DESK", "CLINICIAN", "ADMIN", "PRIVACY_OFFICER"] as const;
+const ROLES = ["FRONT_DESK", "CLINICIAN", "ADMIN", "PRIVACY_OFFICER"] as const;
+type WorkforceRole = (typeof ROLES)[number];
+
+type PendingStepUp =
+  | { kind: "role"; target: UserView; role: WorkforceRole }
+  | { kind: "deactivate"; target: UserView }
+  | { kind: "mfa-reset"; target: UserView };
 
 export function AdminUsersPanel({ initialItems }: { initialItems?: UserView[] }) {
   const { user: me } = useSession();
@@ -26,6 +33,7 @@ export function AdminUsersPanel({ initialItems }: { initialItems?: UserView[] })
   const [error, setError] = useState<ApiError | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingDeactivate, setPendingDeactivate] = useState<UserView | null>(null);
+  const [pendingStepUp, setPendingStepUp] = useState<PendingStepUp | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const deactivateBtnRef = useRef<HTMLButtonElement>(null);
   const seededRef = useRef(Boolean(initialItems));
@@ -52,15 +60,53 @@ export function AdminUsersPanel({ initialItems }: { initialItems?: UserView[] })
     void load();
   }, [load]);
 
-  async function onRoleChange(target: UserView, role: UserView["role"]) {
+  async function applyRoleChange(target: UserView, role: WorkforceRole) {
+    const updated = await updateUser(target.id, { role });
+    setItems((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+  }
+
+  async function applyDeactivate(target: UserView) {
+    await updateUser(target.id, { isActive: false });
+    setPendingDeactivate(null);
+    await load();
+  }
+
+  async function applyMfaReset(target: UserView) {
+    await resetUserMfa(target.id);
+    setItems((prev) =>
+      prev.map((u) => (u.id === target.id ? { ...u, mfaEnabled: false } : u)),
+    );
+  }
+
+  async function onMfaReset(target: UserView) {
     if (!me || target.id === me.id) return;
     setActionError(null);
     setBusyId(target.id);
     try {
-      const updated = await updateUser(target.id, { role });
-      setItems((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-    } catch {
-      setActionError("Something went wrong");
+      await applyMfaReset(target);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "STEP_UP_REQUIRED") {
+        setPendingStepUp({ kind: "mfa-reset", target });
+      } else {
+        setActionError("Something went wrong");
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function onRoleChange(target: UserView, role: WorkforceRole) {
+    if (!me || target.id === me.id || role === target.role) return;
+    setActionError(null);
+    setBusyId(target.id);
+    try {
+      await applyRoleChange(target, role);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "STEP_UP_REQUIRED") {
+        setPendingStepUp({ kind: "role", target, role });
+      } else {
+        setActionError("Something went wrong");
+      }
     } finally {
       setBusyId(null);
     }
@@ -71,9 +117,32 @@ export function AdminUsersPanel({ initialItems }: { initialItems?: UserView[] })
     setActionError(null);
     setBusyId(pendingDeactivate.id);
     try {
-      await updateUser(pendingDeactivate.id, { isActive: false });
-      setPendingDeactivate(null);
-      await load();
+      await applyDeactivate(pendingDeactivate);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "STEP_UP_REQUIRED") {
+        setPendingStepUp({ kind: "deactivate", target: pendingDeactivate });
+      } else {
+        setActionError("Something went wrong");
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function onStepUpSuccess() {
+    const pending = pendingStepUp;
+    setPendingStepUp(null);
+    if (!pending) return;
+    setBusyId(pending.target.id);
+    setActionError(null);
+    try {
+      if (pending.kind === "role") {
+        await applyRoleChange(pending.target, pending.role);
+      } else if (pending.kind === "deactivate") {
+        await applyDeactivate(pending.target);
+      } else {
+        await applyMfaReset(pending.target);
+      }
     } catch {
       setActionError("Something went wrong");
     } finally {
@@ -157,6 +226,9 @@ export function AdminUsersPanel({ initialItems }: { initialItems?: UserView[] })
                     Active
                   </th>
                   <th className="px-4 py-3 text-[0.6875rem] font-normal uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
+                    MFA
+                  </th>
+                  <th className="px-4 py-3 text-[0.6875rem] font-normal uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
                     Last login
                   </th>
                   <th className="px-4 py-3 text-[0.6875rem] font-normal uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
@@ -196,7 +268,7 @@ export function AdminUsersPanel({ initialItems }: { initialItems?: UserView[] })
                               disabled={busyId === u.id}
                               data-testid="role-select"
                               onChange={(e) =>
-                                void onRoleChange(u, e.target.value as UserView["role"])
+                                void onRoleChange(u, e.target.value as WorkforceRole)
                               }
                             >
                               {ROLES.map((r) => (
@@ -224,22 +296,38 @@ export function AdminUsersPanel({ initialItems }: { initialItems?: UserView[] })
                           {u.isActive ? "Yes" : "No"}
                         </span>
                       </td>
+                      <td className="px-4 py-3" data-testid="mfa-status">
+                        {u.mfaEnabled ? "Enrolled" : "Not enrolled"}
+                      </td>
                       <td className="px-4 py-3 text-[var(--sf-muted)]">
                         {u.lastLoginAt ? formatWhen(u.lastLoginAt) : "—"}
                       </td>
                       <td className="px-4 py-3">
-                        <Button
-                          ref={isSelf ? undefined : deactivateBtnRef}
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="rounded-[4px] border-[var(--sf-border)] text-[#5C6777] hover:bg-[var(--sf-surface)]"
-                          disabled={isSelf || !u.isActive || busyId === u.id}
-                          data-testid={isSelf ? "deactivate-self" : "deactivate-user"}
-                          onClick={() => setPendingDeactivate(u)}
-                        >
-                          Deactivate
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="rounded-[4px] border-[var(--sf-border)] text-[#5C6777] hover:bg-[var(--sf-surface)]"
+                            disabled={isSelf || busyId === u.id || !u.mfaEnabled}
+                            data-testid={isSelf ? "mfa-reset-self" : "mfa-reset"}
+                            onClick={() => void onMfaReset(u)}
+                          >
+                            Reset MFA
+                          </Button>
+                          <Button
+                            ref={isSelf ? undefined : deactivateBtnRef}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="rounded-[4px] border-[var(--sf-border)] text-[#5C6777] hover:bg-[var(--sf-surface)]"
+                            disabled={isSelf || !u.isActive || busyId === u.id}
+                            data-testid={isSelf ? "deactivate-self" : "deactivate-user"}
+                            onClick={() => setPendingDeactivate(u)}
+                          >
+                            Deactivate
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -251,13 +339,13 @@ export function AdminUsersPanel({ initialItems }: { initialItems?: UserView[] })
       </div>
 
       <Dialog
-        open={!!pendingDeactivate}
+        open={!!pendingDeactivate && !pendingStepUp}
         title="Deactivate user?"
         onClose={() => setPendingDeactivate(null)}
         returnFocusRef={deactivateBtnRef}
       >
         <p className="mb-4 text-sm text-[var(--sf-muted)]">
-          Deactivate {pendingDeactivate?.email}? They will lose access immediately.
+          Deactivate this account? They will lose access immediately.
         </p>
         <div className="flex gap-2">
           <Button
@@ -277,6 +365,12 @@ export function AdminUsersPanel({ initialItems }: { initialItems?: UserView[] })
           </Button>
         </div>
       </Dialog>
+
+      <StepUpDialog
+        open={!!pendingStepUp}
+        onClose={() => setPendingStepUp(null)}
+        onSuccess={() => onStepUpSuccess()}
+      />
     </div>
   );
 }

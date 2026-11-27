@@ -62,6 +62,13 @@ Every open item that needs a non-engineering decision is logged in the decision 
 | D-03 | Retention for intake records | *pending* | Client counsel | | Retention policy table |
 | D-04 | Email reminders content | *pending* (default: no PHI) | Client privacy officer | | Template |
 | D-05 | Incident notice window to client | *pending* | Client + DevStitch contract | | Runbook SLA |
+| D-06 | Minimum-necessary table (docs/healthcare/02 §3), incl. admin patient lookup | Approved; admin lookup is exact name + MRN only and admins see the legal-hold flag ([ADR-011](../adr/ADR-011-admin-patient-lookup.md)) | Architecture review (Asad) | 2026-11-27 | `POST /api/admin/patients/lookup`; ADR011-T1..T6, J21-T8 |
+| D-07 | Patient session timeouts | 30 min idle, 8 h absolute | Architecture review (Asad) | 2026-11-27 | `PATIENT_IDLE_TIMEOUT_MIN`, `ABSOLUTE_TTL_MS` |
+| D-08 | Emergency access window, review deadline, alert | 30 min grant; privacy officer reviews within 72 h; alert at > 2 grants per user per week | Architecture review (Asad) | 2026-11-27 | `GRANT_MS`; `EMERGENCY_REVIEW_OVERDUE` alert (D08-T1..T3); `EMERGENCY_WEEKLY` |
+| D-09 | Step-up window | 5 min | Architecture review (Asad) | 2026-11-27 | `STEP_UP_TTL_MS` |
+| D-10 | Audit log retention | 6 years (2190 days), then flagged for review, never auto-deleted. Whether audit logs fall under the client's documentation policy is still the client's call (docs/healthcare/06 §5) | Architecture review (Asad) | 2026-11-27 | `config/retention-policy.json` `auditEvent` |
+| D-11 | Free-text reasons in audit rows | Emergency-access reason stays on the grant only; the audit row stores no free text. Intake/note amend, legal-hold and insurance-reveal reasons: *pending* | Architecture review (Asad) | 2026-11-27 | D11-T1 |
+| D-12 | Who may set/release a legal hold | Admin and privacy officer, both with step-up and a reason | Architecture review (Asad) | 2026-11-27 | `/api/admin/patients/[id]/legal-hold` |
 
 ## 4. Language rules
 

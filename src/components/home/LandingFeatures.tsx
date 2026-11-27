@@ -6,27 +6,27 @@ import { cn } from "@/lib/utils";
 const SERVICES = [
   {
     index: "01",
-    label: "Customers",
-    title: "Case intake",
-    body: "Open cases, fill PII fields, upload PDF/JPG/PNG, and submit when ready. Edits stay in DRAFT or INFO_REQUESTED only.",
+    label: "Patient",
+    title: "My care portal",
+    body: "Profile, appointments, intake, and shared documents — only your own record, with an access report you can read.",
     href: "/register",
-    cta: "Register customer",
+    cta: "Register as patient",
   },
   {
     index: "02",
-    label: "Team",
-    title: "Masked review",
-    body: "Assignees see assigned work with sensitive fields masked. Reveal with a reason, leave notes, and run status transitions.",
+    label: "Workforce",
+    title: "Desk, chart & admin",
+    body: "Front desk schedules and registers. Clinicians chart care-team patients. Admins manage users and care team — never clinical data.",
     href: "/login",
-    cta: "Sign in to review",
+    cta: "Sign in to workspace",
   },
   {
     index: "03",
-    label: "Admin",
-    title: "Assign & audit",
-    body: "Assign cases, manage users, read the audit log, and start break-glass for time-boxed elevated access when needed.",
+    label: "Privacy",
+    title: "Audit & emergency review",
+    body: "Privacy officers explore PHI access events, export access reports, and review emergency grants for appropriateness.",
     href: "/login",
-    cta: "Sign in as admin",
+    cta: "Sign in as privacy",
   },
 ] as const;
 
@@ -39,10 +39,10 @@ export function LandingFeatures() {
       <div className={landing.max}>
         <div className="mb-10 max-w-2xl">
           <h2 id="features-heading" className={landing.h2}>
-            Build the right intake. Then keep every action accountable.
+            Build the right intake. Then keep every access accountable.
           </h2>
           <p className={cn(landing.muted, "mt-3 text-base leading-relaxed")}>
-            Senior product controls for the path between a customer submission and a closed case.
+            Role-scoped workspaces for patient intake — minimum necessary data, audited PHI reads.
           </p>
         </div>
 

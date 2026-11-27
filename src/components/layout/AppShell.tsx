@@ -9,17 +9,17 @@ import { AppNav } from "@/components/layout/AppNav";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { workspaceLabelForRole } from "@/components/layout/nav-items";
 import { useSession } from "@/components/providers/SessionProvider";
+import { roleBadgeLabel } from "@/client/session";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
-function initialsFromEmail(email: string | undefined): string {
-  if (!email) return "?";
-  const local = email.split("@")[0] ?? email;
-  const parts = local.split(/[._-]+/).filter(Boolean);
+function initialsFromDisplayName(name: string | undefined): string {
+  if (!name?.trim()) return "?";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
     return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
   }
-  return local.slice(0, 2).toUpperCase();
+  return name.trim().slice(0, 2).toUpperCase();
 }
 
 function SidebarAccount({ collapsed }: { collapsed: boolean }) {
@@ -41,18 +41,20 @@ function SidebarAccount({ collapsed }: { collapsed: boolean }) {
 
   if (status !== "authenticated" || !user) return null;
 
+  const displayName = user.displayName || "Account";
+
   if (collapsed) {
     return (
       <div className="flex flex-col items-center gap-2 border-t border-[var(--sf-border)] pt-3">
         <div className="group relative">
-          <Avatar className="h-9 w-9" aria-label={user.email}>
-            <AvatarFallback>{initialsFromEmail(user.email)}</AvatarFallback>
+          <Avatar className="h-9 w-9" aria-label={displayName}>
+            <AvatarFallback>{initialsFromDisplayName(displayName)}</AvatarFallback>
           </Avatar>
           <span
             role="tooltip"
             className="pointer-events-none absolute left-[calc(100%+0.6rem)] top-1/2 z-[60] hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-[var(--sf-ink)] px-2 py-1 text-xs font-normal text-white shadow-lg group-hover:block"
           >
-            {user.email}
+            {displayName}
           </span>
         </div>
         <button
@@ -77,14 +79,17 @@ function SidebarAccount({ collapsed }: { collapsed: boolean }) {
     <div className="space-y-3 border-t border-[var(--sf-border)] pt-3">
       <div className="flex items-center gap-3 px-1">
         <Avatar className="h-9 w-9 shrink-0">
-          <AvatarFallback>{initialsFromEmail(user.email)}</AvatarFallback>
+          <AvatarFallback>{initialsFromDisplayName(displayName)}</AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-normal text-[var(--sf-ink)]" title={user.email}>
-            {user.email}
+          <p className="truncate text-sm font-normal text-[var(--sf-ink)]" title={displayName}>
+            {displayName}
           </p>
-          <p className="truncate text-[0.6875rem] uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]">
-            {user.role}
+          <p
+            className="truncate text-[0.6875rem] uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]"
+            data-testid="sidebar-role-badge"
+          >
+            {roleBadgeLabel(user.role)}
           </p>
         </div>
       </div>
@@ -202,6 +207,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           mobileOpen ? "pointer-events-auto" : "pointer-events-none",
         )}
         aria-hidden={!mobileOpen}
+        // Closed drawer must not be focusable either (axe aria-hidden-focus): inert removes it
+        // from the tab order and the accessibility tree together.
+        inert={!mobileOpen}
       >
         <button
           type="button"
@@ -265,6 +273,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3">
+            {user ? (
+              <span
+                className="hidden items-center gap-1.5 rounded-full bg-[var(--sf-surface)] px-2.5 py-1 text-[0.6875rem] font-medium uppercase tracking-wide text-[var(--sf-ink)] sm:inline-flex [font-family:var(--font-home-mono),ui-monospace,monospace]"
+                data-testid="header-role-badge"
+              >
+                {roleBadgeLabel(user.role)}
+              </span>
+            ) : null}
             <UserMenu />
           </div>
         </header>

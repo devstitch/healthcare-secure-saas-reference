@@ -15,7 +15,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npx prisma generate
 # Dummy build-time env so server modules that import env.ts can compile. It must pass the
 # production checks (TLS: sslmode=verify-full, https S3); nothing connects at build time.
-ENV NODE_ENV=production \
+# STANDALONE_OUTPUT enables next.config `output: "standalone"` for this image.
+ENV STANDALONE_OUTPUT=1 \
+    NODE_ENV=production \
     APP_ORIGIN=http://localhost:3000 \
     PORT=3000 \
     LOG_LEVEL=info \

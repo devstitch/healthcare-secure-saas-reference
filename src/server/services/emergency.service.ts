@@ -41,10 +41,19 @@ export async function requestEmergencyAccess(
   });
   if (existing) throw new ConflictError("active_grant_exists");
 
-  // The pre-check above gives the friendly answer; the DB exclusion constraint (FH-18) closes the
-  // race where two requests pass it at the same time.
+  // The pre-check above gives the friendly answer. Concurrent requests for the same clinician +
+  // patient are then serialised by a transaction-level advisory lock and re-checked inside it:
+  // two inserts racing on the exclusion constraint alone can deadlock in Postgres (40P01, which
+  // does not name the constraint → 500, seen in CI). The constraint (FH-18) stays as the backstop.
+  // Two-int4 key space, so it never collides with the audit-chain lock (single bigint).
   const grant = await prisma
     .$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}), hashtext(${patient.id}))`;
+      const active = await tx.emergencyAccessGrant.findFirst({
+        where: { userId: user.id, patientId: patient.id, expiresAt: { gt: new Date() } },
+        select: { id: true },
+      });
+      if (active) throw new ConflictError("active_grant_exists");
       const row = await tx.emergencyAccessGrant.create({
         data: {
           userId: user.id,
@@ -63,7 +72,8 @@ export async function requestEmergencyAccess(
         patientId: patient.id,
         outcome: "ALLOW",
         emergency: true,
-        reason: body.reason,
+        // D-11: the clinician's free-text reason can hold clinical detail, so it lives only on the
+        // grant (reviewed by the privacy officer); the 6-year audit row never copies it (ADR-010).
         ip: opts.ip,
         requestId: opts.requestId,
       });
@@ -154,6 +164,9 @@ export async function reviewEmergency(
   }
   const grant = await prisma.emergencyAccessGrant.findUnique({ where: { id } });
   if (!grant) throw new NotFoundError();
+  if (body.outcome === "INAPPROPRIATE" && (!body.notes || body.notes.trim().length < 1)) {
+    throw new ValidationFailedError([{ path: "notes", issue: "required" }]);
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.emergencyAccessGrant.update({

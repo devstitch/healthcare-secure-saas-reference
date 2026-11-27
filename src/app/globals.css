@@ -40,6 +40,13 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+  /* H17 privacy screen: blur PHI markers after idle (staff only). */
+  body.sf-privacy-blur [data-phi] {
+    filter: blur(10px);
+    user-select: none;
+    pointer-events: none;
+    transition: filter 0.2s ease;
+  }
   /* Offset sticky landing header when jumping to in-page anchors */
   .sf-landing section[id],
   .sf-landing [id$="-heading"] {

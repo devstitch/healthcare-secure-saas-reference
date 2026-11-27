@@ -71,7 +71,7 @@ describe("H5 mid-session 401", () => {
       }),
     );
 
-    await expect(apiRequest("/api/cases")).rejects.toMatchObject({ status: 401 });
+    await expect(apiRequest("/api/me")).rejects.toMatchObject({ status: 401 });
 
     await waitFor(() => {
       expect(getQueryClient().getQueryCache().getAll()).toHaveLength(0);

@@ -42,6 +42,7 @@ Even a masked value (`•••• 4417`), the fact of an appointment, or an ema
 | Data | Patient (self) | Front desk | Clinician (care team) | Clinician (not on team) | Admin | Privacy officer |
 |---|---|---|---|---|---|---|
 | Name, MRN | ✔ | ✔ | ✔ | Emergency access only | ✔ (to assign) | ✔ (in audit) |
+| Legal-hold flag (boolean, [ADR-011](../adr/ADR-011-admin-patient-lookup.md)) | ✘ | ✘ | ✘ | ✘ | ✔ (to set/release) | ✔ |
 | DOB | ✔ | ✔ | ✔ | Emergency only | ✘ | ✘ |
 | Contact, address | ✔ | ✔ | ✔ | Emergency only | ✘ | ✘ |
 | Insurance member ID | Last-4 | Last-4 (+ reveal w/ reason) | Last-4 | ✘ | ✘ | ✘ |

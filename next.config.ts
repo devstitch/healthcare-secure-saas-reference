@@ -1,7 +1,13 @@
 import type { NextConfig } from "next";
 
+/**
+ * `output: "standalone"` is required for the Docker image (`node server.js`).
+ * On Windows it intermittently fails during file tracing / pages-manifest moves
+ * (ENOENT on `*.nft.json`, `pages-manifest.json`, `export/500.html`).
+ * Enable only when STANDALONE_OUTPUT=1 (Dockerfile + CI).
+ */
 const nextConfig: NextConfig = {
-  output: "standalone",
+  ...(process.env.STANDALONE_OUTPUT === "1" ? { output: "standalone" as const } : {}),
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   reactStrictMode: true,

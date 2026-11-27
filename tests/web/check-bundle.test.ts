@@ -69,4 +69,32 @@ describe("H2 check-bundle (AC-17)", () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("H30 check-bundle fails on healthcare canaries and vendor key names in a fixture", () => {
+    const cases = [
+      { name: "mrn", src: `const x = "MRN-TEST-000001";`, expect: /MRN-TEST-/ },
+      { name: "phi", src: `const n = "PHI-CANARY-NAME";`, expect: /PHI-CANARY/ },
+      {
+        name: "insurance",
+        src: `const body = { insuranceMemberId: "TEST-INS-0001" };`,
+        expect: /insuranceMemberId_literal/,
+      },
+      {
+        name: "vendor",
+        src: `export const k = process.env.OPENAI_API_KEY;`,
+        expect: /OPENAI_API_KEY|NON_PUBLIC_PROCESS_ENV/,
+      },
+    ];
+    for (const c of cases) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), `sf-h30-${c.name}-`));
+      try {
+        fs.writeFileSync(path.join(dir, "leaky.js"), c.src, "utf8");
+        const result = runCheckBundle(dir);
+        expect(result.ok, c.name).toBe(false);
+        expect(result.output, c.name).toMatch(c.expect);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  });
 });

@@ -10,7 +10,7 @@ export const POST = withApi(
   {
     auth: true,
     body: StepUp,
-    rateLimit: "default",
+    rateLimit: "mfaChallenge",
     route: "/api/auth/step-up",
   },
   async ({ user, body, requestId, request }) => {

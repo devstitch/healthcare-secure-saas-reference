@@ -56,6 +56,7 @@ describe("J10 schemas & field encryption", () => {
       }).success,
     ).toBe(true);
     expect(UpdateUser.safeParse({ role: "CLINICIAN" }).success).toBe(true);
+    expect(UpdateUser.safeParse({ role: "PATIENT" }).success).toBe(false);
     expect(Login.safeParse({ email: "a@example.test", password: "CorrectHorse1!" }).success).toBe(
       true,
     );

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_LOGIN_WARNING } from "@/shared/config/login-banner";
 
 /**
  * ONLY place in UI/client code that may read process.env (R9 / H2).
@@ -17,6 +18,8 @@ const requiredPublicEnvSchema = z.object({
 export type PublicConfig = {
   /** Absolute API origin, or "" for same-origin relative `/api` calls. */
   apiBaseUrl: string;
+  /** Login authorised-use banner (H16). */
+  loginWarning: string;
 };
 
 export type LoadPublicConfigOptions = {
@@ -34,22 +37,24 @@ export function loadPublicConfig(
   const requireApiUrl = options.requireApiUrl === true;
   const raw = env.NEXT_PUBLIC_API_URL;
 
+  const loginWarning = env.NEXT_PUBLIC_LOGIN_WARNING?.trim() || DEFAULT_LOGIN_WARNING;
+
   if (!requireApiUrl) {
     if (raw === undefined || raw === "") {
-      return { apiBaseUrl: "" };
+      return { apiBaseUrl: "", loginWarning };
     }
     const parsed = apiUrlSchema.safeParse(raw);
     if (!parsed.success) {
       throw new Error("NEXT_PUBLIC_API_URL must be a valid URL");
     }
-    return { apiBaseUrl: parsed.data };
+    return { apiBaseUrl: parsed.data, loginWarning };
   }
 
   const parsed = requiredPublicEnvSchema.safeParse({ NEXT_PUBLIC_API_URL: raw });
   if (!parsed.success) {
     throw new Error("NEXT_PUBLIC_API_URL is missing or not a URL");
   }
-  return { apiBaseUrl: parsed.data.NEXT_PUBLIC_API_URL };
+  return { apiBaseUrl: parsed.data.NEXT_PUBLIC_API_URL, loginWarning };
 }
 
 /**
@@ -59,6 +64,14 @@ export function loadPublicConfig(
  * Optional: leave unset for same-origin `/api` (the Week-1 default, see .env.example).
  */
 export const publicConfig: PublicConfig = loadPublicConfig(
-  { NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL },
+  {
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    NEXT_PUBLIC_LOGIN_WARNING: process.env.NEXT_PUBLIC_LOGIN_WARNING,
+  },
   { requireApiUrl: false },
 );
+
+/** H16 login banner — configurable via NEXT_PUBLIC_LOGIN_WARNING. */
+export function loginWarningBanner(): string {
+  return publicConfig.loginWarning;
+}

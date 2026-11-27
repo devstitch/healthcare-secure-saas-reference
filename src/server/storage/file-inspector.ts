@@ -53,16 +53,16 @@ export function stripExif(buffer: Buffer, mimeType: string): Buffer {
   const out: number[] = [0xff, 0xd8];
   let i = 2;
   while (i + 3 < buffer.length) {
-    if (buffer[i] !== 0xff) {
+    if (buffer.readUInt8(i) !== 0xff) {
       out.push(...buffer.subarray(i));
       break;
     }
-    const marker = buffer[i + 1]!;
+    const marker = buffer.readUInt8(i + 1);
     if (marker === 0xda) {
       out.push(...buffer.subarray(i));
       break;
     }
-    const len = (buffer[i + 2]! << 8) | buffer[i + 3]!;
+    const len = (buffer.readUInt8(i + 2) << 8) | buffer.readUInt8(i + 3);
     const next = i + 2 + len;
     if (marker === 0xe1) {
       i = next;
