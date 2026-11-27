@@ -78,18 +78,23 @@ function ClinicalReadOnly({ clinical }: { clinical: ClinicalPayloadInput }) {
  * Intake review / amend / version history + diff (H24) + AI summary (H26).
  * Submitted clinical content is never edited in place — amend creates a new version.
  */
-export function ChartIntakePanel({
-  intakes,
-  allowedActions = [],
-  actorDisplayName = "",
-}: Props) {
+export function ChartIntakePanel({ intakes, allowedActions = [], actorDisplayName = "" }: Props) {
   const router = useRouter();
+  // A patient can have several intakes (one per appointment), each starting at version 1, so
+  // version number alone is not an order: break ties by submission time, newest first.
   const sorted = useMemo(
-    () => [...intakes].sort((a, b) => b.versionNo - a.versionNo),
+    () =>
+      [...intakes].sort(
+        (a, b) =>
+          b.versionNo - a.versionNo || (b.submittedAt ?? "").localeCompare(a.submittedAt ?? ""),
+      ),
     [intakes],
   );
   const latest = sorted[0] ?? null;
-  const previous = sorted[1] ?? null;
+  // Diff only against the version this one amends — never an unrelated intake.
+  const previous = latest?.supersedesId
+    ? (sorted.find((i) => i.id === latest.supersedesId) ?? null)
+    : null;
 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -101,8 +106,7 @@ export function ChartIntakePanel({
   const [showDiff, setShowDiff] = useState(false);
 
   const clinical = latest ? coerceClinicalPayload(latest.clinical) : null;
-  const diffs =
-    latest && previous ? diffClinical(previous.clinical, latest.clinical) : [];
+  const diffs = latest && previous ? diffClinical(previous.clinical, latest.clinical) : [];
 
   function openAmend() {
     if (!latest || !clinical) return;
@@ -200,7 +204,9 @@ export function ChartIntakePanel({
               data-testid="intake-toggle-diff"
               onClick={() => setShowDiff((v) => !v)}
             >
-              {showDiff ? "Hide diff" : "Show diff v" + previous.versionNo + "→v" + latest.versionNo}
+              {showDiff
+                ? "Hide diff"
+                : "Show diff v" + previous.versionNo + "→v" + latest.versionNo}
             </Button>
           ) : null}
         </div>
@@ -226,9 +232,7 @@ export function ChartIntakePanel({
                 className={d.changed ? "rounded-md bg-amber-50 p-2" : "p-2"}
               >
                 <p className="font-medium text-[var(--sf-ink)]">{d.label}</p>
-                <p className="whitespace-pre-wrap text-[var(--sf-muted)]">
-                  Before: {d.before}
-                </p>
+                <p className="whitespace-pre-wrap text-[var(--sf-muted)]">Before: {d.before}</p>
                 <p className="whitespace-pre-wrap text-[var(--sf-ink)]">After: {d.after}</p>
               </li>
             ))}
