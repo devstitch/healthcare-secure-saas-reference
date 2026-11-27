@@ -49,6 +49,6 @@ and what is still open. Named tests: **100/100 present** (75 before; 25 added in
 
 ## Still open / decisions
 
-- **Asad:** D-06..D-12; D-11 decides FH-12 (free-text reasons in audit rows); the `effect` advisory exception (`GHSA-7589-6fvf-x4pw`) was approved by Asad on 2026-11-27, expiry 2026-12-31 (FH-23); ADR-011 accepted 2026-11-27 (D-06 admin rows); spec-check S-01..S-18 (incl. S-04: new policy actions so the remaining role checks in privacy/legal-hold/appointment services can move into `canHealth`).
+- **Asad:** D-06..D-10 and D-12 decided 2026-11-27 (docs/healthcare/01 §3). D-11 (FH-12) decided for the emergency reason only (kept on the grant, D11-T1); intake/note amend, legal-hold and insurance-reveal reasons still open; the `effect` advisory exception (`GHSA-7589-6fvf-x4pw`) was approved by Asad on 2026-11-27, expiry 2026-12-31 (FH-23); ADR-011 accepted 2026-11-27 (D-06 admin rows); spec-check S-01..S-18 (incl. S-04: new policy actions so the remaining role checks in privacy/legal-hold/appointment services can move into `canHealth`).
 - **Hassan:** healthcare UI (H16–H30), Week 1 case UI/e2e removal, self-hosted fonts so the container build does not download Google Fonts.
 - **Process (F-22):** server work is on `BackendDevelop`; merging to `main` should go through a PR + review.

@@ -63,7 +63,8 @@ export async function requestEmergencyAccess(
         patientId: patient.id,
         outcome: "ALLOW",
         emergency: true,
-        reason: body.reason,
+        // D-11: the clinician's free-text reason can hold clinical detail, so it lives only on the
+        // grant (reviewed by the privacy officer); the 6-year audit row never copies it (ADR-010).
         ip: opts.ip,
         requestId: opts.requestId,
       });

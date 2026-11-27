@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { verifyAuditChain } from "../src/server/audit/verify";
 import { endExpiredGrants } from "../src/server/audit/emergency-end";
+import { flagOverdueEmergencyReviews } from "../src/server/audit/emergency-review-overdue";
 
 async function main() {
   const prisma = new PrismaClient({
@@ -22,6 +23,10 @@ async function main() {
 
     // FH-09: close every expired emergency grant on schedule (EMERGENCY_ACCESS_ENDED, once each).
     const endedGrants = await endExpiredGrants(now);
+
+    // D-08: every emergency grant must be reviewed by the privacy officer within 72 hours.
+    const overdueReviews = await flagOverdueEmergencyReviews(now);
+    if (overdueReviews > 0) fired.push("EMERGENCY_REVIEW_OVERDUE");
 
     const views = await prisma.auditEvent.groupBy({
       by: ["actorId"],

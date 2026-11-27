@@ -53,6 +53,7 @@ hash_n = SHA-256( hash_{n-1} ‖ canonical_json(event_n without hash) )
 Alert rules (Week 2 baseline):
 - More than 30 distinct patients viewed (`PHI_VIEWED`) by one user in an hour. (`PHI_LISTED` from routine schedule pages is excluded from this rule and reviewed in aggregate.)
 - Any `EMERGENCY_ACCESS_STARTED` (notification) and > 2 per user per week (alert).
+- An emergency grant still `PENDING` review 72 hours after it started (`EMERGENCY_REVIEW_OVERDUE`, once per grant; D-08).
 - `ACCESS_DENIED` > 10 in 10 minutes for one user.
 - Access to a patient record whose `userId` shares the actor's surname/email domain (stretch: "VIP/self-family" heuristic).
 - Audit chain verification failure.
