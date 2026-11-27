@@ -5,8 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "prebuild": "node scripts/clean-j1-fixtures.mjs",
-    "build": "next build",
-    "build:local": "node scripts/clean-j1-fixtures.mjs && node scripts/build-local.mjs",
+    "build": "node scripts/build-local.mjs",
+    "build:local": "npm run build",
+    "build:next": "next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

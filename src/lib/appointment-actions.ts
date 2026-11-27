@@ -28,5 +28,6 @@ export const VISIT_TYPE_LABELS: Record<string, string> = {
 
 export function visitTypeLabel(code: string | undefined): string {
   if (!code) return "—";
-  return VISIT_TYPE_LABELS[code] ?? code.replaceAll("_", " ");
+  const known = Object.entries(VISIT_TYPE_LABELS).find(([key]) => key === code);
+  return known?.[1] ?? code.replaceAll("_", " ");
 }

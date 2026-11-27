@@ -40,7 +40,6 @@ function mintRecoveryCodes(): string[] {
 /** Enrol MFA for the signed-in user. Returns otpauth URI + recovery codes once. */
 export async function enrollMfa(
   user: SessionUser,
-  _meta: ReqMeta,
 ): Promise<{ otpauthUri: string; recoveryCodes: string[] }> {
   const secret = new OTPAuth.Secret({ size: 20 });
   const secretBase32 = secret.base32;
@@ -158,8 +157,7 @@ export async function challengeMfa(
   let recoveryOk = false;
   let remainingHashes = row.recoveryCodeHashes;
   if (!totpOk) {
-    for (let i = 0; i < row.recoveryCodeHashes.length; i++) {
-      const hash = row.recoveryCodeHashes[i]!;
+    for (const [i, hash] of row.recoveryCodeHashes.entries()) {
       if (await verifyPassword(hash, code)) {
         recoveryOk = true;
         remainingHashes = row.recoveryCodeHashes.filter((_, idx) => idx !== i);

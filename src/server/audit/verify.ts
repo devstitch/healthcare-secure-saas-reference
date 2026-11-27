@@ -78,8 +78,7 @@ export async function verifyAuditChain(
   let lastId: string | null = null;
   let lastAt: string | null = null;
 
-  for (let i = start; i < events.length; i++) {
-    const row = events[i]!;
+  for (const row of events.slice(start)) {
     if (row.hash == null || row.prevHash == null) {
       return {
         ok: false,

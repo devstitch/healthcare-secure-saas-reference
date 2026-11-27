@@ -56,12 +56,12 @@ function issueMessage(issue: string): string {
 }
 
 function mapZodToFields(err: { issues: Array<{ path: (string | number)[]; message: string; code: string }> }): FieldErrors {
-  const out: FieldErrors = {};
+  const entries: Array<[string, string]> = [];
   for (const issue of err.issues) {
     const path = issue.path.map(String).join(".") || "form";
-    out[path] = issueMessage(issue.message || issue.code);
+    entries.push([path, issueMessage(issue.message || issue.code)]);
   }
-  return out;
+  return Object.fromEntries(entries);
 }
 
 function validateStep(step: StepId, clinical: ClinicalPayloadInput): FieldErrors {
@@ -153,7 +153,7 @@ export function IntakeWizard({ initial, versions }: Props) {
   intakeIdRef.current = intakeId;
 
   const readOnly = status !== "DRAFT";
-  const step = STEPS[stepIndex]!;
+  const step = STEPS.find((_, i) => i === stepIndex) ?? STEPS[0]!;
 
   const persist = useCallback(async (): Promise<boolean> => {
     if (statusRef.current !== "DRAFT") return false;

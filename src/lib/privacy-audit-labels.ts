@@ -39,5 +39,7 @@ const LABELS: Record<string, string> = {
 };
 
 export function friendlyAuditAction(action: string): string {
-  return LABELS[action] ?? action.replaceAll("_", " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+  const known = Object.entries(LABELS).find(([key]) => key === action);
+  if (known) return known[1];
+  return action.replaceAll("_", " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 }

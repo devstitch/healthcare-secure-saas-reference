@@ -37,11 +37,10 @@ function sortKeys(value: unknown): unknown {
   if (value === null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map(sortKeys);
   const obj = value as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const key of Object.keys(obj).sort()) {
-    out[key] = sortKeys(obj[key]);
-  }
-  return out;
+  const entries = Object.keys(obj)
+    .sort()
+    .map((key) => [key, sortKeys(Reflect.get(obj, key))] as const);
+  return Object.fromEntries(entries);
 }
 
 /**

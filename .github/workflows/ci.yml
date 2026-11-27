@@ -186,6 +186,8 @@ jobs:
       - name: Build + bundle check
         run: npm run build && npm run check:bundle
         env:
+          # Docker image needs standalone; Linux CI can enable it safely.
+          STANDALONE_OUTPUT: "1"
           # next build runs with NODE_ENV=production — use non-placeholder secrets
           COOKIE_SECURE: "true"
           POSTGRES_PASSWORD: ci-postgres-password
