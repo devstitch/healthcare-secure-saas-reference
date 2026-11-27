@@ -31,18 +31,17 @@ test("FH-21 Playwright stored XSS: emergency reason renders as text on audit (AC
   expect(grant.status(), await grant.text()).toBe(201);
   await logout(page);
 
-  await loginAs(page, SEED_USERS.ad1);
-  await page.goto("/admin/audit");
-  await expect(page.getByTestId("admin-audit-panel")).toBeVisible({ timeout: 15_000 });
+  // The free-text emergency reason is rendered on the privacy officer's review queue (the admin
+  // audit page shows security events only and the PO explorer shows no reasons), so that is the
+  // stored-XSS sink to prove (AC-18).
+  await loginAs(page, SEED_USERS.po1);
+  await page.goto("/privacy/emergency-access");
+  await expect(page.getByTestId("privacy-emergency-queue")).toBeVisible({ timeout: 15_000 });
 
-  // Filter to emergency starts so the XSS row is on the first page.
-  await page.getByTestId("filter-action").selectOption("EMERGENCY_ACCESS_STARTED");
-  await page.getByTestId("apply-filters").click();
-
-  const reasonCell = page.getByTestId("audit-reason").filter({ hasText: "<script>" }).first();
-  await expect(reasonCell).toBeVisible({ timeout: 15_000 });
-  expect(await reasonCell.locator("script").count()).toBe(0);
-  expect(await reasonCell.locator("img").count()).toBe(0);
+  const item = page.getByTestId("privacy-emergency-item").filter({ hasText: "<script>" }).first();
+  await expect(item).toBeVisible({ timeout: 15_000 });
+  expect(await item.locator("script").count()).toBe(0);
+  expect(await item.locator("img").count()).toBe(0);
   expect(dialogFired).toBe(false);
 
   await context.close();

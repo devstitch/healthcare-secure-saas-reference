@@ -13,8 +13,10 @@ const PT_A_NAME = "PHI-CANARY-NAME";
 type ApptItem = { id: string; status: string; scheduledAt: string; patientId?: string };
 
 async function resolvePtAId(page: Page): Promise<string> {
+  // withApi's Origin check refuses state-changing calls without the app Origin.
   const search = await page.request.post("/api/patients/search", {
     data: { mrn: PT_A_MRN },
+    headers: { Origin: new URL(page.url()).origin },
   });
   expect(search.ok()).toBeTruthy();
   const hits = (await search.json()) as Array<{ id: string }>;
@@ -49,8 +51,9 @@ test.describe("H30 healthcare journey", () => {
         await page.getByTestId("intake-submit").click();
         await expect(page.getByTestId("intake-submitted")).toBeVisible({ timeout: 15_000 });
       } else {
+        // The submitted view contains the locked banner, so .or() matches both: take the first.
         await expect(
-          page.getByTestId("intake-locked-banner").or(page.getByTestId("intake-submitted")),
+          page.getByTestId("intake-locked-banner").or(page.getByTestId("intake-submitted")).first(),
         ).toBeVisible();
       }
     } else {

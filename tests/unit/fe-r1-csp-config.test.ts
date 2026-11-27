@@ -33,10 +33,13 @@ describe("Frontend review F-01 / F-08: CSP builder and public config", () => {
     expect(fs.existsSync(path.join(root, "scripts/csp-script-src.mjs"))).toBe(false);
   });
 
-  it("FE-F08-T3 client config reads NEXT_PUBLIC_API_URL literally, never the whole process.env", () => {
+  it("FE-F08-T3 client config reads only literal, documented NEXT_PUBLIC_* vars, never the whole process.env", () => {
     const src = read("src/client/config.ts").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
     expect(src).toMatch(/process\.env\.NEXT_PUBLIC_API_URL/);
-    expect(src).not.toMatch(/process\.env(?!\.NEXT_PUBLIC_API_URL)/);
-    expect(read(".env.example")).toMatch(/^# NEXT_PUBLIC_API_URL=/m);
+    // Every read is a literal public var (Next only inlines literal NEXT_PUBLIC_* reads).
+    expect(src).not.toMatch(/process\.env(?!\.NEXT_PUBLIC_[A-Z0-9_]+)/);
+    const used = [...src.matchAll(/process\.env\.(NEXT_PUBLIC_[A-Z0-9_]+)/g)].map((m) => m[1]!);
+    const example = read(".env.example");
+    for (const name of new Set(used)) expect(example, name).toMatch(new RegExp(`^# ${name}=`, "m"));
   });
 });

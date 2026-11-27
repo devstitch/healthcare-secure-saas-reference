@@ -6,7 +6,8 @@ import { SEED_USERS } from "./helpers/seed-users";
 test("H5-T6 logout in tab A triggers logout in tab B (Playwright two pages)", async ({ browser }) => {
   const context = await browser.newContext();
   const pageA = await context.newPage();
-  await loginAs(pageA, SEED_USERS.customerA);
+  // pt-a has a linked patient record; the Week 1 customer.a account has none, so /portal is 404 for it.
+  await loginAs(pageA, SEED_USERS.ptA);
   const pageB = await context.newPage();
 
   await pageA.goto("/portal");

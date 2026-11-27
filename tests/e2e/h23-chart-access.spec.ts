@@ -10,8 +10,11 @@ test.describe("H23 chart access", () => {
     page,
   }) => {
     await loginAs(page, SEED_USERS.cl1);
+    // State-changing API calls need the app Origin (withApi Origin check); page.request does not
+    // send one by itself, so without it the search was refused and the test never got an id.
     const search = await page.request.post("/api/patients/search", {
       data: { mrn: "MRN-TEST-000001" },
+      headers: { Origin: new URL(page.url()).origin },
     });
     expect(search.ok()).toBeTruthy();
     const hits = (await search.json()) as Array<{ id: string }>;
