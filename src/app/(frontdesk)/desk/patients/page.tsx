@@ -27,7 +27,7 @@ export default function DeskPatientsPage() {
         </div>
         <Link
           href="/desk/patients/new"
-          className="text-sm font-medium text-[var(--sf-blue)] hover:underline"
+          className="text-sm font-medium text-[var(--sf-blue)] underline underline-offset-2"
           data-testid="register-patient-link"
         >
           Register patient

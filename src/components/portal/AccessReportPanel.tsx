@@ -96,8 +96,16 @@ export function AccessReportPanel({ initial }: Props) {
           No access events in this date range.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[var(--sf-border)] bg-white">
-          <table className="w-full min-w-[32rem] text-left text-sm" data-testid="access-report-table">
+        <div
+          className="overflow-x-auto rounded-xl border border-[var(--sf-border)] bg-white"
+          tabIndex={0}
+          role="region"
+          aria-label="Access events"
+        >
+          <table
+            className="w-full min-w-[32rem] text-left text-sm"
+            data-testid="access-report-table"
+          >
             <thead className="border-b border-[var(--sf-border)] text-xs uppercase tracking-wide text-[var(--sf-muted)]">
               <tr>
                 <th className="px-4 py-3 font-medium">Who</th>

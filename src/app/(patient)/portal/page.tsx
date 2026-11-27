@@ -31,16 +31,28 @@ export default async function PatientPortalPage() {
           Upcoming appointments, intake status, and documents.
         </p>
         <nav className="mt-4 flex flex-wrap gap-3 text-sm" aria-label="Portal sections">
-          <Link className="text-[var(--sf-blue)] hover:underline" href="/portal/profile">
+          <Link
+            className="text-[var(--sf-blue)] underline underline-offset-2"
+            href="/portal/profile"
+          >
             Profile
           </Link>
-          <Link className="text-[var(--sf-blue)] hover:underline" href="/portal/appointments">
+          <Link
+            className="text-[var(--sf-blue)] underline underline-offset-2"
+            href="/portal/appointments"
+          >
             Appointments
           </Link>
-          <Link className="text-[var(--sf-blue)] hover:underline" href="/portal/documents">
+          <Link
+            className="text-[var(--sf-blue)] underline underline-offset-2"
+            href="/portal/documents"
+          >
             Documents
           </Link>
-          <Link className="text-[var(--sf-blue)] hover:underline" href="/portal/access-report">
+          <Link
+            className="text-[var(--sf-blue)] underline underline-offset-2"
+            href="/portal/access-report"
+          >
             Access report
           </Link>
         </nav>
@@ -53,7 +65,10 @@ export default async function PatientPortalPage() {
         {overview.upcoming.length === 0 ? (
           <p className="rounded-xl border border-dashed border-[var(--sf-border)] bg-white p-6 text-sm text-[var(--sf-muted)]">
             No upcoming appointments.{" "}
-            <Link href="/portal/appointments" className="text-[var(--sf-blue)] hover:underline">
+            <Link
+              href="/portal/appointments"
+              className="text-[var(--sf-blue)] underline underline-offset-2"
+            >
               Request one
             </Link>
             .
@@ -68,7 +83,7 @@ export default async function PatientPortalPage() {
               >
                 <Link
                   href={`/portal/appointments/${appt.id}`}
-                  className="text-sm font-medium text-[var(--sf-blue)] hover:underline"
+                  className="text-sm font-medium text-[var(--sf-blue)] underline underline-offset-2"
                 >
                   {formatWhen(appt.scheduledAt)}
                 </Link>
@@ -80,7 +95,7 @@ export default async function PatientPortalPage() {
                   {" · "}
                   <Link
                     href={`/portal/appointments/${appt.id}/intake`}
-                    className="text-[var(--sf-blue)] hover:underline"
+                    className="text-[var(--sf-blue)] underline underline-offset-2"
                   >
                     Open intake
                   </Link>
@@ -99,7 +114,10 @@ export default async function PatientPortalPage() {
           {overview.documentsCount === 0
             ? "No documents yet."
             : `${overview.documentsCount} document${overview.documentsCount === 1 ? "" : "s"} on file.`}{" "}
-          <Link href="/portal/documents" className="text-[var(--sf-blue)] hover:underline">
+          <Link
+            href="/portal/documents"
+            className="text-[var(--sf-blue)] underline underline-offset-2"
+          >
             Manage documents
           </Link>
         </p>

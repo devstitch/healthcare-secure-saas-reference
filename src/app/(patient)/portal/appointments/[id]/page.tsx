@@ -71,7 +71,7 @@ export default async function PatientAppointmentDetailPage({ params }: Props) {
         <p>
           <Link
             href={`/portal/appointments/${appt.id}/intake`}
-            className="text-sm font-medium text-[var(--sf-blue)] hover:underline"
+            className="text-sm font-medium text-[var(--sf-blue)] underline underline-offset-2"
             data-testid="open-intake"
           >
             Open intake form
@@ -79,9 +79,7 @@ export default async function PatientAppointmentDetailPage({ params }: Props) {
         </p>
       )}
 
-      {actions.includes("cancel") ? (
-        <AppointmentCancelButton appointmentId={appt.id} />
-      ) : null}
+      {actions.includes("cancel") ? <AppointmentCancelButton appointmentId={appt.id} /> : null}
     </div>
   );
 }

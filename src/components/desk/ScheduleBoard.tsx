@@ -197,8 +197,9 @@ export function ScheduleBoard({
         data-testid="schedule-filters"
       >
         <div className="space-y-1">
-          <Label>Range</Label>
+          <Label htmlFor="schedule-range">Range</Label>
           <select
+            id="schedule-range"
             data-testid="schedule-range"
             className="h-10 rounded-md border border-[var(--sf-border)] bg-white px-3 text-sm"
             value={range}

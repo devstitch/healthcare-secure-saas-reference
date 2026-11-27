@@ -38,7 +38,10 @@ export default async function CarePatientsPage() {
         </h1>
         <p className="mt-1 text-sm text-[var(--sf-muted)]">
           Care-team patients only. Search never leaves this browser URL.{" "}
-          <Link href="/care/emergency-access" className="text-[var(--sf-blue)] hover:underline">
+          <Link
+            href="/care/emergency-access"
+            className="text-[var(--sf-blue)] underline underline-offset-2"
+          >
             Emergency access
           </Link>{" "}
           uses an exact MRN on a separate screen.
@@ -65,7 +68,7 @@ export default async function CarePatientsPage() {
               >
                 <Link
                   href={`/care/patients/${p.id}`}
-                  className="text-sm font-medium text-[var(--sf-blue)] hover:underline"
+                  className="text-sm font-medium text-[var(--sf-blue)] underline underline-offset-2"
                   data-testid="care-open-chart"
                 >
                   {p.legalName}

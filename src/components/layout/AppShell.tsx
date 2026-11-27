@@ -207,6 +207,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           mobileOpen ? "pointer-events-auto" : "pointer-events-none",
         )}
         aria-hidden={!mobileOpen}
+        // Closed drawer must not be focusable either (axe aria-hidden-focus): inert removes it
+        // from the tab order and the accessibility tree together.
+        inert={!mobileOpen}
       >
         <button
           type="button"
