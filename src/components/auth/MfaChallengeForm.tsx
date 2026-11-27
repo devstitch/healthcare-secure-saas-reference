@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ApiError, getMe, sessionFromMe } from "@/client/api";
-import { challengeMfa } from "@/client/api/mfa";
+import { challengeMfa, skipMfa } from "@/client/api/mfa";
 import { homeForRole } from "@/client/session";
 import { publishSessionEstablished } from "@/client/session-sync";
 import { authFieldClassName, authFormErrorClassName } from "@/components/auth/auth-styles";
@@ -55,6 +55,22 @@ export function MfaChallengeForm() {
     }
   }
 
+  async function onSkip() {
+    // Local/demo only: completes the session without TOTP (404 in production).
+    setError(null);
+    setSubmitting(true);
+    try {
+      await skipMfa();
+      const me = await getMe({ handleUnauthorized: false });
+      publishSessionEstablished(sessionFromMe(me));
+      router.push(homeForRole(me.role));
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not skip MFA");
+      setSubmitting(false);
+    }
+  }
+
   return (
     <form method="post" onSubmit={onSubmit} className="space-y-5" noValidate data-testid="mfa-challenge-form">
       {error ? (
@@ -101,6 +117,15 @@ export function MfaChallengeForm() {
       <Button type="submit" className="w-full" disabled={submitting} data-testid="mfa-submit">
         {submitting ? "Verifying…" : "Continue"}
       </Button>
+      <button
+        type="button"
+        className="w-full text-center text-sm font-medium text-[var(--sf-muted,#5b6475)] underline-offset-4 hover:underline disabled:opacity-50"
+        onClick={() => void onSkip()}
+        disabled={submitting}
+        data-testid="mfa-skip"
+      >
+        Skip for now
+      </button>
     </form>
   );
 }

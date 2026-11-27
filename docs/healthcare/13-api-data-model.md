@@ -7,6 +7,7 @@ All endpoints use Week 1's `withApi()` pipeline, error contract, strict schemas 
 | Method & path | Purpose | Allowed (policy action) | Audit |
 |---|---|---|---|
 | `POST /api/auth/mfa/enroll` · `POST /api/auth/mfa/verify` · `POST /api/auth/mfa/challenge` | TOTP enrolment & login challenge | Authenticated (pre-MFA session) | `MFA_*` |
+| `POST /api/auth/mfa/skip` | **Local/demo only** — complete MFA without TOTP (404 in production) | Authenticated (pre-MFA session) | — |
 | `POST /api/auth/step-up` | Re-authenticate for sensitive admin actions | Workforce | `STEP_UP_SUCCESS` |
 | `POST /api/patients` | Register patient | Front desk | `PATIENT_CREATED` |
 | `POST /api/patients/search` | Search (body: name/DOB/MRN) → minimal results | Front desk; clinician (own patients); PO | `PATIENT_SEARCHED` (query HMAC, result count) + `PHI_LISTED` per returned patient |

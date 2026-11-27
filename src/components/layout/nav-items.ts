@@ -19,6 +19,16 @@ export type NavItem = {
   icon: LucideIcon;
 };
 
+/** True only for the longest matching href (avoids `/desk` staying active on `/desk/schedule`). */
+export function isNavItemActive(pathname: string, item: NavItem, items: NavItem[]): boolean {
+  const matches = items.filter(
+    (candidate) => pathname === candidate.href || pathname.startsWith(`${candidate.href}/`),
+  );
+  if (matches.length === 0) return false;
+  const best = matches.reduce((a, b) => (a.href.length >= b.href.length ? a : b));
+  return best.href === item.href;
+}
+
 /**
  * Role-aware nav — UI only; API still enforces access.
  * Labels from H16 / docs/healthcare/04: My care, Front desk, My patients,

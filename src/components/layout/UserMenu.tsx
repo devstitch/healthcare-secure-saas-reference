@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { AuthTransitionOverlay } from "@/components/auth/AuthTransitionOverlay";
 import { homeForRole, roleBadgeLabel } from "@/client/session";
-import { navItemsForRole } from "@/components/layout/nav-items";
+import { isNavItemActive, navItemsForRole } from "@/components/layout/nav-items";
 import { useSession } from "@/components/providers/SessionProvider";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -82,7 +82,7 @@ export function UserMenu() {
 
         <div className="p-1.5 pt-0" role="group" aria-label="Workspace">
           {items.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const active = isNavItemActive(pathname, item, items);
             const Icon = item.icon;
             const label = item.href === dashboardHref ? "Dashboard" : item.label;
             return (

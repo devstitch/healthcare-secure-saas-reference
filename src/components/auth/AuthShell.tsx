@@ -6,7 +6,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 export type AuthPanelImage = "sign_in" | "sign_up";
 
 type AuthShellProps = {
-  title: string;
+  title: ReactNode;
   description: string;
   children: ReactNode;
   footer: ReactNode;

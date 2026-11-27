@@ -32,7 +32,13 @@ export default async function MfaSetupPage() {
 
   return (
     <AuthShell
-      title="Set up multi-factor authentication"
+      title={
+        <>
+          Set up
+          <br />
+          multi-factor authentication
+        </>
+      }
       description="Workforce accounts require an authenticator app before accessing patient information."
       panelImage="sign_in"
       panelTitle="SecureFlow"
