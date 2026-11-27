@@ -16,6 +16,7 @@ Numbers are never reused. A replaced decision stays in the list with status **Su
 | [ADR-008](ADR-008-vendor-gateway-ai-summary.md) | Vendor gateway for the AI intake-summary service | Accepted |
 | [ADR-009](ADR-009-workforce-mfa-and-step-up.md) | Workforce MFA, step-up, shorter staff sessions | Accepted |
 | [ADR-010](ADR-010-audit-hash-chain.md) | Hash-chained audit of every PHI access | Accepted |
+| [ADR-011](ADR-011-admin-patient-lookup.md) | Admin patient lookup (exact name + MRN) and legal-hold flag in admin ref | Proposed |
 
 ## Template
 

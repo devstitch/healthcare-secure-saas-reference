@@ -40,6 +40,7 @@ All endpoints use Week 1's `withApi()` pipeline, error contract, strict schemas 
 | `GET /api/privacy/audit/verify` | Chain verification status | Privacy officer | — |
 | `GET /api/admin/care-team?patientId=` | Assignments for a patient (admin ref: name + MRN) | Admin | `PHI_LISTED` |
 | `POST /api/admin/care-team` · `DELETE /api/admin/care-team/[id]` | Assign / remove (step-up) | Admin | `CARE_TEAM_*` |
+| `POST /api/admin/patients/lookup` | Exact legal name + MRN → admin ref (id, name, MRN, legal-hold flag); body only, 404 on miss ([ADR-011](../adr/ADR-011-admin-patient-lookup.md), Proposed) | Admin | `PATIENT_SEARCHED` (query HMAC) + `PHI_LISTED` on hit |
 | `POST /api/admin/patients/[id]/legal-hold` | Set/release hold (step-up, reason) | Admin, privacy officer | `LEGAL_HOLD_*` |
 | `POST /api/admin/users/[id]/mfa-reset` | Reset MFA (step-up) | Admin | `MFA_RESET` |
 

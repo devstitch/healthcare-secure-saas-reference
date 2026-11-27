@@ -303,7 +303,8 @@ describe("J21–J29 healthcare APIs", () => {
     });
     expect(adminRes.status).toBe(200);
     const adminBody = (await adminRes.json()) as Record<string, unknown>;
-    expect(Object.keys(adminBody).sort()).toEqual(["id", "legalName", "mrn"].sort());
+    // Admin ref: name + MRN + the legal-hold flag admins set (ADR-011) — no DOB/contact/clinical.
+    expect(Object.keys(adminBody).sort()).toEqual(["id", "legalHold", "legalName", "mrn"].sort());
   });
 
   it("J22-T1/T2/T4/T5 care-team assign/remove + step-up", async () => {

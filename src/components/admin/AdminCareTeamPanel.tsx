@@ -6,8 +6,8 @@ import {
   assignAdminCareTeam,
   listAdminCareTeam,
   listUsers,
+  lookupAdminPatient,
   removeAdminCareTeam,
-  searchPatients,
   setPatientLegalHold,
   type AdminPatientRef,
   type CareTeamAssignment,
@@ -30,11 +30,7 @@ type PendingStepUp =
 /**
  * Admin care-team + legal hold (H28 / HC-07). Patient ref is name + MRN only.
  */
-export function AdminCareTeamPanel({
-  initialClinicians = [],
-}: {
-  initialClinicians?: UserView[];
-}) {
+export function AdminCareTeamPanel({ initialClinicians = [] }: { initialClinicians?: UserView[] }) {
   const [name, setName] = useState("");
   const [mrn, setMrn] = useState("");
   const [patient, setPatient] = useState<AdminPatientRef | null>(null);
@@ -77,20 +73,15 @@ export function AdminCareTeamPanel({
     setBusy(true);
     try {
       await ensureClinicians();
-      const hits = await searchPatients({ mrn: m });
-      const match = hits.find(
-        (h) => h.mrn === m && h.legalName.toLowerCase() === n.toLowerCase(),
-      );
-      if (!match) {
-        setPatient(null);
-        setAssignments([]);
-        setError("No matching patient for that name and MRN.");
-        return;
-      }
-      // Admin search returns name+MRN only — never DOB/contact (HC-07).
+      // Exact name + MRN lookup; admin ref only — never DOB/contact (ADR-011, HC-07).
+      const match = await lookupAdminPatient({ legalName: n, mrn: m });
       await loadTeam(match.id);
-    } catch {
-      setError("Could not look up that patient.");
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 404
+          ? "No matching patient for that name and MRN."
+          : "Could not look up that patient.",
+      );
       setPatient(null);
       setAssignments([]);
     } finally {
@@ -260,7 +251,10 @@ export function AdminCareTeamPanel({
             >
               {patient.mrn}
             </p>
-            <p className="mt-1 text-xs text-[var(--sf-muted)]" data-testid="admin-legal-hold-status">
+            <p
+              className="mt-1 text-xs text-[var(--sf-muted)]"
+              data-testid="admin-legal-hold-status"
+            >
               Legal hold: {patient.legalHold ? "On" : "Off"}
             </p>
           </div>
@@ -341,12 +335,20 @@ export function AdminCareTeamPanel({
                 onChange={(e) => setEndsAt(e.target.value)}
               />
             </div>
-            <Button type="submit" size="sm" disabled={busy || !staffUserId} data-testid="care-assign">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={busy || !staffUserId}
+              data-testid="care-assign"
+            >
               Assign
             </Button>
           </form>
 
-          <ul className="space-y-2 border-t border-[var(--sf-border)] pt-3" data-testid="care-assignments">
+          <ul
+            className="space-y-2 border-t border-[var(--sf-border)] pt-3"
+            data-testid="care-assignments"
+          >
             {assignments.length === 0 ? (
               <li className="text-sm text-[var(--sf-muted)]">No assignments.</li>
             ) : (

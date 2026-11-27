@@ -64,10 +64,14 @@ describe("H28 admin healthcare console", () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.includes("/api/patients/search")) {
-        return jsonResponse(200, [
-          { id: patientId, legalName: "Patient A", mrn: "MRN-TEST-000001" },
-        ]);
+      if (url.includes("/api/admin/patients/lookup")) {
+        // ADR-011: admin lookup returns the admin ref, not a search list.
+        return jsonResponse(200, {
+          id: patientId,
+          legalName: "Patient A",
+          mrn: "MRN-TEST-000001",
+          legalHold: false,
+        });
       }
       if (url.includes("/api/admin/care-team")) {
         return jsonResponse(200, {
@@ -128,10 +132,14 @@ describe("H28 admin healthcare console", () => {
       if (url.includes("/api/admin/patients/") && url.includes("legal-hold")) {
         return jsonResponse(403, stepUpBody);
       }
-      if (url.includes("/api/patients/search")) {
-        return jsonResponse(200, [
-          { id: patientId, legalName: "Patient A", mrn: "MRN-TEST-000001" },
-        ]);
+      if (url.includes("/api/admin/patients/lookup")) {
+        // ADR-011: admin lookup returns the admin ref, not a search list.
+        return jsonResponse(200, {
+          id: patientId,
+          legalName: "Patient A",
+          mrn: "MRN-TEST-000001",
+          legalHold: false,
+        });
       }
       if (url.includes("/api/admin/care-team?") || (url.includes("/api/admin/care-team") && method === "GET")) {
         return jsonResponse(200, {
@@ -195,10 +203,14 @@ describe("H28 admin healthcare console", () => {
       <AdminCareTeamPanel initialClinicians={clinicians} />,
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.includes("/api/patients/search")) {
-          return jsonResponse(200, [
-            { id: patientId, legalName: "Patient A", mrn: "MRN-TEST-000001" },
-          ]);
+        if (url.includes("/api/admin/patients/lookup")) {
+          // ADR-011: admin lookup returns the admin ref, not a search list.
+          return jsonResponse(200, {
+            id: patientId,
+            legalName: "Patient A",
+            mrn: "MRN-TEST-000001",
+            legalHold: false,
+          });
         }
         if (url.includes("/api/admin/care-team")) {
           return jsonResponse(200, {

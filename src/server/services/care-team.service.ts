@@ -2,11 +2,17 @@ import "server-only";
 
 import { write } from "@/server/audit/audit";
 import { auditList } from "@/server/audit/phi-read";
+import { hashSearchTerm } from "@/server/audit/search-hmac";
 import { prisma } from "@/server/db/prisma";
 import { toAdminPatientRef } from "@/server/dto/healthcare/patient-views";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from "@/server/http/errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationFailedError,
+} from "@/server/http/errors";
 import type { SessionUser } from "@/server/http/with-api";
-import type { AssignCareTeamInput } from "@/shared/schemas";
+import type { AdminPatientLookupInput, AssignCareTeamInput } from "@/shared/schemas";
 
 export async function assignCareTeam(
   user: SessionUser,
@@ -130,4 +136,52 @@ export async function listCareTeam(
       endsAt: r.endsAt?.toISOString() ?? null,
     })),
   };
+}
+
+/**
+ * Admin patient lookup for care-team assignment (ADR-011, HC-07). Exact MRN and exact legal
+ * name (case-insensitive) must both match; anything else is 404 with no hint which part was
+ * wrong. Returns the admin ref only (id, legal name, MRN, legal-hold flag) — never DOB,
+ * contact or clinical data. The query is audited (PATIENT_SEARCHED with a keyed HMAC of the
+ * term, never the term itself) and a hit is audited as PHI_LISTED before it is returned (R18).
+ */
+export async function lookupPatientForAdmin(
+  user: SessionUser,
+  body: AdminPatientLookupInput,
+  opts: { requestId: string; ip?: string | null },
+) {
+  if (user.role !== "ADMIN") throw new ForbiddenError();
+
+  const row = await prisma.patient.findUnique({
+    where: { mrn: body.mrn },
+    select: { id: true, mrn: true, legalName: true, legalHold: true },
+  });
+  const match =
+    row && row.legalName.trim().toLowerCase() === body.legalName.toLowerCase() ? row : null;
+
+  await prisma.$transaction(async (tx) => {
+    await write(tx, {
+      actorId: user.id,
+      actorRole: user.role,
+      action: "PATIENT_SEARCHED",
+      resourceType: "patient",
+      outcome: "ALLOW",
+      reason: hashSearchTerm(`admin|${body.mrn}|${body.legalName.toLowerCase()}`),
+      fieldNames: [`resultCount:${match ? 1 : 0}`],
+      ip: opts.ip,
+      requestId: opts.requestId,
+    });
+    if (match) {
+      await auditList(
+        user,
+        [match.id],
+        ["admin_ref"],
+        { requestId: opts.requestId, ip: opts.ip },
+        tx,
+      );
+    }
+  });
+
+  if (!match) throw new NotFoundError();
+  return toAdminPatientRef(match);
 }

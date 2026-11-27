@@ -118,6 +118,15 @@ export const CareTeamQuery = z
   .strict();
 export type CareTeamQueryInput = z.infer<typeof CareTeamQuery>;
 
+/** Admin patient lookup (ADR-011): exact legal name + exact MRN, body only (never in the URL, R13). */
+export const AdminPatientLookup = z
+  .object({
+    legalName: trimmed(1, 200),
+    mrn: trimmed(1, 32),
+  })
+  .strict();
+export type AdminPatientLookupInput = z.infer<typeof AdminPatientLookup>;
+
 export const AppointmentListQuery = z
   .object({
     page: z.coerce.number().int().min(1).default(1),

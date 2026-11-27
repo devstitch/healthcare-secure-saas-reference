@@ -1,9 +1,4 @@
-import type {
-  AuditQueryInput,
-  LoginInput,
-  RegisterInput,
-  UpdateUserInput,
-} from "@/shared/schemas";
+import type { AuditQueryInput, LoginInput, RegisterInput, UpdateUserInput } from "@/shared/schemas";
 import type { AuditEventView, UserView } from "@/shared/types/dto";
 import { apiRequest } from "./client";
 
@@ -117,6 +112,14 @@ export type CareTeamAssignment = {
   startsAt: string;
   endsAt: string | null;
 };
+
+/** Exact legal name + MRN → admin ref (ADR-011). POST keeps PHI out of the URL. 404 on miss. */
+export function lookupAdminPatient(input: { legalName: string; mrn: string }) {
+  return apiRequest<AdminPatientRef>("/api/admin/patients/lookup", {
+    method: "POST",
+    json: input,
+  });
+}
 
 export function listAdminCareTeam(patientId: string) {
   return apiRequest<{ patient: AdminPatientRef; assignments: CareTeamAssignment[] }>(
