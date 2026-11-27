@@ -68,7 +68,9 @@ describe("AC privilege escalation", () => {
       url: `http://localhost:3000/api/admin/users/${fx.users.adminX.id}`,
       headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
       params: { id: fx.users.adminX.id },
-      body: JSON.stringify({ role: "PATIENT" }),
+      // A workforce role: the schema rejects PATIENT outright (FH-02), which would test the
+      // schema (400) instead of the "admins cannot change their own role" rule (403).
+      body: JSON.stringify({ role: "CLINICIAN" }),
     });
     expect(roleRes.status).toBe(403);
 
