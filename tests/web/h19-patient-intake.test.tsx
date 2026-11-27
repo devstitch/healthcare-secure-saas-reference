@@ -195,9 +195,9 @@ describe("H19 patient intake", () => {
 
     render(<IntakeWizard initial={draft} versions={versions} />);
 
-    const secret = "PHI-CANARY-REASON-9911";
+    const canary = "PHI-CANARY-REASON-9911";
     await user.clear(screen.getByTestId("intake-reason"));
-    await user.type(screen.getByTestId("intake-reason"), secret);
+    await user.type(screen.getByTestId("intake-reason"), canary);
 
     await act(async () => {
       vi.advanceTimersByTime(INTAKE_AUTOSAVE_MS + 50);
@@ -206,7 +206,7 @@ describe("H19 patient intake", () => {
 
     for (const call of lsSet.mock.calls) {
       const joined = call.map(String).join(" ");
-      expect(joined).not.toContain(secret);
+      expect(joined).not.toContain(canary);
       expect(joined).not.toContain("PHI-CANARY");
     }
     expect(sessionStorage.length).toBe(0);

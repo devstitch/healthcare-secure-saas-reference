@@ -4,3 +4,8 @@
 # evidence doc; 4e182d1 removed it from the file. Ignored by exact fingerprint only, so any new
 # canary or real secret in the same file still fails.
 3e375a030337bd4a31802c3e116f70746efc77f9:docs/qa/ci-evidence.md:sf-canary-secret:12
+#
+# 8d66a78 (Hassan, H19 web test) named the synthetic PHI canary "PHI-CANARY-REASON-9911"
+# `const secret`, which trips generic-api-key. It is test data, not a credential; the variable
+# was renamed to `canary` afterwards. Ignored by exact fingerprint only.
+8d66a78c278b876d62bf13a2bde6e933f3b3b210:tests/web/h19-patient-intake.test.tsx:generic-api-key:198
