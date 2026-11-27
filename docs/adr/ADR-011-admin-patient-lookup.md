@@ -1,6 +1,6 @@
 # ADR-011: Admin patient lookup and legal-hold flag in the admin patient ref
 
-- Status: **Proposed** — pending architecture-review approval (Asad). Implemented on `FrontendDevelop` so the Week 2 gate can go green; revert this ADR's changes if rejected.
+- Status: Accepted — approved in architecture review by Asad, 2026-11-27 (resolves D-06 for the admin rows of docs/healthcare/02 §3).
 - Date: Week 2, Friday (2026-11-27)
 
 ## Context
