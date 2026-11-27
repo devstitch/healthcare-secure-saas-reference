@@ -41,10 +41,19 @@ export async function requestEmergencyAccess(
   });
   if (existing) throw new ConflictError("active_grant_exists");
 
-  // The pre-check above gives the friendly answer; the DB exclusion constraint (FH-18) closes the
-  // race where two requests pass it at the same time.
+  // The pre-check above gives the friendly answer. Concurrent requests for the same clinician +
+  // patient are then serialised by a transaction-level advisory lock and re-checked inside it:
+  // two inserts racing on the exclusion constraint alone can deadlock in Postgres (40P01, which
+  // does not name the constraint → 500, seen in CI). The constraint (FH-18) stays as the backstop.
+  // Two-int4 key space, so it never collides with the audit-chain lock (single bigint).
   const grant = await prisma
     .$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}), hashtext(${patient.id}))`;
+      const active = await tx.emergencyAccessGrant.findFirst({
+        where: { userId: user.id, patientId: patient.id, expiresAt: { gt: new Date() } },
+        select: { id: true },
+      });
+      if (active) throw new ConflictError("active_grant_exists");
       const row = await tx.emergencyAccessGrant.create({
         data: {
           userId: user.id,
