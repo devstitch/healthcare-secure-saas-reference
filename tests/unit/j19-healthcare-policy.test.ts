@@ -94,7 +94,7 @@ const EXPECT: Record<HealthAction, Partial<Record<Actor, boolean>>> = {
     clinicianTeam: true,
     clinicianOther: true,
     clinicianEmergency: true,
-    admin: false,
+    admin: true,
     privacy: true,
   },
   "patient:create": { frontDesk: true },
@@ -253,7 +253,12 @@ describe("J19 healthcare policy & DTOs", () => {
       status: "ACTIVE",
       version: 1,
     };
-    expect(Object.keys(toAdminPatientRef(p)).sort()).toEqual(["id", "legalName", "mrn"]);
+    expect(Object.keys(toAdminPatientRef(p)).sort()).toEqual([
+      "id",
+      "legalHold",
+      "legalName",
+      "mrn",
+    ]);
     expect(Object.keys(toPrivacyPatientRef(p)).sort()).toEqual(["id", "legalName", "mrn"]);
     for (const view of [toAdminPatientRef(p), toPrivacyPatientRef(p)]) {
       expect(view).not.toHaveProperty("dateOfBirth");
@@ -308,9 +313,31 @@ describe("J19 healthcare policy & DTOs", () => {
       "status",
       "version",
     ]);
-    expect(Object.keys(toFrontDeskPatientView(p)).sort()).toEqual(
-      Object.keys(toClinicianPatientView(p)).sort(),
-    );
+    expect(Object.keys(toFrontDeskPatientView(p)).sort()).toEqual([
+      "address",
+      "dateOfBirth",
+      "email",
+      "emergencyContact",
+      "id",
+      "insuranceMemberIdLast4",
+      "legalName",
+      "mrn",
+      "phone",
+      "status",
+      "version",
+    ]);
+    expect(Object.keys(toClinicianPatientView(p)).sort()).toEqual([
+      "address",
+      "dateOfBirth",
+      "email",
+      "id",
+      "insuranceMemberIdLast4",
+      "legalName",
+      "mrn",
+      "phone",
+      "status",
+      "version",
+    ]);
     expect(
       Object.keys(
         toClinicianIntakeView({

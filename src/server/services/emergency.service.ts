@@ -63,7 +63,8 @@ export async function requestEmergencyAccess(
         patientId: patient.id,
         outcome: "ALLOW",
         emergency: true,
-        reason: body.reason,
+        // D-11: the clinician's free-text reason can hold clinical detail, so it lives only on the
+        // grant (reviewed by the privacy officer); the 6-year audit row never copies it (ADR-010).
         ip: opts.ip,
         requestId: opts.requestId,
       });
@@ -154,6 +155,9 @@ export async function reviewEmergency(
   }
   const grant = await prisma.emergencyAccessGrant.findUnique({ where: { id } });
   if (!grant) throw new NotFoundError();
+  if (body.outcome === "INAPPROPRIATE" && (!body.notes || body.notes.trim().length < 1)) {
+    throw new ValidationFailedError([{ path: "notes", issue: "required" }]);
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.emergencyAccessGrant.update({

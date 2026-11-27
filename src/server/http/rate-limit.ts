@@ -10,6 +10,8 @@ import { RateLimitedError } from "./errors";
 export interface RateLimitStore {
   /** Returns count after incrementing; window starts on first hit. */
   hit(key: string, windowMs: number): { count: number; resetAt: number };
+  /** Current window for a key without incrementing it (null when absent or expired). */
+  peek(key: string): { count: number; resetAt: number } | null;
   reset(): void;
 }
 
@@ -30,6 +32,12 @@ export class MemoryRateLimitStore implements RateLimitStore {
     return existing;
   }
 
+  peek(key: string): { count: number; resetAt: number } | null {
+    const existing = this.windows.get(key);
+    if (!existing || existing.resetAt <= Date.now()) return null;
+    return existing;
+  }
+
   reset(): void {
     this.windows.clear();
   }
@@ -41,7 +49,8 @@ export type RateLimitName =
   | "reveal"
   | "downloadUrl"
   | "default"
-  | "mfaChallenge";
+  | "mfaChallenge"
+  | "aiSummary";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -103,9 +112,31 @@ export function checkDefaultRateLimit(userId: string): void {
   enforce(`default:user:${userId}`, 300, MINUTE);
 }
 
-/** MFA challenge: 5 attempts / 10 min per user (6th → 429). */
+/**
+ * MFA brute-force bound (J18-T2): 5 FAILED code attempts per user per 10 minutes, counted across
+ * challenge, enrol-verify and step-up together; the next attempt → 429. Successful attempts and
+ * enrolment do not spend the budget, so ordinary sign-in and step-up are never throttled — the
+ * previous "every request counts" version locked staff out of normal use (e2e 429s).
+ */
+const MFA_FAILURE_LIMIT = 5;
+const MFA_FAILURE_WINDOW_MS = 10 * MINUTE;
+const mfaFailureKey = (userId: string) => `mfaFailures:user:${userId}`;
+
 export function checkMfaChallengeRateLimit(userId: string): void {
-  enforce(`mfaChallenge:user:${userId}`, 5, 10 * MINUTE);
+  const current = store.peek(mfaFailureKey(userId));
+  if (current && current.count >= MFA_FAILURE_LIMIT) {
+    throw new RateLimitedError(Math.max(1, Math.ceil((current.resetAt - Date.now()) / 1000)));
+  }
+}
+
+/** Record one failed MFA code / step-up attempt for the user. */
+export function recordMfaFailure(userId: string): void {
+  store.hit(mfaFailureKey(userId), MFA_FAILURE_WINDOW_MS);
+}
+
+/** Vendor AI summarise: 10 / hour per user (cost abuse bound). */
+export function checkAiSummaryRateLimit(userId: string): void {
+  enforce(`aiSummary:user:${userId}`, 10, HOUR);
 }
 
 export function applyNamedRateLimit(
@@ -135,6 +166,10 @@ export function applyNamedRateLimit(
       if (!ctx.userId) throw new RateLimitedError(60);
       checkMfaChallengeRateLimit(ctx.userId);
       return;
+    case "aiSummary":
+      if (!ctx.userId) throw new RateLimitedError(60);
+      checkAiSummaryRateLimit(ctx.userId);
+      return;
     default: {
       const _exhaustive: never = name;
       void _exhaustive;
@@ -143,7 +178,13 @@ export function applyNamedRateLimit(
 }
 
 export function isRateLimitName(value: string): value is RateLimitName {
-  return ["login", "register", "reveal", "downloadUrl", "default", "mfaChallenge"].includes(
-    value,
-  );
+  return [
+    "login",
+    "register",
+    "reveal",
+    "downloadUrl",
+    "default",
+    "mfaChallenge",
+    "aiSummary",
+  ].includes(value);
 }

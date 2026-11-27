@@ -79,4 +79,6 @@ export type UserView = {
   isActive: boolean;
   createdAt: string;
   lastLoginAt: string | null;
+  /** Present for workforce admin list (H28). */
+  mfaEnabled?: boolean;
 };

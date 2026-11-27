@@ -32,9 +32,48 @@ import type {
   UpdatePatientSelfInput,
 } from "@/shared/schemas";
 
-function patientDto(user: SessionUser, p: Parameters<typeof toFrontDeskPatientView>[0]) {
+type PatientRecord = {
+  id: string;
+  mrn: string;
+  legalName: string;
+  dateOfBirth: Date;
+  phone: string | null;
+  email: string | null;
+  address: unknown;
+  insuranceMemberIdLast4: string | null;
+  insuranceMemberIdEnc?: string | null;
+  emergencyContactEnc?: string | null;
+  status: string;
+  version: number;
+  legalHold?: boolean;
+};
+
+function parseEmergencyContact(
+  enc: string | null | undefined,
+  patientId: string,
+): { name: string; phone: string } | null {
+  if (!enc) return null;
+  try {
+    const raw = JSON.parse(decrypt(enc, patientId)) as unknown;
+    if (!raw || typeof raw !== "object") return null;
+    const o = raw as Record<string, unknown>;
+    if (typeof o.name === "string" && typeof o.phone === "string") {
+      return { name: o.name, phone: o.phone };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function patientDto(user: SessionUser, p: PatientRecord) {
   if (user.role === "PATIENT") return toPatientSelfView(p);
-  if (user.role === "FRONT_DESK") return toFrontDeskPatientView(p);
+  if (user.role === "FRONT_DESK") {
+    return toFrontDeskPatientView({
+      ...p,
+      emergencyContact: parseEmergencyContact(p.emergencyContactEnc, p.id),
+    });
+  }
   if (user.role === "CLINICIAN") return toClinicianPatientView(p);
   if (user.role === "ADMIN") return toAdminPatientRef(p);
   if (user.role === "PRIVACY_OFFICER") return toPrivacyPatientRef(p);
@@ -54,6 +93,16 @@ export async function createPatient(
 ) {
   if (!canHealth(user, "patient:create", {}, { careTeamActive: false, emergencyActive: false, isSelf: false, vendorAiAllowed: false })) {
     throw new ForbiddenError();
+  }
+  if (body.linkUserId) {
+    const link = await prisma.user.findUnique({ where: { id: body.linkUserId } });
+    if (!link || link.role !== "PATIENT" || !link.isActive) {
+      throw new ValidationFailedError([{ path: "linkUserId", issue: "must_be_active_patient" }]);
+    }
+    const already = await prisma.patient.findUnique({ where: { userId: body.linkUserId } });
+    if (already) {
+      throw new ValidationFailedError([{ path: "linkUserId", issue: "already_linked" }]);
+    }
   }
   const id = randomUUID();
   const env = getEnv();
@@ -314,6 +363,98 @@ export async function revealInsurance(
     insuranceMemberId: decrypt(p.insuranceMemberIdEnc, patientId),
     last4: p.insuranceMemberIdLast4,
   };
+}
+
+export type CarePatientListItem = {
+  id: string;
+  mrn: string;
+  legalName: string;
+  dateOfBirth: string;
+  nextAppointmentAt: string | null;
+  nextAppointmentStatus: string | null;
+  intakeStatus: string | null;
+};
+
+/** Clinician care-team roster with next appointment + intake status (H23). */
+export async function listMyCarePatients(
+  user: SessionUser,
+  opts: { requestId: string; ip?: string | null },
+): Promise<CarePatientListItem[]> {
+  if (user.role !== "CLINICIAN") throw new ForbiddenError();
+
+  const patients = await prisma.patient.findMany({
+    where: patientsForClinician(user.id),
+    select: {
+      id: true,
+      mrn: true,
+      legalName: true,
+      dateOfBirth: true,
+    },
+    orderBy: { legalName: "asc" },
+    take: 100,
+  });
+
+  const now = new Date();
+  const patientIds = patients.map((p) => p.id);
+
+  const [appointments, intakes] = await Promise.all([
+    patientIds.length === 0
+      ? Promise.resolve([])
+      : prisma.appointment.findMany({
+          where: {
+            patientId: { in: patientIds },
+            scheduledAt: { gte: now },
+            status: { in: ["REQUESTED", "SCHEDULED", "CHECKED_IN"] },
+          },
+          orderBy: { scheduledAt: "asc" },
+          select: { patientId: true, scheduledAt: true, status: true },
+        }),
+    patientIds.length === 0
+      ? Promise.resolve([])
+      : prisma.intakeForm.findMany({
+          where: { patientId: { in: patientIds } },
+          orderBy: { versionNo: "desc" },
+          select: { patientId: true, status: true, versionNo: true },
+        }),
+  ]);
+
+  const nextByPatient = new Map<string, { at: string; status: string }>();
+  for (const a of appointments) {
+    if (!nextByPatient.has(a.patientId)) {
+      nextByPatient.set(a.patientId, {
+        at: a.scheduledAt.toISOString(),
+        status: a.status,
+      });
+    }
+  }
+
+  const intakeByPatient = new Map<string, string>();
+  for (const row of intakes) {
+    if (!intakeByPatient.has(row.patientId)) {
+      intakeByPatient.set(row.patientId, row.status);
+    }
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await auditList(user, patientIds, ["demographics", "appointments"], {
+      requestId: opts.requestId,
+      ip: opts.ip,
+      resourceType: "patient",
+    }, tx);
+  });
+
+  return patients.map((p) => {
+    const next = nextByPatient.get(p.id);
+    return {
+      id: p.id,
+      mrn: p.mrn,
+      legalName: p.legalName,
+      dateOfBirth: p.dateOfBirth.toISOString().slice(0, 10),
+      nextAppointmentAt: next?.at ?? null,
+      nextAppointmentStatus: next?.status ?? null,
+      intakeStatus: intakeByPatient.get(p.id) ?? null,
+    };
+  });
 }
 
 /** Stable hash helper exported for tests that need deterministic MRN probes. */

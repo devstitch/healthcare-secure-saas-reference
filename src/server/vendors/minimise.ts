@@ -30,7 +30,10 @@ export function scrubText(text: string, nameTokens: string[]): string {
   out = out.replace(LONG_DIGITS, "[removed]");
   for (const token of nameTokens) {
     if (token.length < 3) continue;
-    const re = new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Intentional: scrub known name tokens after escape; literal RegExp would not work.
+    // eslint-disable-next-line security/detect-non-literal-regexp -- escaped user/name token
+    const re = new RegExp(escaped, "gi");
     out = out.replace(re, "[removed]");
   }
   return out;
@@ -66,10 +69,7 @@ export function minimiseIntake(
     history: text(c.history),
     ageBand: ageBand(patient.dateOfBirth),
   };
-  for (const key of Object.keys(payload)) {
-    if (!ALLOWED.has(key)) delete payload[key];
-  }
-  return payload;
+  return Object.fromEntries(Object.entries(payload).filter(([key]) => ALLOWED.has(key)));
 }
 
 export { ALLOWED as MINIMISED_KEYS };

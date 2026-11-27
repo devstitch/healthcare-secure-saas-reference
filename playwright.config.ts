@@ -40,6 +40,10 @@ export default defineConfig({
       // limiter bucket instead of the whole suite sharing 127.0.0.1. Limits are unchanged;
       // TRUST_PROXY=false (the default) is covered by J7-T7.
       TRUST_PROXY: "true",
+      // H30 journey: AI intake summary via mock adapter (BAA gate).
+      VENDOR_AI_ENABLED: process.env.VENDOR_AI_ENABLED ?? "true",
+      VENDOR_AI_ADAPTER: process.env.VENDOR_AI_ADAPTER ?? "mock",
+      VENDOR_AI_BAA_REFERENCE: process.env.VENDOR_AI_BAA_REFERENCE ?? "BAA-E2E-001",
     },
   },
 });

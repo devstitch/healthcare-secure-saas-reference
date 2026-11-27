@@ -11,7 +11,7 @@ export const POST = withApi(
     auth: ["FRONT_DESK"],
     params: IdParam,
     body: RevealInsurance,
-    rateLimit: "default",
+    rateLimit: "reveal",
     route: "/api/patients/[id]/reveal-insurance",
   },
   async ({ user, params, body, requestId, request }) =>

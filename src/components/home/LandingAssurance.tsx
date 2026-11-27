@@ -4,22 +4,22 @@ import { cn } from "@/lib/utils";
 
 const STAGES = [
   {
-    title: "Draft & submit",
-    subtitle: "Customer owns the record",
-    body: "Required fields, at least one document, then SUBMITTED. No skip-level status from the browser.",
-    items: ["Own cases only", "Upload allowlisted types", "Session-bound actor", "DTO responses"],
+    title: "Portal & intake",
+    subtitle: "Patient owns their record",
+    body: "Profile, appointments, and draft intake — submitted forms lock for the care team to amend.",
+    items: ["Own data only", "Opaque IDs in URLs", "Session-bound actor", "DTO responses"],
   },
   {
-    title: "Review & request info",
-    subtitle: "TEAM on assigned work",
-    body: "IN_REVIEW with masked PII. Request more info or approve/reject through the server state machine.",
-    items: ["Masked national ID", "Audited reveal", "Notes on the case", "Allowed transitions"],
+    title: "Care & review",
+    subtitle: "Clinician on assigned patients",
+    body: "Care-team ABAC scopes the chart. Emergency access is time-boxed and reviewed by privacy.",
+    items: ["Care-team scope", "Audited PHI reads", "MFA for workforce", "Allowed actions"],
   },
   {
-    title: "Close & oversee",
-    subtitle: "ADMIN accountability",
-    body: "Assign reviewers, close cases, read append-only audit, and break-glass only with a reason and timer.",
-    items: ["User management", "Case assignment", "Audit viewer", "Time-boxed break-glass"],
+    title: "Oversee",
+    subtitle: "Admin & privacy accountability",
+    body: "Users, care team, legal hold, and PHI audit — never clinical content for admin or privacy.",
+    items: ["User management", "Care-team assign", "Audit explorer", "Emergency review"],
   },
 ] as const;
 
@@ -32,11 +32,11 @@ export function LandingAssurance() {
       <div className={landing.max}>
         <div className="mb-10 max-w-2xl">
           <h2 id="assurance-heading" className={landing.h2}>
-            From first draft to continuous case evolution.
+            From first intake to continuous care accountability.
           </h2>
           <p className={cn(landing.muted, "mt-3 text-base leading-relaxed")}>
-            The goal is not every feature — it is the right version of intake for each role, with
-            proof in the audit log.
+            The goal is not every feature — it is the right view of PHI for each role, with proof in
+            the audit log.
           </p>
         </div>
 

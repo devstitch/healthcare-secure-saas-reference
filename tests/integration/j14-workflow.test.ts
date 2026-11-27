@@ -9,7 +9,7 @@ import { resetRateLimits } from "@/server/http/rate-limit";
 import { runRetention } from "../../scripts/retention";
 import { callRoute } from "../helpers/call-route";
 import { applyTestEnv } from "../helpers/test-env";
-import { ORIGIN, ensureUser, loginAs } from "../helpers/auth";
+import { ORIGIN, ensureUser, loginAs, markSessionStepUp } from "../helpers/auth";
 import { execFileSync } from "node:child_process";
 import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
@@ -136,13 +136,15 @@ describe("J14 workflow, admin, retention, RLS", () => {
 
   it("J14-T8 ADMIN PATCH own role → 403 + ACCESS_DENIED (AC-09)", async () => {
     const before = (await prisma.user.findUniqueOrThrow({ where: { id: adminX.id } })).role;
-    const { cookie } = await loginAs(adminX.email);
+    const { cookie, token } = await loginAs(adminX.email);
+    await markSessionStepUp(token);
     const res = await callRoute(usersPatch, {
       method: "PATCH",
       url: `http://localhost:3000/api/admin/users/${adminX.id}`,
       headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
       params: { id: adminX.id },
-      body: JSON.stringify({ role: "PATIENT" }),
+      // Workforce role so the self-role rule (403) is tested, not the schema (FH-02 rejects PATIENT).
+      body: JSON.stringify({ role: "CLINICIAN" }),
     });
     expect(res.status).toBe(403);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: adminX.id } })).role).toBe(before);
@@ -153,7 +155,8 @@ describe("J14 workflow, admin, retention, RLS", () => {
 
   it("J14-T9 role change invalidates the target's sessions", async () => {
     const { token } = await createSession({ userId: teamT1.id });
-    const { cookie } = await loginAs(adminX.email);
+    const { cookie, token: adminToken } = await loginAs(adminX.email);
+    await markSessionStepUp(adminToken);
     const res = await callRoute(usersPatch, {
       method: "PATCH",
       url: `http://localhost:3000/api/admin/users/${teamT1.id}`,
@@ -179,7 +182,8 @@ describe("J14 workflow, admin, retention, RLS", () => {
   });
 
   it("J14-T18 (FH-02) admin user list holds workforce accounts only; patient accounts are 404 to admin", async () => {
-    const { cookie } = await loginAs(adminX.email);
+    const { cookie, token } = await loginAs(adminX.email);
+    await markSessionStepUp(token);
     const res = await callRoute(usersGet, { headers: { cookie } });
     expect(res.status).toBe(200);
     const { items: list } = (await res.json()) as { items: Array<{ id: string; email: string; role: string }> };
@@ -401,9 +405,13 @@ describe("J14 workflow, admin, retention, RLS", () => {
       headers: { cookie },
     });
     expect(res.status).toBe(403);
-    const denied = await prisma.auditEvent.findFirst({ where: { action: "ACCESS_DENIED" } });
-    expect(denied?.actorId).toBe(teamT1.id);
-    expect(denied?.reason).toContain("audit:read");
+    const denied = await prisma.auditEvent.findMany({
+      where: { action: "ACCESS_DENIED", requestId: res.headers.get("x-request-id")! },
+    });
+    expect(denied).toHaveLength(1);
+    expect(denied[0]!.actorId).toBe(teamT1.id);
+    // Either the policy (audit:read) or the route role gate refused it; both are audited (FH-05).
+    expect(denied[0]!.reason).toMatch(/audit:read|\/api\/admin\/audit/);
   });
 
 });

@@ -6,7 +6,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 export type AuthPanelImage = "sign_in" | "sign_up";
 
 type AuthShellProps = {
-  title: string;
+  title: ReactNode;
   description: string;
   children: ReactNode;
   footer: ReactNode;
@@ -33,7 +33,7 @@ export function AuthShell({
   footer,
   banner,
   panelTitle = "SecureFlow",
-  panelBody = "SecureFlow is the safest place for regulated client onboarding and document intake. Get started today.",
+  panelBody = "SecureFlow is the safest place for regulated patient intake. Access to patient information is monitored.",
   panelImage = "sign_in",
 }: AuthShellProps) {
   const panelSrc =

@@ -5,6 +5,7 @@ import { POST as careTeamPost } from "@/app/api/admin/care-team/route";
 import { PATCH as usersPatch } from "@/app/api/admin/users/[id]/route";
 import { GET as downloadUrl } from "@/app/api/documents/[id]/download-url/route";
 import { callRoute } from "../helpers/call-route";
+import { markSessionStepUp } from "../helpers/auth";
 import {
   ORIGIN,
   deniedFor,
@@ -60,13 +61,16 @@ describe("AC privilege escalation", () => {
   });
 
   it("AC-09 Admin changes own role → 403; no audit mutate route exports", async () => {
-    const { cookie } = await loginAs(fx.users.adminX.email);
+    const { cookie, token } = await loginAs(fx.users.adminX.email);
+    await markSessionStepUp(token);
     const roleRes = await callRoute(usersPatch, {
       method: "PATCH",
       url: `http://localhost:3000/api/admin/users/${fx.users.adminX.id}`,
       headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
       params: { id: fx.users.adminX.id },
-      body: JSON.stringify({ role: "PATIENT" }),
+      // A workforce role: the schema rejects PATIENT outright (FH-02), which would test the
+      // schema (400) instead of the "admins cannot change their own role" rule (403).
+      body: JSON.stringify({ role: "CLINICIAN" }),
     });
     expect(roleRes.status).toBe(403);
 

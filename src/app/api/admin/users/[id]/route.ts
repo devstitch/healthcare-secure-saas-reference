@@ -8,10 +8,11 @@ export const runtime = "nodejs";
 
 export const PATCH = withApi(
   {
-    auth: true,
+    auth: ["ADMIN"],
     params: IdParam,
     body: UpdateUser,
     rateLimit: "default",
+    stepUp: true,
     route: "/api/admin/users/[id]",
   },
   async ({ user, params, body, requestId, request }) => {

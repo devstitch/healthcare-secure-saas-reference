@@ -21,13 +21,19 @@ const buildEnv = {
   SF_APP_PASSWORD: process.env.SF_APP_PASSWORD ?? "local-build-app",
   SF_MIGRATOR_PASSWORD: process.env.SF_MIGRATOR_PASSWORD ?? "local-build-migrator",
   S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID ?? "local-build-access",
-  S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY ?? "local-build-secret",
+  S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY ?? "local-build-secret-min16",
+  S3_ENDPOINT: process.env.S3_ENDPOINT ?? "https://127.0.0.1:9000",
+  S3_BUCKET: process.env.S3_BUCKET ?? "secureflow-documents",
   DATABASE_URL:
-    process.env.DATABASE_URL ??
-    "postgresql://sf_app:local-build-app@localhost:5432/secureflow",
+    "postgresql://sf_app:local-build-app@127.0.0.1:5432/secureflow?sslmode=verify-full",
   DATABASE_MIGRATOR_URL:
-    process.env.DATABASE_MIGRATOR_URL ??
-    "postgresql://sf_migrator:local-build-migrator@localhost:5432/secureflow",
+    "postgresql://sf_migrator:local-build-migrator@127.0.0.1:5432/secureflow?sslmode=verify-full",
+  FIELD_ENCRYPTION_KEY: "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+  FIELD_ENCRYPTION_KEY_VERSION: "v1",
+  FIELD_ENCRYPTION_KEYRING: '{"v1":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="}',
+  MFA_ISSUER: "SecureFlow",
+  MFA_SECRET_KEY_VERSION: "v1",
+  AUDIT_SEARCH_HMAC_KEY: "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg=",
 };
 
 async function ensureProdStatic(): Promise<void> {

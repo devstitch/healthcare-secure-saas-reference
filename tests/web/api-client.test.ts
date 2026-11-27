@@ -1,18 +1,12 @@
-import { QueryClientProvider, useMutation } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
-import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __setQueryClientForTests,
   ApiError,
   apiRequest,
-  clearQueryClient,
   createAppQueryClient,
   endpointFns,
   getMe,
   getQueryClient,
-  revealCase,
-  revealMutationOptions,
   setOnUnauthenticated,
   resetOnUnauthenticated,
 } from "@/client/api";
@@ -149,51 +143,6 @@ describe("H3-T5 401 handling (isolated)", () => {
   });
 });
 
-describe("H3-T6 reveal not cached", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-    __setQueryClientForTests(null);
-  });
-
-  it("H3-T6 reveal query/mutation result is not stored in the query cache", async () => {
-    const qc = createAppQueryClient();
-    __setQueryClientForTests(qc);
-
-    const secret = "AB-1234-4417";
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => jsonResponse(200, { field: "nationalId", value: secret })),
-    );
-
-    const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(QueryClientProvider, { client: qc }, children);
-
-    const { result } = renderHook(() => useMutation(revealMutationOptions()), { wrapper });
-
-    await result.current.mutateAsync({
-      caseId: "4f1c0000-0000-4000-8000-000000000001",
-      input: { field: "nationalId", reason: "need to verify identity document" },
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    for (const query of qc.getQueryCache().getAll()) {
-      const data = query.state.data;
-      if (data === undefined) continue;
-      expect(JSON.stringify(data)).not.toContain(secret);
-    }
-
-    // Direct reveal also must not write queries.
-    clearQueryClient();
-    await revealCase("4f1c0000-0000-4000-8000-000000000001", {
-      field: "nationalId",
-      reason: "need to verify identity document",
-    });
-    expect(qc.getQueryCache().getAll()).toHaveLength(0);
-  });
-});
-
 describe("H3-T7 no storage writes", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -207,28 +156,17 @@ describe("H3-T7 no storage writes", () => {
       if (url.includes("/download-url")) {
         return jsonResponse(200, { url: "https://example.test/x", expiresInSeconds: 60 });
       }
-      if (url.includes("/reveal")) {
-        return jsonResponse(200, { field: "nationalId", value: "AB-1234-4417" });
-      }
-      if (url.includes("/documents") && !url.includes("download")) {
-        return jsonResponse(200, { items: [] });
-      }
-      if (url.endsWith("/api/cases") || url.includes("/api/cases?")) {
-        return jsonResponse(200, { items: [], page: 1, size: 20, total: 0 });
-      }
       if (url.includes("/api/admin/users")) {
         return jsonResponse(200, { items: [] });
       }
       if (url.includes("/api/admin/audit")) {
         return jsonResponse(200, { items: [], page: 1, size: 20, total: 0 });
       }
-      if (url.includes("/api/admin/break-glass")) {
-        return jsonResponse(200, { expiresAt: new Date().toISOString() });
-      }
       if (url.includes("/api/me")) {
         return jsonResponse(200, {
           id: "11111111-1111-4111-8111-111111111111",
           email: "a@example.test",
+          displayName: "Patient A",
           role: "PATIENT",
         });
       }
@@ -239,48 +177,19 @@ describe("H3-T7 no storage writes", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const id = "4f1c0000-0000-4000-8000-000000000001";
     const docId = "9b2e0000-0000-4000-8000-000000000009";
     const userId = "22222222-2222-4222-8222-222222222222";
 
     await endpointFns.register({ email: "a@example.test", password: "password12345" });
     await endpointFns.login({ email: "a@example.test", password: "password12345" });
     await endpointFns.getMe();
-    await endpointFns.listCases({ page: 1, size: 20 });
-    await endpointFns.createCase({
-      fullName: "Aria Test",
-      dateOfBirth: "1990-04-12",
-      phone: "+15551234567",
-      address: { line1: "1 Main", city: "Town", country: "US" },
-      nationalId: "AB-1234-4417",
-      reason: "Onboarding case reason",
-    });
-    await endpointFns.getCase(id);
-    await endpointFns.updateCase(id, { fullName: "Aria Test" });
-    await endpointFns.transitionCase(id, { to: "SUBMITTED", reason: "ready to submit now" });
-    await endpointFns.revealCase(id, {
-      field: "nationalId",
-      reason: "need to verify identity document",
-    });
-    await endpointFns.addCaseNote(id, { body: "internal note" });
-    await endpointFns.listCaseDocuments(id);
-    await endpointFns.uploadCaseDocument(id, new Blob(["x"]), "x.pdf");
     await endpointFns.getDocumentDownloadUrl(docId);
-    await endpointFns.assignCase(id, { assigneeId: userId });
-    await endpointFns.startBreakGlass({
-      caseId: id,
-      reason: "emergency access required for audit follow-up",
-    });
     await endpointFns.listUsers();
     await endpointFns.updateUser(userId, { isActive: false });
     await endpointFns.listAudit({ page: 1, size: 20 });
     await endpointFns.getHealth();
     await endpointFns.logout();
 
-    const storageWrites = lsSet.mock.calls.filter((c) => {
-      // jsdom may touch internal keys; flag any call from our endpoint wave
-      return true;
-    });
-    expect(storageWrites).toHaveLength(0);
+    expect(lsSet.mock.calls).toHaveLength(0);
   });
 });

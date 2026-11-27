@@ -14,6 +14,7 @@ import {
   ValidationFailedError,
 } from "@/server/http/errors";
 import type { SessionUser } from "@/server/http/with-api";
+import { recordMfaFailure } from "@/server/http/rate-limit";
 
 type ReqMeta = { requestId: string; ip?: string | null };
 
@@ -40,7 +41,6 @@ function mintRecoveryCodes(): string[] {
 /** Enrol MFA for the signed-in user. Returns otpauth URI + recovery codes once. */
 export async function enrollMfa(
   user: SessionUser,
-  meta: ReqMeta,
 ): Promise<{ otpauthUri: string; recoveryCodes: string[] }> {
   const secret = new OTPAuth.Secret({ size: 20 });
   const secretBase32 = secret.base32;
@@ -88,6 +88,7 @@ export async function verifyMfaEnrollment(
         requestId: meta.requestId,
       });
     });
+    recordMfaFailure(user.id);
     throw new UnauthenticatedError("Invalid MFA code");
   }
 
@@ -142,6 +143,7 @@ export async function challengeMfa(
           requestId: meta.requestId,
         });
       });
+      recordMfaFailure(user.id);
       throw new UnauthenticatedError("Invalid MFA code");
     }
     // Patient optional MFA: allow completing with empty enrolment by marking done.
@@ -158,8 +160,7 @@ export async function challengeMfa(
   let recoveryOk = false;
   let remainingHashes = row.recoveryCodeHashes;
   if (!totpOk) {
-    for (let i = 0; i < row.recoveryCodeHashes.length; i++) {
-      const hash = row.recoveryCodeHashes[i]!;
+    for (const [i, hash] of row.recoveryCodeHashes.entries()) {
       if (await verifyPassword(hash, code)) {
         recoveryOk = true;
         remainingHashes = row.recoveryCodeHashes.filter((_, idx) => idx !== i);
@@ -182,6 +183,7 @@ export async function challengeMfa(
         requestId: meta.requestId,
       });
     });
+    recordMfaFailure(user.id);
     throw new UnauthenticatedError("Invalid MFA code");
   }
 
@@ -210,10 +212,12 @@ export async function stepUp(
   if (!row) throw new NotFoundError();
   const passwordOk = await verifyPassword(row.passwordHash, input.password);
   if (!passwordOk || !row.mfaSecretEnc || !row.mfaEnabledAt) {
+    recordMfaFailure(user.id);
     throw new UnauthenticatedError("Invalid credentials");
   }
   const secretBase32 = decrypt(row.mfaSecretEnc, user.id);
   if (makeTotp(secretBase32).validate({ token: input.code, window: 1 }) === null) {
+    recordMfaFailure(user.id);
     throw new UnauthenticatedError("Invalid MFA code");
   }
   await prisma.$transaction(async (tx) => {

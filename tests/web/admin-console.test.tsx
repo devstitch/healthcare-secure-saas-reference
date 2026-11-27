@@ -8,14 +8,12 @@ import {
 } from "@/client/api";
 import { AdminAuditPanel, buildAuditQuery } from "@/components/admin/AdminAuditPanel";
 import { AdminUsersPanel } from "@/components/admin/AdminUsersPanel";
-import { AssignCaseDialog } from "@/components/admin/AssignCaseDialog";
 import { RequireRole } from "@/components/auth/RequireRole";
 import { NOT_FOUND_MESSAGE } from "@/components/errors/NotFoundView";
 import { SessionProvider } from "@/components/providers/SessionProvider";
 import {
   mockAdminUsers,
   mockMeAdmin,
-  mockMeCustomer,
   mockMeTeam,
 } from "@/mocks/fixtures";
 
@@ -135,25 +133,6 @@ describe("H13 admin console", () => {
       (c) => String(c[0]).includes("/api/admin/users") && !String(c[0]).match(/users\/[^/]+$/),
     );
     expect(userGets.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("H13-T3 assign dialog lists only active TEAM users from the API response", async () => {
-    renderAdmin(
-      <AssignCaseDialog
-        open
-        caseId="4f1c0000-0000-4000-8000-000000000001"
-        onClose={() => undefined}
-        onAssign={async () => undefined}
-      />,
-    );
-
-    const select = await screen.findByTestId("assignee-select");
-    const options = within(select).getAllByTestId("assignee-option");
-    expect(options).toHaveLength(1);
-    expect(options[0]).toHaveTextContent(mockMeTeam.email);
-    expect(screen.queryByText(mockMeCustomer.email)).not.toBeInTheDocument();
-    expect(screen.queryByText("team.inactive@example.test")).not.toBeInTheDocument();
-    expect(screen.queryByText(mockMeAdmin.email)).not.toBeInTheDocument();
   });
 
   it("H13-T4 audit filters build the correct query string; pagination works", async () => {

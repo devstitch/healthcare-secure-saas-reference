@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/components/providers/SessionProvider";
-import { navItemsForRole } from "@/components/layout/nav-items";
+import { isNavItemActive, navItemsForRole } from "@/components/layout/nav-items";
 import { cn } from "@/lib/utils";
 
 type AppNavProps = {
@@ -27,7 +27,7 @@ export function AppNav({ variant = "sidebar", collapsed = false, onNavigate }: A
     return (
       <nav aria-label="Main" className="flex flex-wrap items-center gap-1">
         {items.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const active = isNavItemActive(pathname, item, items);
           return (
             <Link
               key={item.href}
@@ -51,7 +51,7 @@ export function AppNav({ variant = "sidebar", collapsed = false, onNavigate }: A
   return (
     <nav aria-label="Main" className="space-y-1">
       {items.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const active = isNavItemActive(pathname, item, items);
         const Icon = item.icon;
         return (
           <Link

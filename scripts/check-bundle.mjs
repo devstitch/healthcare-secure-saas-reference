@@ -27,6 +27,19 @@ const patterns = [
     name: "NON_PUBLIC_PROCESS_ENV",
     re: /process\.env\.(?!NEXT_PUBLIC_|NODE_ENV|NEXT_RUNTIME)[A-Za-z_][A-Za-z0-9_]*/g,
   },
+  // H30 / HC-14 — healthcare canaries & vendor secrets must never ship in client JS.
+  // Field *names* like insuranceMemberId are DTO keys (allowed); seeded / secret values are not.
+  { name: "MRN-TEST-", re: /MRN-TEST-/g },
+  { name: "MRN-CANARY-", re: /MRN-CANARY-/g },
+  { name: "PHI-CANARY", re: /PHI-CANARY/g },
+  {
+    name: "insuranceMemberId_literal",
+    re: /insuranceMemberId["']?\s*[:=]\s*["'][^"']{4,}["']/g,
+  },
+  { name: "OPENAI_API_KEY", re: /OPENAI_API_KEY/g },
+  { name: "ANTHROPIC_API_KEY", re: /ANTHROPIC_API_KEY/g },
+  { name: "VENDOR_AI_API_KEY", re: /VENDOR_AI_API_KEY/g },
+  { name: "VENDOR_AI_SECRET", re: /VENDOR_AI_SECRET/g },
 ];
 
 function walkJsFiles(dir, out = []) {

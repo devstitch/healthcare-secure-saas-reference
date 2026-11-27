@@ -28,7 +28,11 @@ export function toPatientSelfView(p: PatientRow) {
   };
 }
 
-export function toFrontDeskPatientView(p: PatientRow) {
+export function toFrontDeskPatientView(
+  p: PatientRow & {
+    emergencyContact?: { name: string; phone: string } | null;
+  },
+) {
   return {
     id: p.id,
     mrn: p.mrn,
@@ -38,6 +42,7 @@ export function toFrontDeskPatientView(p: PatientRow) {
     email: p.email,
     address: p.address,
     insuranceMemberIdLast4: p.insuranceMemberIdLast4,
+    emergencyContact: p.emergencyContact ?? null,
     status: p.status,
     version: p.version,
   };
@@ -58,12 +63,15 @@ export function toClinicianPatientView(p: PatientRow) {
   };
 }
 
-/** Admin assignment ref — name + MRN only (HC-07). */
-export function toAdminPatientRef(p: Pick<PatientRow, "id" | "mrn" | "legalName">) {
+/** Admin assignment ref — name + MRN only (HC-07); legalHold is access metadata, not clinical. */
+export function toAdminPatientRef(
+  p: Pick<PatientRow, "id" | "mrn" | "legalName"> & { legalHold?: boolean },
+) {
   return {
     id: p.id,
     mrn: p.mrn,
     legalName: p.legalName,
+    legalHold: Boolean(p.legalHold),
   };
 }
 

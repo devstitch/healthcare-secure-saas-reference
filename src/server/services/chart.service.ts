@@ -8,15 +8,9 @@ import { toClinicianDocumentView } from "@/server/dto/healthcare/document-views"
 import { ForbiddenError, NotFoundError } from "@/server/http/errors";
 import type { SessionUser } from "@/server/http/with-api";
 import { loadAuthorizedPatient } from "@/server/policy/authorize-patient";
+import { CLINICIAN_CHART_KEYS } from "@/lib/chart-keys";
 
-const CLINICIAN_CHART_KEYS = [
-  "patient",
-  "appointments",
-  "intakes",
-  "documents",
-  "notes",
-  "emergency",
-] as const;
+export { CLINICIAN_CHART_KEYS };
 
 export async function getChart(
   user: SessionUser,
@@ -38,7 +32,7 @@ export async function getChart(
   const patient = await prisma.patient.findUnique({ where: { id: patientId } });
   if (!patient) throw new NotFoundError();
 
-  const [appointments, intakes, documents, notes] = await Promise.all([
+  const [appointments, intakes, documents, notes, emergencyGrant] = await Promise.all([
     prisma.appointment.findMany({
       where: { patientId },
       orderBy: { scheduledAt: "desc" },
@@ -52,6 +46,17 @@ export async function getChart(
       where: { patientId },
       orderBy: { createdAt: "desc" },
     }),
+    access.emergencyActive
+      ? prisma.emergencyAccessGrant.findFirst({
+          where: {
+            userId: user.id,
+            patientId,
+            expiresAt: { gt: new Date() },
+          },
+          orderBy: { expiresAt: "desc" },
+          select: { expiresAt: true, reason: true },
+        })
+      : Promise.resolve(null),
   ]);
 
   return withAuditedPhiRead(
@@ -93,9 +98,13 @@ export async function getChart(
         body: decrypt(n.bodyEnc, n.id),
         createdAt: n.createdAt.toISOString(),
       })),
-      emergency: access.emergencyActive,
+      // false | { expiresAt, reason } — same chart key; H27 banner countdown (HC-09).
+      emergency: emergencyGrant
+        ? {
+            expiresAt: emergencyGrant.expiresAt.toISOString(),
+            reason: emergencyGrant.reason,
+          }
+        : false,
     }),
   );
 }
-
-export { CLINICIAN_CHART_KEYS };

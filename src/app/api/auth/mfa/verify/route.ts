@@ -10,7 +10,7 @@ export const POST = withApi(
   {
     auth: true,
     body: MfaCode,
-    rateLimit: "default",
+    rateLimit: "mfaChallenge",
     route: "/api/auth/mfa/verify",
   },
   async ({ user, body, requestId, request }) => {

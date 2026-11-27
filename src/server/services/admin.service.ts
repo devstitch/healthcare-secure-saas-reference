@@ -78,6 +78,7 @@ export async function listUsers(
     isActive: u.isActive,
     createdAt: u.createdAt.toISOString(),
     lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
+    mfaEnabled: Boolean(u.mfaEnabledAt),
   }));
 }
 
@@ -153,6 +154,7 @@ export async function updateUser(
     isActive: updated.isActive,
     createdAt: updated.createdAt.toISOString(),
     lastLoginAt: updated.lastLoginAt?.toISOString() ?? null,
+    mfaEnabled: Boolean(updated.mfaEnabledAt),
   };
 }
 

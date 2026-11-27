@@ -9,6 +9,7 @@ import {
   ForbiddenError,
   InvalidTransitionError,
   NotFoundError,
+  ValidationFailedError,
 } from "@/server/http/errors";
 import type { SessionUser } from "@/server/http/with-api";
 import { appointmentsFor } from "@/server/policy/authorize-patient";
@@ -39,9 +40,12 @@ function listDto(
   },
 ) {
   if (user.role === "FRONT_DESK") {
+    // Visit type is a neutral operational code (H22) — not a clinical reason.
     return {
       id: row.id,
       scheduledAt: row.scheduledAt.toISOString(),
+      durationMin: row.durationMin,
+      visitType: row.visitType,
       status: row.status,
       clinicianId: row.clinicianId,
       patient: { id: row.patient.id, mrn: row.patient.mrn, legalName: row.patient.legalName },
@@ -58,6 +62,34 @@ function listDto(
     patient: { id: row.patient.id, mrn: row.patient.mrn, legalName: row.patient.legalName },
     version: row.version,
   };
+}
+
+/** Single appointment for page reads — same 404 for missing / invisible (H18-T3). */
+export async function getAppointment(
+  user: SessionUser,
+  id: string,
+  opts: { requestId: string; ip?: string | null },
+) {
+  if (user.role === "ADMIN" || user.role === "PRIVACY_OFFICER") throw new ForbiddenError();
+
+  const row = await prisma.appointment.findUnique({
+    where: { id },
+    include: { patient: { select: { id: true, mrn: true, legalName: true, userId: true } } },
+  });
+  if (!row) throw new NotFoundError();
+  if (user.role === "PATIENT" && row.patient.userId !== user.id) throw new NotFoundError();
+  if (user.role === "CLINICIAN" && row.clinicianId !== user.id) throw new NotFoundError();
+
+  return withAuditedPhiRead(
+    () =>
+      auditList(user, [row.patient.id], ["appointments"], {
+        requestId: opts.requestId,
+        ip: opts.ip,
+        resourceType: "appointment",
+        resourceId: id,
+      }),
+    async () => listDto(user, row),
+  );
 }
 
 export async function listAppointments(
@@ -124,6 +156,11 @@ export async function createAppointment(
     if (!me || me.id !== body.patientId) throw new ForbiddenError();
   }
 
+  const clinician = await prisma.user.findUnique({ where: { id: body.clinicianId } });
+  if (!clinician || clinician.role !== "CLINICIAN" || !clinician.isActive) {
+    throw new ValidationFailedError([{ path: "clinicianId", issue: "must_be_active_clinician" }]);
+  }
+
   const status = user.role === "PATIENT" ? "REQUESTED" : "SCHEDULED";
   const created = await prisma.$transaction(async (tx) => {
     const row = await tx.appointment.create({
@@ -173,7 +210,13 @@ export async function updateAppointment(
   if (body.scheduledAt) data.scheduledAt = new Date(body.scheduledAt);
   if (body.durationMin !== undefined) data.durationMin = body.durationMin;
   if (body.visitType) data.visitType = body.visitType;
-  if (body.clinicianId) data.clinicianId = body.clinicianId;
+  if (body.clinicianId) {
+    const clinician = await prisma.user.findUnique({ where: { id: body.clinicianId } });
+    if (!clinician || clinician.role !== "CLINICIAN" || !clinician.isActive) {
+      throw new ValidationFailedError([{ path: "clinicianId", issue: "must_be_active_clinician" }]);
+    }
+    data.clinicianId = body.clinicianId;
+  }
 
   try {
     const updated = await prisma.$transaction(async (tx) => {
@@ -229,9 +272,14 @@ export async function transitionAppointment(
   if (!next) throw new InvalidTransitionError();
 
   const updated = await prisma.$transaction(async (tx) => {
-    const row = await tx.appointment.update({
-      where: { id },
+    // CAS on status + version so concurrent transitions cannot both succeed.
+    const cas = await tx.appointment.updateMany({
+      where: { id, status: current.status, version: current.version },
       data: { status: next, version: { increment: 1 } },
+    });
+    if (cas.count !== 1) throw new ConflictError("stale_version");
+    const row = await tx.appointment.findUniqueOrThrow({
+      where: { id },
       include: { patient: { select: { id: true, mrn: true, legalName: true } } },
     });
     await write(tx, {

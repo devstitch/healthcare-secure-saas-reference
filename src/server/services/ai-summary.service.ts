@@ -6,7 +6,12 @@ import * as disclosures from "@/server/audit/disclosures";
 import { getEnv } from "@/server/config/env";
 import { decryptJson, encrypt } from "@/server/crypto";
 import { prisma } from "@/server/db/prisma";
-import { ForbiddenError, NotFoundError, VendorDisabledError } from "@/server/http/errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  VendorDisabledError,
+} from "@/server/http/errors";
 import type { SessionUser } from "@/server/http/with-api";
 import { loadAuthorizedPatient } from "@/server/policy/authorize-patient";
 import { callAiSummary } from "@/server/vendors/gateway";
@@ -145,14 +150,16 @@ export async function decideAiSummary(
 ) {
   const row = await prisma.aiSummary.findUnique({ where: { id } });
   if (!row) throw new NotFoundError();
+  if (row.status !== "DRAFT") throw new ConflictError("already_decided");
   await loadAuthorizedPatient(user, "ai:review", row.patientId, opts);
 
   const status = body.decision === "accept" ? "ACCEPTED" : "REJECTED";
   await prisma.$transaction(async (tx) => {
-    await tx.aiSummary.update({
-      where: { id },
+    const decided = await tx.aiSummary.updateMany({
+      where: { id, status: "DRAFT" },
       data: { status, decidedById: user.id, decidedAt: new Date() },
     });
+    if (decided.count !== 1) throw new ConflictError("already_decided");
     await write(tx, {
       actorId: user.id,
       actorRole: user.role,

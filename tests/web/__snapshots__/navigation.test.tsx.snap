@@ -1,21 +1,42 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`H6 navigation > H6-T1 navigation items per role match the spec (3 snapshots) > admin-nav 1`] = `
+exports[`H16 navigation > H16-T1 navigation items per role match the spec (5 snapshots) > admin-nav 1`] = `
 [
   "Users",
-  "Cases",
-  "Audit log",
+  "Care team",
+  "Security events",
 ]
 `;
 
-exports[`H6 navigation > H6-T1 navigation items per role match the spec (3 snapshots) > customer-nav 1`] = `
+exports[`H16 navigation > H16-T1 navigation items per role match the spec (5 snapshots) > clinician-nav 1`] = `
 [
-  "My cases",
+  "My patients",
+  "Emergency access",
 ]
 `;
 
-exports[`H6 navigation > H6-T1 navigation items per role match the spec (3 snapshots) > team-nav 1`] = `
+exports[`H16 navigation > H16-T1 navigation items per role match the spec (5 snapshots) > frontdesk-nav 1`] = `
 [
-  "Assigned cases",
+  "Front desk",
+  "Patients",
+  "Schedule",
+]
+`;
+
+exports[`H16 navigation > H16-T1 navigation items per role match the spec (5 snapshots) > patient-nav 1`] = `
+[
+  "My care",
+  "Profile",
+  "Appointments",
+  "Documents",
+  "Access report",
+]
+`;
+
+exports[`H16 navigation > H16-T1 navigation items per role match the spec (5 snapshots) > privacy-nav 1`] = `
+[
+  "Privacy",
+  "Audit explorer",
+  "Emergency review",
 ]
 `;

@@ -18,3 +18,21 @@ export async function listAppointmentsForPage(
     throw err;
   }
 }
+
+export async function getAppointmentForPage(
+  user: SessionUser,
+  appointmentId: string,
+  requestId: string,
+) {
+  try {
+    return await appointments.getAppointment(user, appointmentId, { requestId });
+  } catch (err) {
+    if (err instanceof NotFoundError || err instanceof ForbiddenError) notFound();
+    throw err;
+  }
+}
+
+export function appointmentAllowedActions(status: string): string[] {
+  if (status === "REQUESTED" || status === "SCHEDULED") return ["cancel"];
+  return [];
+}

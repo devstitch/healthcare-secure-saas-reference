@@ -39,6 +39,21 @@ function contentHashOf(clinical: ClinicalPayloadInput): string {
   return createHash("sha256").update(canonicalClinical(clinical)).digest("hex");
 }
 
+const EMPTY_DRAFT_CLINICAL: ClinicalPayloadInput = {
+  reasonForVisit: "Pending",
+  symptoms: [],
+  medications: [],
+  allergies: [],
+  history: "",
+};
+
+export type IntakeVersionSummary = {
+  id: string;
+  versionNo: number;
+  status: string;
+  submittedAt: string | null;
+};
+
 export async function createIntake(
   user: SessionUser,
   body: CreateIntakeInput,
@@ -52,6 +67,17 @@ export async function createIntake(
   if (!appt || appt.patient.userId !== user.id) throw new NotFoundError();
   if (appt.status !== "SCHEDULED" && appt.status !== "CHECKED_IN") {
     throw new InvalidTransitionError("appointment_not_ready");
+  }
+
+  const existing = await prisma.intakeForm.findFirst({
+    where: { appointmentId: appt.id },
+    orderBy: { versionNo: "desc" },
+  });
+  if (existing) {
+    if (existing.status === "DRAFT") {
+      return getIntake(user, existing.id, opts);
+    }
+    throw new InvalidTransitionError("intake_exists");
   }
 
   const id = randomUUID();
@@ -91,6 +117,68 @@ export async function createIntake(
     submittedAt: created.submittedAt,
     clinical: body.clinical,
   });
+}
+
+/**
+ * Load the current intake for an appointment; create a DRAFT when the visit is
+ * SCHEDULED/CHECKED_IN and none exists yet (H19 page bootstrap).
+ */
+export async function ensureIntakeForAppointment(
+  user: SessionUser,
+  appointmentId: string,
+  opts: { requestId: string; ip?: string | null },
+) {
+  if (user.role !== "PATIENT") throw new ForbiddenError();
+  const appt = await prisma.appointment.findUnique({
+    where: { id: appointmentId },
+    include: { patient: true },
+  });
+  if (!appt || appt.patient.userId !== user.id) throw new NotFoundError();
+
+  const latest = await prisma.intakeForm.findFirst({
+    where: { appointmentId },
+    orderBy: { versionNo: "desc" },
+  });
+
+  if (latest) {
+    return getIntake(user, latest.id, opts);
+  }
+
+  if (appt.status !== "SCHEDULED" && appt.status !== "CHECKED_IN") {
+    return null;
+  }
+
+  return createIntake(
+    user,
+    { appointmentId, clinical: EMPTY_DRAFT_CLINICAL },
+    opts,
+  );
+}
+
+/** Version chain for an appointment (metadata only — no clinical). */
+export async function listIntakeVersionsForAppointment(
+  user: SessionUser,
+  appointmentId: string,
+): Promise<IntakeVersionSummary[]> {
+  if (user.role !== "PATIENT") throw new ForbiddenError();
+  const appt = await prisma.appointment.findUnique({
+    where: { id: appointmentId },
+    include: { patient: true },
+  });
+  if (!appt || appt.patient.userId !== user.id) throw new NotFoundError();
+
+  const rows = await prisma.intakeForm.findMany({
+    where: { appointmentId },
+    select: { id: true, versionNo: true, status: true, submittedAt: true },
+    orderBy: { versionNo: "desc" },
+  });
+
+  return rows.map((r) => ({
+    id: r.id,
+    versionNo: r.versionNo,
+    status: r.status,
+    submittedAt: r.submittedAt?.toISOString() ?? null,
+  }));
 }
 
 export async function updateIntake(
