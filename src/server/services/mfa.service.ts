@@ -117,22 +117,6 @@ export async function verifyMfaEnrollment(
 }
 
 /**
- * Local/demo only: mark the current session MFA-complete without a TOTP.
- * Returns NotFound in production so the escape hatch is not available there.
- * Out of product scope (ADR-009 / HC-10) — for local UI walkthroughs only.
- */
-export async function skipMfaLocal(user: SessionUser): Promise<void> {
-  if (getEnv().NODE_ENV === "production") {
-    throw new NotFoundError();
-  }
-  if (!user.sessionId) throw new UnauthenticatedError();
-  await prisma.session.update({
-    where: { id: user.sessionId },
-    data: { mfaCompletedAt: new Date() },
-  });
-}
-
-/**
  * Complete login MFA (TOTP or one-time recovery code).
  * Marks the current session MFA-complete.
  */

@@ -12,7 +12,6 @@ Week 1's case workflow and admin break-glass were **retired in Week 2** (§2). T
 | `POST /api/auth/login` | Start session (MFA challenge follows for workforce) | Public, rate-limited | `AUTH_LOGIN_*` |
 | `POST /api/auth/logout` | End session | Authenticated | `AUTH_LOGOUT` |
 | `POST /api/auth/mfa/enroll` · `/verify` · `/challenge` | TOTP enrolment and login challenge | Pre-MFA session | `MFA_*` |
-| `POST /api/auth/mfa/skip` | **Local/demo only** — mark session MFA-complete without TOTP (404 in production) | Pre-MFA session | — |
 | `POST /api/auth/step-up` | Re-authenticate for sensitive admin actions | Workforce | `STEP_UP_SUCCESS` |
 | `GET /api/me` | Current user: id, role, display name, idle timeout | Authenticated | — |
 | `GET /api/admin/users` | List users (no hashes, MFA status only) | Admin | — |
