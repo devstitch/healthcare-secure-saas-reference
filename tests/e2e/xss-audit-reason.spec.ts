@@ -6,7 +6,7 @@ const APP_ORIGIN = new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:
 
 /**
  * AC-18 / FH-21: stored XSS in a healthcare free-text reason must render as text.
- * Uses emergency-access reason (Week 1 break-glass retired) → admin audit panel.
+ * Uses emergency-access reason (Week 1 break-glass retired) → privacy officer review queue.
  */
 test("FH-21 Playwright stored XSS: emergency reason renders as text on audit (AC-18)", async ({
   browser,
@@ -22,10 +22,12 @@ test("FH-21 Playwright stored XSS: emergency reason renders as text on audit (AC
   const xss = '<img src=x onerror=alert(1)><script>alert(1)</script>';
   const reason = `${xss} emergency review needed for coverage gap`;
 
-  // cl-2 is not on PT-A's care team (seed) → can open emergency access for MRN-TEST-000001.
+  // cl-2 is not on PT-B's care team (seed) → can open emergency access for MRN-TEST-000002.
+  // PT-B, not PT-A: the H30 journey opens CL-2's grant on PT-A, and only one active grant per
+  // clinician + patient is allowed (FH-18), so sharing PT-A made this test order-dependent (409).
   await loginAs(page, SEED_USERS.cl2);
   const grant = await page.request.post("/api/emergency-access", {
-    data: { mrn: "MRN-TEST-000001", reason },
+    data: { mrn: "MRN-TEST-000002", reason },
     headers: { Origin: APP_ORIGIN },
   });
   expect(grant.status(), await grant.text()).toBe(201);

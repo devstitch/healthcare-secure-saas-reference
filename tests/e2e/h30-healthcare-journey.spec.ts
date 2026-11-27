@@ -40,8 +40,11 @@ test.describe("H30 healthcare journey", () => {
     const intakeAppt = appts.items.find((a) => a.status === "REQUESTED");
     if (intakeAppt) {
       await page.goto(`/portal/appointments/${intakeAppt.id}/intake`);
+      // The wizard wraps the submitted view too, so branch on its status, not its visibility
+      // (an already-submitted intake, e.g. after H19-T5, has a read-only reason and fill() hangs).
       const wizard = page.getByTestId("intake-wizard");
-      if (await wizard.isVisible().catch(() => false)) {
+      await expect(wizard).toBeVisible({ timeout: 15_000 });
+      if ((await wizard.getAttribute("data-intake-status")) === "DRAFT") {
         await page.getByTestId("intake-reason").fill(`H30 journey reason ${Date.now()}`);
         for (let i = 0; i < 5; i += 1) {
           await page.getByTestId("intake-next").click();
@@ -183,7 +186,11 @@ test.describe("H30 healthcare journey", () => {
     await page.getByTestId("admin-pt-mrn").fill(PT_A_MRN);
     await page.getByTestId("admin-pt-lookup").click();
     await expect(page.getByTestId("admin-patient-ref")).toBeVisible({ timeout: 10_000 });
-    const assignment = page.getByTestId("care-assignment-row").filter({ hasText: /CL-1|cl-1/i }).first();
+    // Ended assignments stay listed as "(inactive)" history, so match only the active row.
+    const assignment = page
+      .locator('[data-testid="care-assignment-row"][data-active="true"]')
+      .filter({ hasText: /CL-1|cl-1/i })
+      .first();
     if (await assignment.isVisible().catch(() => false)) {
       await assignment.getByTestId("care-remove").click();
       if (await page.getByTestId("step-up-dialog").isVisible().catch(() => false)) {
@@ -197,13 +204,15 @@ test.describe("H30 healthcare journey", () => {
       );
       if (team.ok()) {
         const body = (await team.json()) as {
-          assignments: Array<{ id: string; staffDisplayName?: string }>;
+          assignments: Array<{ id: string; staffDisplayName?: string; active: boolean }>;
         };
-        const row = body.assignments.find((a) =>
-          (a.staffDisplayName ?? "").toUpperCase().includes("CL-1"),
-        ) ?? body.assignments[0];
+        const row = body.assignments.find(
+          (a) => a.active && (a.staffDisplayName ?? "").toUpperCase().includes("CL-1"),
+        );
         if (row) {
-          const del = await page.request.delete(`/api/admin/care-team/${row.id}`);
+          const del = await page.request.delete(`/api/admin/care-team/${row.id}`, {
+            headers: { Origin: new URL(page.url()).origin },
+          });
           expect(del.ok() || del.status() === 404).toBeTruthy();
         }
       }
