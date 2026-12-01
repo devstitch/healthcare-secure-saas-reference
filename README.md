@@ -1,12 +1,22 @@
-# SecureFlow Health — HIPAA-Aligned Patient Intake
+# SecureFlow Health — Secure Healthcare SaaS Reference
 
-> **Engineering reference built to support the HIPAA Security Rule and the Privacy Rule's minimum-necessary standard.**
-> Every safeguard below is mapped to a HIPAA standard and proven by an automated test in CI.
+> **Secure healthcare SaaS reference with RBAC, PHI/ePHI handling, audit trails, private data/files, and HIPAA-aware controls.**
+> Every safeguard is mapped to a HIPAA standard and proven by an automated test in CI.
 > All data in this repository is synthetic.
 
-SecureFlow Health is a patient-intake system for a clinic, built as **one Next.js application**. Patients complete intake forms before their visit. The front desk registers and schedules them. Clinicians review the chart. A privacy officer reviews every access to protected health information (PHI).
+SecureFlow Health is a deployable reference app: a clinic's patient-intake system built as **one Next.js application**. Patients complete intake forms before their visit. The front desk registers and schedules them. Clinicians review the chart. A privacy officer reviews every access to protected health information (PHI).
 
 **The goal is provable security, not feature depth.** Every control that protects electronic PHI (ePHI) has a test that fails if the control is removed.
+
+## At a glance
+
+| | What it means here | Details |
+|---|---|---|
+| **RBAC** | Five roles (patient, front desk, clinician, administrator, privacy officer). Care-team access control on top: a clinician opens a chart only for patients on their care team, or through audited emergency access. One central policy module, with deny by default | [Roles](#roles) · [Minimum necessary](#hipaa-privacy-rule-minimum-necessary-45-cfr-164502b) |
+| **PHI/ePHI handling** | Every PHI field is classified, gets a minimum-necessary view per role, and is encrypted at field level (AES-256-GCM). PHI never appears in URLs, page titles, logs or browser storage | [PHI end to end](#how-phi-is-protected-end-to-end) |
+| **Audit trails** | Every PHI view, search, change, download, share and denial is audited *before* data is returned, and fails closed. The log is append-only and hash-chained, with a privacy-officer explorer, access reports and alerts | [Technical safeguards](#hipaa-security-rule-technical-safeguards-45-cfr-164312) |
+| **Private data/files** | Documents are checked by content and stored in a private bucket, downloaded only through short-lived signed URLs. Least-privilege database roles. PHI leaves only through a vendor gateway that requires a recorded BAA | [Business associates](#business-associates-and-phi-disclosures) |
+| **HIPAA-aware controls** | Security Rule technical safeguards (164.312) and the Privacy Rule's minimum-necessary standard, mapped to controls and HC-01..HC-30 tests, with a clear split between engineering and clinic responsibilities | [Compliance scope](#hipaa-compliance-what-this-project-does-and-doesnt-cover) |
 
 ---
 
