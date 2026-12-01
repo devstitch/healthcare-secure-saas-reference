@@ -1,10 +1,10 @@
-# SecureFlow Health — Secure Healthcare SaaS Reference
+# healthcare-secure-saas-reference
 
 > **Secure healthcare SaaS reference with RBAC, PHI/ePHI handling, audit trails, private data/files, and HIPAA-aware controls.**
 > Every safeguard is mapped to a HIPAA standard and proven by an automated test in CI.
 > All data in this repository is synthetic.
 
-SecureFlow Health is a deployable reference app: a clinic's patient-intake system built as **one Next.js application**. Patients complete intake forms before their visit. The front desk registers and schedules them. Clinicians review the chart. A privacy officer reviews every access to protected health information (PHI).
+**healthcare-secure-saas-reference** is a deployable reference app: a clinic's patient-intake system built as **one Next.js application**. Patients complete intake forms before their visit. The front desk registers and schedules them. Clinicians review the chart. A privacy officer reviews every access to protected health information (PHI).
 
 **The goal is provable security, not feature depth.** Every control that protects electronic PHI (ePHI) has a test that fails if the control is removed.
 
@@ -24,9 +24,9 @@ SecureFlow Health is a deployable reference app: a clinic's patient-intake syste
 
 HIPAA has no official certification. A clinic (the covered entity) is compliant when its people, policies, contracts **and** systems together meet the Privacy, Security and Breach Notification Rules.
 
-**SecureFlow covers the technology side.** It implements the technical safeguards and gives evidence for the administrative ones. The organisational side stays with the clinic, as the table below shows.
+**healthcare-secure-saas-reference covers the technology side.** It implements the technical safeguards and gives evidence for the administrative ones. The organisational side stays with the clinic, as the table below shows.
 
-| SecureFlow provides (engineering) | The clinic provides (organisation) |
+| healthcare-secure-saas-reference provides (engineering) | The clinic provides (organisation) |
 |---|---|
 | Access control, MFA, audit controls, integrity, encryption, transmission security | A signed **Business Associate Agreement (BAA)** with every vendor that touches PHI, including the hosting provider |
 | Minimum-necessary views for every role | Security risk analysis and risk-management plan |
@@ -40,7 +40,7 @@ Open compliance decisions are tracked in the decision log, [docs/healthcare/01](
 
 ## HIPAA Security Rule: technical safeguards (45 CFR 164.312)
 
-| Standard | How SecureFlow supports it | Tests |
+| Standard | How healthcare-secure-saas-reference supports it | Tests |
 |---|---|---|
 | **Access control:** unique user identification | An individual account for every person, with no shared logins | HC-10 |
 | **Access control:** emergency access procedure | A clinician outside the care team gets emergency access only with a written reason. Grants last 30 minutes, one is active at a time, every view is flagged, and the privacy officer must review it within 72 h | HC-08, HC-09, D08-T1..T3 |
@@ -188,7 +188,7 @@ Start with the healthcare module index: **[docs/healthcare/README.md](docs/healt
 
 ## Disclaimer
 
-SecureFlow Health is an engineering reference implementation. It is **not legal advice**, and it is not certified by HHS or any third party (HHS does not certify HIPAA compliance). A clinic that deploys it remains responsible for its own risk analysis, BAAs, policies, training and breach determinations. All data in this repository is synthetic.
+healthcare-secure-saas-reference is an engineering reference implementation. It is **not legal advice**, and it is not certified by HHS or any third party (HHS does not certify HIPAA compliance). A clinic that deploys it remains responsible for its own risk analysis, BAAs, policies, training and breach determinations. All data in this repository is synthetic.
 
 ## Security
 
