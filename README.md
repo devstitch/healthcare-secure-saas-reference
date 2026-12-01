@@ -1,5 +1,9 @@
 # healthcare-secure-saas-reference
 
+
+https://github.com/user-attachments/assets/b014bf8d-0d81-4813-9111-3d74b01b1f09
+
+
 > **Secure healthcare SaaS reference with RBAC, PHI/ePHI handling, audit trails, private data/files, and HIPAA-aware controls.**
 > Every safeguard is mapped to a HIPAA standard and proven by an automated test in CI.
 > All data in this repository is synthetic.
