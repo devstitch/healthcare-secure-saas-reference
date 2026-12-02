@@ -1,7 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import {
+  Calendar,
+  CreditCard,
+  Mail,
+  MapPin,
+  Phone,
+  ShieldPlus,
+  UserRound,
+} from "lucide-react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ApiError } from "@/client/api";
 import {
   updatePatientFrontDesk,
@@ -10,16 +19,23 @@ import {
 } from "@/client/api/healthcare";
 import { InsuranceRevealDialog } from "@/components/desk/InsuranceRevealDialog";
 import { Alert } from "@/components/ui/alert";
-
-export type DeskIntakeStatus = "received" | "not_started";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+
+export type DeskIntakeStatus = "received" | "not_started";
 
 type Props = {
   initial: FrontDeskPatientView;
   intakeStatus: DeskIntakeStatus;
 };
+
+const fieldClass =
+  "h-10 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] shadow-sm placeholder:text-[#94A3B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C5FFC]";
+
+const dateInputChromeClass =
+  "relative pr-10 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-10 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0";
 
 /**
  * Front-desk demographics editor + insurance reveal + intake status only (H21 / HC-05).
@@ -98,50 +114,62 @@ export function DeskPatientDemographics({ initial, intakeStatus }: Props) {
   }
 
   return (
-    <div className="space-y-6" data-testid="desk-patient-demographics">
-      <div
-        className="rounded-xl border border-[var(--sf-border)] bg-white px-4 py-3 text-sm"
-        data-testid="intake-status"
-      >
-        <span className="text-[var(--sf-muted)]">Intake: </span>
-        <span className="font-medium text-[var(--sf-ink)]">
-          {intakeStatus === "received" ? "Received ✓" : "Not started"}
-        </span>
-      </div>
-
-      <dl className="grid gap-2 rounded-xl border border-[var(--sf-border)] bg-white p-4 text-sm">
-        <div>
-          <dt className="text-[var(--sf-muted)]">MRN</dt>
-          <dd
-            className="font-medium text-[var(--sf-ink)] [font-family:var(--font-home-mono),monospace]"
+    <div className="space-y-5" data-testid="desk-patient-demographics">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div
+          className="rounded-2xl border border-[#E6EAF2] bg-white px-5 py-4 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.35)]"
+          data-testid="intake-status"
+        >
+          <p className="text-[0.75rem] font-medium text-[#64748B]">Intake</p>
+          <p className="mt-1 text-sm font-semibold text-[#0F172A]">
+            {intakeStatus === "received" ? "Received ✓" : "Not started"}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#E6EAF2] bg-white px-5 py-4 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.35)]">
+          <p className="text-[0.75rem] font-medium text-[#64748B]">MRN</p>
+          <p
+            className="mt-1 text-sm font-semibold text-[#0F172A] [font-family:var(--font-home-mono),monospace]"
             data-testid="patient-mrn"
+            data-phi
           >
             {initial.mrn}
-          </dd>
+          </p>
         </div>
-        <div>
-          <dt className="text-[var(--sf-muted)]">Insurance</dt>
-          <dd className="flex flex-wrap items-center gap-2 font-medium text-[var(--sf-ink)]">
-            <span data-testid="insurance-last4">
-              {last4 ? `•••• ${last4}` : "Not on file"}
-            </span>
-            {last4 ? (
-              <Button
-                ref={revealBtnRef}
-                type="button"
-                variant="outline"
-                size="sm"
-                data-testid="reveal-insurance"
-                onClick={() => setRevealOpen(true)}
-              >
-                Reveal
-              </Button>
-            ) : null}
-          </dd>
-        </div>
-      </dl>
+      </div>
 
-      <form onSubmit={onSubmit} className="space-y-4" noValidate data-testid="desk-patient-form">
+      <div className="rounded-2xl border border-[#E6EAF2] bg-white p-4 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.35)] sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[0.75rem] font-medium text-[#64748B]">
+              <CreditCard className="h-3.5 w-3.5" aria-hidden />
+              Insurance
+            </p>
+            <p className="mt-1 text-sm font-semibold text-[#0F172A]" data-testid="insurance-last4">
+              {last4 ? `•••• ${last4}` : "Not on file"}
+            </p>
+          </div>
+          {last4 ? (
+            <Button
+              ref={revealBtnRef}
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid="reveal-insurance"
+              className="h-9 rounded-[10px] border-[#E2E8F0]"
+              onClick={() => setRevealOpen(true)}
+            >
+              Reveal
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <form
+        onSubmit={onSubmit}
+        className="space-y-5 rounded-2xl border border-[#E6EAF2] bg-white p-4 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.35)] sm:p-6"
+        noValidate
+        data-testid="desk-patient-form"
+      >
         {error ? (
           <Alert variant="destructive" data-testid="desk-patient-error">
             {error}
@@ -161,106 +189,121 @@ export function DeskPatientDemographics({ initial, intakeStatus }: Props) {
           </Alert>
         ) : null}
 
-        <div className="space-y-1">
-          <Label htmlFor="desk-legal-name">Legal name</Label>
-          <Input
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
             id="desk-legal-name"
-            data-testid="desk-legal-name"
+            label="Legal name"
+            icon={<UserRound className="h-3.5 w-3.5" aria-hidden />}
             value={legalName}
-            onChange={(e) => setLegalName(e.target.value)}
+            onChange={setLegalName}
+            testId="desk-legal-name"
           />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="desk-dob">Date of birth</Label>
-          <Input
+          <Field
             id="desk-dob"
+            label="Date of birth"
+            icon={<Calendar className="h-3.5 w-3.5" aria-hidden />}
             type="date"
-            data-testid="desk-dob"
             value={dateOfBirth}
-            onChange={(e) => setDateOfBirth(e.target.value)}
+            onChange={setDateOfBirth}
+            testId="desk-dob"
+            withCalendarChrome
           />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="desk-phone">Phone</Label>
-          <Input
+          <Field
             id="desk-phone"
-            data-testid="desk-phone"
+            label="Phone"
+            icon={<Phone className="h-3.5 w-3.5" aria-hidden />}
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={setPhone}
+            testId="desk-phone"
+            placeholder="Phone number"
           />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="desk-email">Email</Label>
-          <Input
+          <Field
             id="desk-email"
+            label="Email"
+            icon={<Mail className="h-3.5 w-3.5" aria-hidden />}
             type="email"
-            data-testid="desk-email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={setEmail}
+            testId="desk-email"
+            placeholder="Email address"
           />
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="desk-line1">Address line 1</Label>
-          <Input
-            id="desk-line1"
-            data-testid="desk-line1"
-            value={line1}
-            onChange={(e) => setLine1(e.target.value)}
-          />
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <Label htmlFor="desk-city">City</Label>
-            <Input
-              id="desk-city"
-              data-testid="desk-city"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="desk-country">Country</Label>
-            <Input
-              id="desk-country"
-              data-testid="desk-country"
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="desk-insurance-new">New insurance member ID (optional)</Label>
-          <Input
-            id="desk-insurance-new"
-            data-testid="desk-insurance-new"
-            value={insuranceMemberId}
-            onChange={(e) => setInsuranceMemberId(e.target.value)}
-            autoComplete="off"
-          />
-        </div>
-        <fieldset className="space-y-3 rounded-xl border border-[var(--sf-border)] p-4">
-          <legend className="px-1 text-sm font-medium">Emergency contact</legend>
-          <div className="space-y-1">
-            <Label htmlFor="desk-ec-name">Name</Label>
-            <Input
-              id="desk-ec-name"
-              data-testid="desk-ec-name"
-              value={ecName}
-              onChange={(e) => setEcName(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="desk-ec-phone">Phone</Label>
-            <Input
-              id="desk-ec-phone"
-              data-testid="desk-ec-phone"
-              value={ecPhone}
-              onChange={(e) => setEcPhone(e.target.value)}
-            />
-          </div>
-        </fieldset>
 
-        <Button type="submit" disabled={saving} data-testid="desk-patient-save">
+        <section className="space-y-3 rounded-xl bg-[#F3F7FC] p-4 sm:p-5">
+          <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F172A]">
+            <MapPin className="h-4 w-4 text-[#0C5FFC]" aria-hidden />
+            Address
+          </h2>
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,0.9fr)]">
+            <Field
+              id="desk-line1"
+              label="Line 1"
+              value={line1}
+              onChange={setLine1}
+              testId="desk-line1"
+              placeholder="Street address, apt, suite"
+            />
+            <Field
+              id="desk-city"
+              label="City"
+              value={city}
+              onChange={setCity}
+              testId="desk-city"
+              placeholder="City name"
+            />
+            <Field
+              id="desk-country"
+              label="Country"
+              value={country}
+              onChange={setCountry}
+              testId="desk-country"
+              placeholder="US"
+            />
+          </div>
+        </section>
+
+        <Field
+          id="desk-insurance-new"
+          label="New insurance member ID (optional)"
+          icon={<CreditCard className="h-3.5 w-3.5" aria-hidden />}
+          value={insuranceMemberId}
+          onChange={setInsuranceMemberId}
+          testId="desk-insurance-new"
+          placeholder="Enter new member ID to replace"
+          autoComplete="off"
+        />
+
+        <section className="space-y-3 rounded-xl bg-[#F3F7FC] p-4 sm:p-5">
+          <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F172A]">
+            <ShieldPlus className="h-4 w-4 text-[#0C5FFC]" aria-hidden />
+            Emergency contact
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              id="desk-ec-name"
+              label="Name"
+              value={ecName}
+              onChange={setEcName}
+              testId="desk-ec-name"
+              placeholder="Contact name"
+            />
+            <Field
+              id="desk-ec-phone"
+              label="Phone"
+              value={ecPhone}
+              onChange={setEcPhone}
+              testId="desk-ec-phone"
+              placeholder="Contact phone number"
+            />
+          </div>
+        </section>
+
+        <Button
+          type="submit"
+          disabled={saving}
+          data-testid="desk-patient-save"
+          className="h-10 rounded-[10px] bg-[#0C5FFC] px-4 font-medium text-white hover:bg-[#0A54E0]"
+        >
           {saving ? "Saving…" : "Save demographics"}
         </Button>
       </form>
@@ -271,6 +314,49 @@ export function DeskPatientDemographics({ initial, intakeStatus }: Props) {
         patientId={initial.id}
         returnFocusRef={revealBtnRef}
       />
+    </div>
+  );
+}
+
+function Field(props: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  testId: string;
+  type?: string;
+  placeholder?: string;
+  icon?: ReactNode;
+  withCalendarChrome?: boolean;
+  autoComplete?: string;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label
+        htmlFor={props.id}
+        className="inline-flex items-center gap-1.5 text-[0.75rem] font-medium text-[#64748B]"
+      >
+        {props.icon}
+        {props.label}
+      </Label>
+      <div className={props.withCalendarChrome ? "relative" : undefined}>
+        <Input
+          id={props.id}
+          type={props.type ?? "text"}
+          value={props.value}
+          onChange={(e) => props.onChange(e.target.value)}
+          data-testid={props.testId}
+          placeholder={props.placeholder}
+          autoComplete={props.autoComplete}
+          className={cn(fieldClass, props.withCalendarChrome && dateInputChromeClass)}
+        />
+        {props.withCalendarChrome ? (
+          <Calendar
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
+            aria-hidden
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

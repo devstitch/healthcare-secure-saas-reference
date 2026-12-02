@@ -216,6 +216,7 @@ export function AdminCareTeamPanel({ initialClinicians = [] }: { initialClinicia
               data-testid="admin-pt-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              placeholder="Enter legal name…"
               autoComplete="off"
             />
           </div>
@@ -226,6 +227,7 @@ export function AdminCareTeamPanel({ initialClinicians = [] }: { initialClinicia
               data-testid="admin-pt-mrn"
               value={mrn}
               onChange={(e) => setMrn(e.target.value)}
+              placeholder="Exact MRN…"
               autoComplete="off"
             />
           </div>
@@ -268,6 +270,7 @@ export function AdminCareTeamPanel({ initialClinicians = [] }: { initialClinicia
               className="min-h-[72px] w-full rounded-md border border-[var(--sf-border)] px-3 py-2 text-sm"
               value={holdReason}
               onChange={(e) => setHoldReason(e.target.value)}
+              placeholder="Reason for setting or releasing legal hold…"
               maxLength={500}
             />
             <div className="flex flex-wrap gap-2">
@@ -308,7 +311,7 @@ export function AdminCareTeamPanel({ initialClinicians = [] }: { initialClinicia
                 value={staffUserId}
                 onChange={(e) => setStaffUserId(e.target.value)}
               >
-                <option value="">Select…</option>
+                <option value="">Select a clinician…</option>
                 {activeClinicians.map((c) => (
                   <option key={c.id} value={c.id} data-testid="care-clinician-option">
                     {c.email}
@@ -323,6 +326,7 @@ export function AdminCareTeamPanel({ initialClinicians = [] }: { initialClinicia
                 data-testid="care-relation"
                 value={relation}
                 onChange={(e) => setRelation(e.target.value)}
+                placeholder="e.g. PRIMARY, COVERING…"
               />
             </div>
             <div className="space-y-1">
@@ -333,6 +337,7 @@ export function AdminCareTeamPanel({ initialClinicians = [] }: { initialClinicia
                 data-testid="care-ends"
                 value={endsAt}
                 onChange={(e) => setEndsAt(e.target.value)}
+                placeholder="Assignment end date…"
               />
             </div>
             <Button

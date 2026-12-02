@@ -1,13 +1,25 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import {
+  Calendar,
+  ChevronDown,
+  CreditCard,
+  Mail,
+  MapPin,
+  Phone,
+  ShieldPlus,
+  UserPlus,
+  UserRound,
+} from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError } from "@/client/api";
 import { createPatient } from "@/client/api/healthcare";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 function issueHint(path: string, issue: string): string {
   if (issue === "date_yyyy_mm_dd") return "Use YYYY-MM-DD.";
@@ -17,6 +29,14 @@ function issueHint(path: string, issue: string): string {
   if (path.startsWith("emergencyContact")) return "Name and phone required together.";
   return "Check this field.";
 }
+
+const fieldClass =
+  "h-10 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] shadow-sm placeholder:text-[#94A3B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C5FFC]";
+
+const dateInputChromeClass =
+  "relative pr-10 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-10 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0";
+
+const selectClass = cn(fieldClass, "appearance-none pr-10");
 
 /**
  * Front-desk patient registration (H21). On success navigates to opaque patient id.
@@ -83,7 +103,7 @@ export function RegisterPatientForm() {
   return (
     <form
       onSubmit={onSubmit}
-      className="mx-auto max-w-xl space-y-4"
+      className="space-y-5 rounded-2xl border border-[#E6EAF2] bg-white p-4 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.35)] sm:p-6"
       noValidate
       data-testid="register-patient-form"
     >
@@ -93,101 +113,157 @@ export function RegisterPatientForm() {
         </Alert>
       ) : null}
 
-      <Field
-        id="reg-legal-name"
-        label="Legal name"
-        value={legalName}
-        onChange={setLegalName}
-        error={fieldErrors.legalName}
-        testId="reg-legal-name"
-        required
-      />
-      <Field
-        id="reg-dob"
-        label="Date of birth"
-        type="date"
-        value={dateOfBirth}
-        onChange={setDateOfBirth}
-        error={fieldErrors.dateOfBirth}
-        testId="reg-dob"
-        required
-      />
-      <Field
-        id="reg-phone"
-        label="Phone"
-        value={phone}
-        onChange={setPhone}
-        error={fieldErrors.phone}
-        testId="reg-phone"
-      />
-      <Field
-        id="reg-email"
-        label="Email"
-        type="email"
-        value={email}
-        onChange={setEmail}
-        error={fieldErrors.email}
-        testId="reg-email"
-      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          id="reg-legal-name"
+          label="Legal name"
+          icon={<UserRound className="h-3.5 w-3.5" aria-hidden />}
+          value={legalName}
+          onChange={setLegalName}
+          error={fieldErrors.legalName}
+          testId="reg-legal-name"
+          placeholder="Enter patient's legal name"
+          required
+        />
+        <Field
+          id="reg-dob"
+          label="Date of birth"
+          icon={<Calendar className="h-3.5 w-3.5" aria-hidden />}
+          type="date"
+          value={dateOfBirth}
+          onChange={setDateOfBirth}
+          error={fieldErrors.dateOfBirth}
+          testId="reg-dob"
+          required
+          withCalendarChrome
+        />
+        <Field
+          id="reg-phone"
+          label="Phone"
+          icon={<Phone className="h-3.5 w-3.5" aria-hidden />}
+          value={phone}
+          onChange={setPhone}
+          error={fieldErrors.phone}
+          testId="reg-phone"
+          placeholder="Enter phone number"
+        />
+        <Field
+          id="reg-email"
+          label="Email"
+          icon={<Mail className="h-3.5 w-3.5" aria-hidden />}
+          type="email"
+          value={email}
+          onChange={setEmail}
+          error={fieldErrors.email}
+          testId="reg-email"
+          placeholder="Enter email address"
+        />
+      </div>
 
-      <fieldset className="space-y-3 rounded-xl border border-[var(--sf-border)] p-4">
-        <legend className="px-1 text-sm font-medium text-[var(--sf-ink)]">Address</legend>
-        <Field
-          id="reg-line1"
-          label="Line 1"
-          value={line1}
-          onChange={setLine1}
-          error={fieldErrors["address.line1"]}
-          testId="reg-line1"
-        />
-        <Field
-          id="reg-city"
-          label="City"
-          value={city}
-          onChange={setCity}
-          error={fieldErrors["address.city"]}
-          testId="reg-city"
-        />
-        <Field
-          id="reg-country"
-          label="Country (ISO-2)"
-          value={country}
-          onChange={setCountry}
-          error={fieldErrors["address.country"]}
-          testId="reg-country"
-        />
-      </fieldset>
+      <section className="space-y-3 rounded-xl bg-[#F3F7FC] p-4 sm:p-5">
+        <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F172A]">
+          <MapPin className="h-4 w-4 text-[#0C5FFC]" aria-hidden />
+          Address
+        </h2>
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,0.9fr)]">
+          <Field
+            id="reg-line1"
+            label="Line 1"
+            value={line1}
+            onChange={setLine1}
+            error={fieldErrors["address.line1"]}
+            testId="reg-line1"
+            placeholder="Street address, apt, suite"
+          />
+          <Field
+            id="reg-city"
+            label="City"
+            value={city}
+            onChange={setCity}
+            error={fieldErrors["address.city"]}
+            testId="reg-city"
+            placeholder="City name"
+          />
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="reg-country"
+              className="text-[0.75rem] font-medium text-[#64748B]"
+            >
+              Country (ISO-2)
+            </Label>
+            <div className="relative">
+              <select
+                id="reg-country"
+                data-testid="reg-country"
+                className={selectClass}
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                aria-invalid={Boolean(fieldErrors["address.country"])}
+              >
+                <option value="US">US</option>
+                <option value="CA">CA</option>
+                <option value="GB">GB</option>
+                <option value="AU">AU</option>
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
+                aria-hidden
+              />
+            </div>
+            {fieldErrors["address.country"] ? (
+              <p className="text-xs text-red-700" data-testid="field-error-reg-country">
+                {fieldErrors["address.country"]}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </section>
 
       <Field
         id="reg-insurance"
         label="Insurance member ID"
+        icon={<CreditCard className="h-3.5 w-3.5" aria-hidden />}
         value={insuranceMemberId}
         onChange={setInsuranceMemberId}
         error={fieldErrors.insuranceMemberId}
         testId="reg-insurance"
+        placeholder="Enter insurance member ID"
       />
 
-      <fieldset className="space-y-3 rounded-xl border border-[var(--sf-border)] p-4">
-        <legend className="px-1 text-sm font-medium text-[var(--sf-ink)]">Emergency contact</legend>
-        <Field
-          id="reg-ec-name"
-          label="Name"
-          value={ecName}
-          onChange={setEcName}
-          error={fieldErrors["emergencyContact.name"]}
-          testId="reg-ec-name"
-        />
-        <Field
-          id="reg-ec-phone"
-          label="Phone"
-          value={ecPhone}
-          onChange={setEcPhone}
-          error={fieldErrors["emergencyContact.phone"]}
-          testId="reg-ec-phone"
-        />
-      </fieldset>
+      <section className="space-y-3 rounded-xl bg-[#F3F7FC] p-4 sm:p-5">
+        <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F172A]">
+          <ShieldPlus className="h-4 w-4 text-[#0C5FFC]" aria-hidden />
+          Emergency contact
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            id="reg-ec-name"
+            label="Name"
+            value={ecName}
+            onChange={setEcName}
+            error={fieldErrors["emergencyContact.name"]}
+            testId="reg-ec-name"
+            placeholder="Contact name"
+          />
+          <Field
+            id="reg-ec-phone"
+            label="Phone"
+            value={ecPhone}
+            onChange={setEcPhone}
+            error={fieldErrors["emergencyContact.phone"]}
+            testId="reg-ec-phone"
+            placeholder="Contact phone number"
+          />
+        </div>
+      </section>
 
-      <Button type="submit" disabled={saving} data-testid="reg-submit">
+      <Button
+        type="submit"
+        disabled={saving}
+        data-testid="reg-submit"
+        className="h-10 gap-2 rounded-[10px] bg-[#0C5FFC] px-4 font-medium text-white hover:bg-[#0A54E0]"
+      >
+        <UserPlus className="h-4 w-4" aria-hidden />
         {saving ? "Registering…" : "Register patient"}
       </Button>
     </form>
@@ -203,22 +279,39 @@ function Field(props: {
   testId: string;
   type?: string;
   required?: boolean;
+  placeholder?: string;
+  icon?: ReactNode;
+  withCalendarChrome?: boolean;
 }) {
   return (
-    <div className="space-y-1">
-      <Label htmlFor={props.id}>
+    <div className="space-y-1.5">
+      <Label
+        htmlFor={props.id}
+        className="inline-flex items-center gap-1.5 text-[0.75rem] font-medium text-[#64748B]"
+      >
+        {props.icon}
         {props.label}
         {props.required ? " *" : ""}
       </Label>
-      <Input
-        id={props.id}
-        type={props.type ?? "text"}
-        value={props.value}
-        onChange={(e) => props.onChange(e.target.value)}
-        data-testid={props.testId}
-        aria-invalid={Boolean(props.error)}
-        required={props.required}
-      />
+      <div className={props.withCalendarChrome ? "relative" : undefined}>
+        <Input
+          id={props.id}
+          type={props.type ?? "text"}
+          value={props.value}
+          onChange={(e) => props.onChange(e.target.value)}
+          data-testid={props.testId}
+          aria-invalid={Boolean(props.error)}
+          required={props.required}
+          placeholder={props.placeholder}
+          className={cn(fieldClass, props.withCalendarChrome && dateInputChromeClass)}
+        />
+        {props.withCalendarChrome ? (
+          <Calendar
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
+            aria-hidden
+          />
+        ) : null}
+      </div>
       {props.error ? (
         <p className="text-xs text-red-700" data-testid={`field-error-${props.testId}`}>
           {props.error}

@@ -54,7 +54,7 @@ export function EmergencyAccessBanner({ emergency }: Props) {
       role="status"
       data-testid="emergency-banner"
       data-expired={expired ? "true" : "false"}
-      className="rounded-xl border border-red-600 bg-red-600 px-4 py-3 text-sm text-white"
+      className="rounded-2xl border border-[#FECACA] bg-[#B91C1C] px-4 py-3.5 text-sm text-white shadow-[0_12px_36px_-24px_rgba(185,28,28,0.55)]"
     >
       {expired ? (
         <span>Emergency access ended. Refreshing…</span>

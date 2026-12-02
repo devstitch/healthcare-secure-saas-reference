@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { LogOut, Menu, X } from "lucide-react";
+import { LogOut, X } from "lucide-react";
 import { AuthTransitionOverlay } from "@/components/auth/AuthTransitionOverlay";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AppNav } from "@/components/layout/AppNav";
-import { UserMenu } from "@/components/layout/UserMenu";
-import { workspaceLabelForRole } from "@/components/layout/nav-items";
+import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { useSession } from "@/components/providers/SessionProvider";
 import { roleBadgeLabel } from "@/client/session";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -168,8 +167,6 @@ function SidebarBody({
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user } = useSession();
-  const workspace = user ? workspaceLabelForRole(user.role) : "Workspace";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
 
@@ -241,51 +238,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           desktopCollapsed ? "lg:pl-16" : "lg:pl-52",
         )}
       >
-        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-[var(--sf-border)] bg-[var(--sf-bg)]/90 px-4 backdrop-blur-xl sm:px-6">
-          <div className="flex min-w-0 items-center gap-2 text-sm leading-none text-[var(--sf-muted)]">
-            <button
-              type="button"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--sf-ink)] hover:bg-[var(--sf-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue)] lg:hidden"
-              aria-label="Open sidebar"
-              aria-expanded={mobileOpen}
-              onClick={() => setMobileOpen(true)}
-            >
-              <Menu className="h-5 w-5" aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--sf-ink)] hover:bg-[var(--sf-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue)] lg:inline-flex"
-              aria-label={desktopCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-pressed={desktopCollapsed}
-              onClick={() => setDesktopCollapsed((v) => !v)}
-            >
-              <Menu className="h-5 w-5" aria-hidden />
-            </button>
+        <DashboardHeader
+          mobileOpen={mobileOpen}
+          onOpenMobile={() => setMobileOpen(true)}
+          desktopCollapsed={desktopCollapsed}
+          onToggleDesktop={() => setDesktopCollapsed((v) => !v)}
+        />
 
-            <Link
-              href="/"
-              className="inline-flex h-9 shrink-0 items-center lg:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue)]"
-              aria-label="SecureFlow home"
-            >
-              <BrandLogo size={24} className="rounded" />
-            </Link>
-            <span className="truncate leading-none text-[var(--sf-blue)]">{workspace}</span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {user ? (
-              <span
-                className="hidden items-center gap-1.5 rounded-full bg-[var(--sf-surface)] px-2.5 py-1 text-[0.6875rem] font-medium uppercase tracking-wide text-[var(--sf-ink)] sm:inline-flex [font-family:var(--font-home-mono),ui-monospace,monospace]"
-                data-testid="header-role-badge"
-              >
-                {roleBadgeLabel(user.role)}
-              </span>
-            ) : null}
-            <UserMenu />
-          </div>
-        </header>
-
-        <div className="min-h-[calc(100vh-3.5rem)] bg-[var(--sf-bg)]">{children}</div>
+        <div className="min-h-[calc(100vh-5.5rem)] bg-[var(--sf-bg)]">{children}</div>
       </div>
     </div>
   );

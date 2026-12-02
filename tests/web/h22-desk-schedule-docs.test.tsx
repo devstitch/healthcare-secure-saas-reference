@@ -77,9 +77,11 @@ describe("H22 desk schedule & ID docs", () => {
       <ScheduleBoard
         initialItems={[appt("REQUESTED")]}
         clinicians={clinicians}
-        initialDate="2026-01-15"
+        initialFrom="2026-01-15"
+        initialTo="2026-01-15"
+        headingFrom="2026-01-15"
+        headingTo="2026-01-15"
         initialClinicianId=""
-        initialRange="day"
       />,
     );
     const row = screen.getByTestId("schedule-row");
@@ -92,9 +94,11 @@ describe("H22 desk schedule & ID docs", () => {
       <ScheduleBoard
         initialItems={[appt("SCHEDULED")]}
         clinicians={clinicians}
-        initialDate="2026-01-15"
+        initialFrom="2026-01-15"
+        initialTo="2026-01-15"
+        headingFrom="2026-01-15"
+        headingTo="2026-01-15"
         initialClinicianId=""
-        initialRange="day"
       />,
     );
     const scheduled = screen.getByTestId("schedule-row");
@@ -180,9 +184,11 @@ describe("H22 desk schedule & ID docs", () => {
       <ScheduleBoard
         initialItems={[appt("SCHEDULED")]}
         clinicians={clinicians}
-        initialDate="2026-01-15"
+        initialFrom="2026-01-15"
+        initialTo="2026-01-15"
+        headingFrom="2026-01-15"
+        headingTo="2026-01-15"
         initialClinicianId=""
-        initialRange="day"
       />,
     );
 

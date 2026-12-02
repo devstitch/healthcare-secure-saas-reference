@@ -5,9 +5,11 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +22,8 @@ type DialogProps = {
   returnFocusRef?: React.RefObject<HTMLElement | null>;
   /** Wider panel for denser forms. */
   size?: "md" | "lg";
+  /** When false, only the X control closes the dialog (default true). */
+  closeOnEscape?: boolean;
 };
 
 const FOCUSABLE =
@@ -32,9 +36,15 @@ export function Dialog({
   children,
   returnFocusRef,
   size = "md",
+  closeOnEscape = true,
 }: DialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const focusFirst = useCallback(() => {
     const panel = panelRef.current;
@@ -57,22 +67,49 @@ export function Dialog({
 
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const html = document.documentElement;
+    const { body } = document;
+    const prev = {
+      htmlOverflow: html.style.overflow,
+      bodyOverflow: body.style.overflow,
+      bodyPaddingRight: body.style.paddingRight,
+      htmlOverscroll: html.style.overscrollBehavior,
+    };
+    // Lock page scroll + scrollbar while the modal is open (avoid layout shift).
+    const scrollbarGap = window.innerWidth - html.clientWidth;
+    html.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    body.style.overflow = "hidden";
+    if (scrollbarGap > 0) {
+      body.style.paddingRight = `${scrollbarGap}px`;
+    }
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && closeOnEscape) {
         event.preventDefault();
         onClose();
       }
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = prev;
-      document.removeEventListener("keydown", onKeyDown);
+    const blockScroll = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Node) || !panelRef.current?.contains(target)) {
+        event.preventDefault();
+      }
     };
-  }, [open, onClose]);
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("wheel", blockScroll, { passive: false });
+    document.addEventListener("touchmove", blockScroll, { passive: false });
+    return () => {
+      html.style.overflow = prev.htmlOverflow;
+      html.style.overscrollBehavior = prev.htmlOverscroll;
+      body.style.overflow = prev.bodyOverflow;
+      body.style.paddingRight = prev.bodyPaddingRight;
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("wheel", blockScroll);
+      document.removeEventListener("touchmove", blockScroll);
+    };
+  }, [open, onClose, closeOnEscape]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
   const onKeyDownTrap = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Tab" || !panelRef.current) return;
@@ -93,10 +130,12 @@ export function Dialog({
     }
   };
 
-  return (
+  // Portal to body so overlay covers the fixed sidebar (z-50) and layout chrome.
+  return createPortal(
     <div
       role="presentation"
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 z-[200] flex items-center justify-center overflow-hidden overscroll-none p-4 sm:p-6"
+      data-testid="dialog-root"
     >
       {/* Backdrop is visual only — dismiss only via the X control (or Escape). */}
       <div
@@ -111,8 +150,7 @@ export function Dialog({
         tabIndex={-1}
         onKeyDown={onKeyDownTrap}
         className={cn(
-          "relative z-10 w-full rounded-2xl border border-white/50 bg-white/80 p-5 text-[var(--sf-ink)] shadow-[0_24px_80px_-24px_rgba(12,20,48,0.55)] backdrop-blur-xl sm:p-6",
-          "ring-1 ring-[color-mix(in_srgb,var(--sf-blue)_12%,transparent)]",
+          "relative z-10 w-full rounded-2xl border-0 bg-white/80 p-5 text-[var(--sf-ink)] shadow-[0_24px_80px_-24px_rgba(12,20,48,0.55)] backdrop-blur-xl sm:p-6",
           size === "lg" ? "max-w-lg" : "max-w-md",
         )}
       >
@@ -134,6 +172,7 @@ export function Dialog({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

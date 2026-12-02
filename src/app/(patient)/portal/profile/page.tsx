@@ -41,22 +41,34 @@ export default async function PatientProfilePage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-10" data-testid="patient-profile">
+    <div
+      className="relative mx-auto max-w-full space-y-6 px-4 py-10 sm:px-6"
+      data-testid="patient-profile"
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 -top-6 -z-10 h-[28rem] overflow-hidden"
+      >
+        <div className="absolute -right-16 -top-10 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(12,95,252,0.12)_0%,transparent_70%)]" />
+        <div className="absolute right-24 top-24 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(21,185,254,0.10)_0%,transparent_70%)]" />
+      </div>
+
       <div>
-        <p className="text-xs text-[var(--sf-muted)]">
-          <Link href="/portal" className="hover:underline">
+        <p className="text-[0.75rem] text-[#64748B]">
+          <Link href="/portal" className="hover:text-[#0C5FFC] hover:underline">
             My care
           </Link>
           {" / "}
-          Profile
+          <span className="font-medium text-[#0C5FFC]">Profile</span>
         </p>
-        <h1 className="mt-2 font-[family-name:var(--font-home-display)] text-2xl font-semibold text-[var(--sf-ink)]">
+        <h1 className="mt-2 text-[1.875rem] font-semibold leading-tight tracking-tight text-[#0F172A] [font-family:var(--font-home-display),system-ui,sans-serif]">
           My profile
         </h1>
-        <p className="mt-2 text-sm text-[var(--sf-muted)]">
+        <p className="mt-2 text-sm text-[#64748B]">
           Update phone, email, and address only. Insurance shows last four digits.
         </p>
       </div>
+
       <PatientProfileForm initial={patient} />
     </div>
   );

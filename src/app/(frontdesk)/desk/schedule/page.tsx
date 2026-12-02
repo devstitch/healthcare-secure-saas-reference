@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { AppointmentView } from "@/client/api/healthcare";
 import { ScheduleBoard } from "@/components/desk/ScheduleBoard";
 import { HEALTHCARE_PAGE_TITLES } from "@/lib/page-title";
@@ -13,18 +12,59 @@ type Props = {
   searchParams: Promise<{
     date?: string;
     range?: string;
+    from?: string;
+    to?: string;
     clinicianId?: string;
   }>;
 };
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function todayUtc(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function addUtcDays(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function parseDateOnly(value: string | undefined, fallback: string): string {
+  return value && DATE_RE.test(value) ? value : fallback;
+}
+
+function dayBounds(isoDate: string): { from: string; to: string } {
+  return {
+    from: `${isoDate}T00:00:00.000Z`,
+    to: `${isoDate}T23:59:59.999Z`,
+  };
+}
+
 export default async function DeskSchedulePage({ searchParams }: Props) {
   const sp = await searchParams;
-  const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : todayUtc();
-  const range = sp.range === "week" ? "week" : "day";
+  const today = todayUtc();
+
+  const explicitRange =
+    (sp.from !== undefined && DATE_RE.test(sp.from)) ||
+    (sp.to !== undefined && DATE_RE.test(sp.to)) ||
+    (sp.date !== undefined && DATE_RE.test(sp.date));
+
+  // Prefer explicit from/to; keep range+date for existing e2e links.
+  let fromDate = parseDateOnly(sp.from, "");
+  let toDate = parseDateOnly(sp.to, "");
+  if (!fromDate || !toDate) {
+    const date = parseDateOnly(sp.date, today);
+    const range = sp.range === "week" ? "week" : "day";
+    fromDate = date;
+    toDate = range === "week" ? addUtcDays(date, 6) : date;
+  }
+  if (fromDate > toDate) {
+    const swap = fromDate;
+    fromDate = toDate;
+    toDate = swap;
+  }
+
   const clinicianId =
     sp.clinicianId &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sp.clinicianId)
@@ -33,28 +73,20 @@ export default async function DeskSchedulePage({ searchParams }: Props) {
 
   const user = await getSessionUser();
 
-  let query: {
+  const start = dayBounds(fromDate).from;
+  const end = dayBounds(toDate).to;
+  const query: {
     page: number;
     size: number;
-    date?: string;
     from?: string;
     to?: string;
     clinicianId?: string;
-  } = { page: 1, size: 50 };
-
-  if (range === "day") {
-    query = { ...query, date };
-  } else {
-    const start = new Date(`${date}T00:00:00.000Z`);
-    const end = new Date(start);
-    end.setUTCDate(end.getUTCDate() + 6);
-    end.setUTCHours(23, 59, 59, 999);
-    query = {
-      ...query,
-      from: start.toISOString(),
-      to: end.toISOString(),
-    };
-  }
+  } = {
+    page: 1,
+    size: 50,
+    from: start,
+    to: end,
+  };
   if (clinicianId) query.clinicianId = clinicianId;
 
   const { list, clinicians } = await getDeskSchedulePage(user, query, "page");
@@ -71,29 +103,34 @@ export default async function DeskSchedulePage({ searchParams }: Props) {
   }));
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-10" data-testid="desk-schedule-page">
-      <div>
-        <p className="text-xs text-[var(--sf-muted)]">
-          <Link href="/desk" className="hover:underline">
-            Front desk
-          </Link>
-          {" / "}
-          Schedule
-        </p>
-        <h1 className="mt-2 font-[family-name:var(--font-home-display)] text-2xl font-semibold text-[var(--sf-ink)]">
-          Schedule
-        </h1>
-        <p className="mt-1 text-sm text-[var(--sf-muted)]">
-          Day or week view by clinician. Visit types are neutral codes only — no clinical reasons.
-        </p>
+    <div
+      className="mx-auto max-w-full space-y-6 px-4 py-8 sm:px-6 sm:py-10"
+      data-testid="desk-schedule-page"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[1.875rem] font-semibold leading-tight tracking-tight text-[#0F172A] [font-family:var(--font-home-display),system-ui,sans-serif]">
+            Schedule
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#64748B]">
+            Filter by date range and clinician. Visit types are neutral codes only — no clinical
+            reasons.
+          </p>
+        </div>
+        <div
+          id="desk-schedule-header-actions"
+          className="flex shrink-0 items-center pt-1"
+        />
       </div>
 
       <ScheduleBoard
         initialItems={items}
         clinicians={clinicians}
-        initialDate={date}
+        initialFrom={explicitRange ? fromDate : ""}
+        initialTo={explicitRange ? toDate : ""}
+        headingFrom={fromDate}
+        headingTo={toDate}
         initialClinicianId={clinicianId}
-        initialRange={range}
       />
     </div>
   );

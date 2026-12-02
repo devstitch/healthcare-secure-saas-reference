@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle } from "lucide-react";
 import { ApiError } from "@/client/api";
 import {
   listEmergencyQueue,
@@ -19,8 +20,12 @@ function formatWhen(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
   return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
     timeZone: "UTC",
   }).format(d);
 }
@@ -115,7 +120,7 @@ export function PrivacyEmergencyQueue() {
 
   if (loading) {
     return (
-      <p className="text-sm text-[var(--sf-muted)]" data-testid="privacy-emergency-loading">
+      <p className="text-sm text-[#64748B]" data-testid="privacy-emergency-loading">
         Loading review queue…
       </p>
     );
@@ -123,7 +128,7 @@ export function PrivacyEmergencyQueue() {
 
   if (error) {
     return (
-      <p className="text-sm text-destructive" role="alert">
+      <p className="text-sm text-[#B91C1C]" role="alert">
         {error}
       </p>
     );
@@ -132,7 +137,7 @@ export function PrivacyEmergencyQueue() {
   if (items.length === 0) {
     return (
       <p
-        className="rounded-xl border border-dashed border-[var(--sf-border)] bg-white p-6 text-sm text-[var(--sf-muted)]"
+        className="rounded-2xl border border-dashed border-[#D7DEEA] bg-white p-6 text-sm text-[#64748B]"
         data-testid="privacy-emergency-empty"
       >
         No pending emergency-access grants to review.
@@ -147,22 +152,27 @@ export function PrivacyEmergencyQueue() {
         return (
           <li
             key={item.id}
-            className="rounded-2xl border border-[var(--sf-border)] bg-white p-4 sm:p-5"
+            className="rounded-2xl border border-[#E6EAF2] bg-white p-5 shadow-[0_12px_36px_-24px_rgba(15,23,42,0.45)] sm:p-6"
             data-testid="privacy-emergency-item"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1">
-                <p className="font-medium text-[var(--sf-ink)]" data-testid="privacy-em-patient">
-                  {item.patient.legalName} · {item.patient.mrn}
-                </p>
-                <p className="text-sm text-[var(--sf-muted)]">
-                  Requested by {item.actorDisplayName} ({item.actorRole.replaceAll("_", " ")}) ·{" "}
-                  {formatWhen(item.createdAt)} → {formatWhen(item.expiresAt)}
-                </p>
-                <p className="text-sm text-[var(--sf-ink)]">
-                  <span className="text-[var(--sf-muted)]">Reason: </span>
-                  {item.reason}
-                </p>
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FEF2F2] text-[#B91C1C]">
+                  <AlertTriangle className="h-4 w-4" aria-hidden />
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <p className="font-semibold text-[#0F172A]" data-testid="privacy-em-patient">
+                    {item.patient.legalName} · {item.patient.mrn}
+                  </p>
+                  <p className="text-sm text-[#64748B]">
+                    Requested by {item.actorDisplayName} ({item.actorRole.replaceAll("_", " ")}) ·{" "}
+                    {formatWhen(item.createdAt)} → {formatWhen(item.expiresAt)}
+                  </p>
+                  <p className="text-sm text-[#0F172A]">
+                    <span className="text-[#64748B]">Reason: </span>
+                    {item.reason}
+                  </p>
+                </div>
               </div>
               <Button
                 type="button"
@@ -172,29 +182,33 @@ export function PrivacyEmergencyQueue() {
                   if (open) setExpandedId(null);
                   else void openGrant(item);
                 }}
+                className={cn(
+                  "h-10 rounded-[10px] px-4",
+                  open
+                    ? "border-[#E2E8F0]"
+                    : "bg-[#0C5FFC] text-white hover:bg-[#0A54E0]",
+                )}
               >
                 {open ? "Close" : "Review"}
               </Button>
             </div>
 
             {open ? (
-              <div className="mt-4 space-y-4 border-t border-[var(--sf-border)] pt-4">
+              <div className="mt-5 space-y-5 border-t border-[#EEF2F7] pt-5">
                 <div>
-                  <h3 className="text-sm font-medium text-[var(--sf-ink)]">
-                    Accesses during grant
-                  </h3>
+                  <h3 className="text-sm font-semibold text-[#0F172A]">Accesses during grant</h3>
                   {accessLoading ? (
-                    <p className="mt-2 text-sm text-[var(--sf-muted)]">Loading audit…</p>
+                    <p className="mt-2 text-sm text-[#64748B]">Loading audit…</p>
                   ) : accesses.length === 0 ? (
-                    <p className="mt-2 text-sm text-[var(--sf-muted)]">
+                    <p className="mt-2 text-sm text-[#64748B]">
                       No emergency-flagged accesses recorded in this window.
                     </p>
                   ) : (
-                    <ul className="mt-2 space-y-1" data-testid="privacy-em-accesses">
+                    <ul className="mt-3 space-y-2" data-testid="privacy-em-accesses">
                       {accesses.map((a) => (
                         <li
                           key={a.id}
-                          className="rounded-lg bg-[var(--sf-surface)] px-3 py-2 text-sm"
+                          className="rounded-[12px] border border-[#EEF2F7] bg-[#F8FAFC] px-3 py-2.5 text-sm text-[#0F172A]"
                         >
                           {formatWhen(a.at)} — {friendlyAuditAction(a.action)}
                           {a.sections?.length ? ` (${a.sections.join(", ")})` : ""}
@@ -205,16 +219,16 @@ export function PrivacyEmergencyQueue() {
                 </div>
 
                 <fieldset className="space-y-2">
-                  <legend className="text-sm font-medium">Outcome</legend>
-                  <div className="flex flex-wrap gap-3">
+                  <legend className="text-sm font-semibold text-[#0F172A]">Outcome</legend>
+                  <div className="flex flex-wrap gap-2">
                     {OUTCOMES.map((o) => (
                       <label
                         key={o.value}
                         className={cn(
-                          "inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm",
+                          "inline-flex cursor-pointer items-center gap-2 rounded-[10px] border px-3.5 py-2 text-sm font-medium",
                           outcome === o.value
-                            ? "border-[var(--sf-blue)] bg-[var(--sf-blue)]/5"
-                            : "border-[var(--sf-border)]",
+                            ? "border-[#0C5FFC] bg-[#E8F1FF] text-[#0C5FFC]"
+                            : "border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]",
                         )}
                       >
                         <input
@@ -231,8 +245,11 @@ export function PrivacyEmergencyQueue() {
                   </div>
                 </fieldset>
 
-                <div className="space-y-1">
-                  <Label htmlFor={`notes-${item.id}`}>
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor={`notes-${item.id}`}
+                    className="text-[0.75rem] font-medium text-[#64748B]"
+                  >
                     Notes{outcome === "INAPPROPRIATE" ? " (required)" : " (optional)"}
                   </Label>
                   <textarea
@@ -241,12 +258,13 @@ export function PrivacyEmergencyQueue() {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     rows={3}
-                    className="w-full rounded-xl border border-[var(--sf-border)] bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue)]"
+                    placeholder="Add review notes…"
+                    className="w-full rounded-[12px] border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] outline-none focus:border-[#0C5FFC] focus:ring-2 focus:ring-[#0C5FFC]/20"
                   />
                 </div>
 
                 {formError ? (
-                  <p className="text-sm text-destructive" role="alert" data-testid="privacy-em-error">
+                  <p className="text-sm text-[#B91C1C]" role="alert" data-testid="privacy-em-error">
                     {formError}
                   </p>
                 ) : null}
@@ -256,6 +274,7 @@ export function PrivacyEmergencyQueue() {
                   data-testid="privacy-em-submit"
                   disabled={submitting}
                   onClick={() => void submitReview(item.id)}
+                  className="h-11 rounded-[12px] bg-[#0C5FFC] px-5 font-medium text-white hover:bg-[#0A54E0]"
                 >
                   {submitting ? "Submitting…" : "Submit review"}
                 </Button>

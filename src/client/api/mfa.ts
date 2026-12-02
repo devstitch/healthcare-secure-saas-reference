@@ -24,6 +24,11 @@ export function challengeMfa(code: string) {
   });
 }
 
+/** Local/demo only — completes MFA without a code (404 in production). */
+export function skipMfa() {
+  return apiRequest<{ ok: true }>("/api/auth/mfa/skip", { method: "POST" });
+}
+
 export function stepUp(input: StepUpInput) {
   return apiRequest<{ ok: true }>("/api/auth/step-up", {
     method: "POST",

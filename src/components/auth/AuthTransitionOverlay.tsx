@@ -50,8 +50,28 @@ export function AuthTransitionOverlay({ open, variant, title }: AuthTransitionOv
       setStep(0);
       return;
     }
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+
+    const html = document.documentElement;
+    const { body } = document;
+    const prev = {
+      htmlOverflow: html.style.overflow,
+      bodyOverflow: body.style.overflow,
+      bodyPaddingRight: body.style.paddingRight,
+      htmlOverscroll: html.style.overscrollBehavior,
+    };
+    const scrollbarGap = window.innerWidth - html.clientWidth;
+    html.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    body.style.overflow = "hidden";
+    if (scrollbarGap > 0) {
+      body.style.paddingRight = `${scrollbarGap}px`;
+    }
+
+    const blockScroll = (event: Event) => {
+      event.preventDefault();
+    };
+    document.addEventListener("wheel", blockScroll, { passive: false });
+    document.addEventListener("touchmove", blockScroll, { passive: false });
 
     const id = window.setInterval(() => {
       setStep((current) => (current < lines.length - 1 ? current + 1 : current));
@@ -59,7 +79,12 @@ export function AuthTransitionOverlay({ open, variant, title }: AuthTransitionOv
 
     return () => {
       window.clearInterval(id);
-      document.body.style.overflow = prev;
+      html.style.overflow = prev.htmlOverflow;
+      html.style.overscrollBehavior = prev.htmlOverscroll;
+      body.style.overflow = prev.bodyOverflow;
+      body.style.paddingRight = prev.bodyPaddingRight;
+      document.removeEventListener("wheel", blockScroll);
+      document.removeEventListener("touchmove", blockScroll);
     };
   }, [open, lines.length]);
 
@@ -70,14 +95,18 @@ export function AuthTransitionOverlay({ open, variant, title }: AuthTransitionOv
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center p-6"
+      className="fixed inset-0 z-[200] flex items-center justify-center overflow-hidden overscroll-none p-6"
       role="status"
       aria-live="polite"
       aria-busy="true"
       data-testid="auth-transition-overlay"
     >
       <div
-        className="absolute inset-0 bg-[rgba(12,20,48,0.42)] backdrop-blur-[3px] motion-safe:animate-[auth-overlay-fade_220ms_ease-out] motion-reduce:animate-none"
+        className={
+          variant === "signout"
+            ? "absolute inset-0 bg-[rgba(12,20,48,0.72)] backdrop-blur-[18px] motion-safe:animate-[auth-overlay-fade_220ms_ease-out] motion-reduce:animate-none"
+            : "absolute inset-0 bg-[rgba(12,20,48,0.48)] backdrop-blur-md motion-safe:animate-[auth-overlay-fade_220ms_ease-out] motion-reduce:animate-none"
+        }
         aria-hidden
       />
       <div className="relative w-full max-w-[20rem] rounded-[1.75rem] bg-white px-8 py-10 text-center shadow-[0_24px_60px_-24px_rgba(12,20,48,0.45)] motion-safe:animate-[auth-overlay-pop_320ms_cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none">

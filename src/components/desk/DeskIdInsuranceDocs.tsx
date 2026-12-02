@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { ChevronDown, FileUp, Upload } from "lucide-react";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "@/client/api";
 import {
@@ -16,6 +17,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { canOpenDocument } from "@/lib/document-access";
+import { cn } from "@/lib/utils";
 
 type Props = {
   patientId: string;
@@ -23,9 +25,14 @@ type Props = {
 };
 
 function categoryLabel(category: string): string {
-  return FRONT_DESK_UPLOAD_CATEGORIES.find((c) => c.value === category)?.label
-    ?? category.replaceAll("_", " ");
+  return (
+    FRONT_DESK_UPLOAD_CATEGORIES.find((c) => c.value === category)?.label ??
+    category.replaceAll("_", " ")
+  );
 }
+
+const fieldClass =
+  "h-10 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C5FFC]";
 
 /**
  * Front-desk documents: ID_CARD / INSURANCE_CARD only (H22 / HC-05 / HC-06).
@@ -94,66 +101,89 @@ export function DeskIdInsuranceDocs({ patientId, initial }: Props) {
   }
 
   return (
-    <div className="space-y-6" data-testid="desk-id-insurance-docs">
+    <div className="space-y-5" data-testid="desk-id-insurance-docs">
       <form
         onSubmit={onUpload}
-        className="space-y-4 rounded-xl border border-[var(--sf-border)] bg-white p-4"
+        className="space-y-4 rounded-2xl border border-[#E6EAF2] bg-white p-4 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.35)] sm:p-5"
         data-testid="desk-doc-upload-form"
       >
-        <h2 className="text-sm font-semibold text-[var(--sf-ink)]">Upload ID or insurance card</h2>
-        <div className="space-y-2">
-          <Label htmlFor="desk-doc-category">Category</Label>
-          <select
-            id="desk-doc-category"
-            data-testid="desk-doc-category"
-            className="h-10 w-full rounded-md border border-[var(--sf-border)] bg-white px-3 text-sm"
-            value={category}
-            onChange={(e) => setCategory(e.target.value as FrontDeskUploadCategory)}
-          >
-            {FRONT_DESK_UPLOAD_CATEGORIES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="desk-doc-file">File</Label>
-          <input
-            id="desk-doc-file"
-            ref={fileRef}
-            type="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp"
-            data-testid="desk-doc-file"
-            className="block w-full text-sm"
-          />
+        <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
+          <FileUp className="h-4 w-4 text-[#0C5FFC]" aria-hidden />
+          Upload ID or insurance card
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="desk-doc-category" className="text-[0.75rem] font-medium text-[#64748B]">
+              Category
+            </Label>
+            <div className="relative">
+              <select
+                id="desk-doc-category"
+                data-testid="desk-doc-category"
+                className={cn(fieldClass, "appearance-none pr-10")}
+                value={category}
+                onChange={(e) => setCategory(e.target.value as FrontDeskUploadCategory)}
+              >
+                {FRONT_DESK_UPLOAD_CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
+                aria-hidden
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="desk-doc-file" className="text-[0.75rem] font-medium text-[#64748B]">
+              File
+            </Label>
+            <input
+              id="desk-doc-file"
+              ref={fileRef}
+              type="file"
+              accept="application/pdf,image/jpeg,image/png,image/webp"
+              data-testid="desk-doc-file"
+              className="block w-full rounded-[10px] border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] file:mr-3 file:rounded-md file:border-0 file:bg-[#E8F1FF] file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-[#0C5FFC]"
+            />
+          </div>
         </div>
         {error ? (
           <Alert variant="destructive" data-testid="desk-doc-error">
             {error}
           </Alert>
         ) : null}
-        <Button type="submit" disabled={uploading} data-testid="desk-doc-upload">
+        <Button
+          type="submit"
+          disabled={uploading}
+          data-testid="desk-doc-upload"
+          className="h-10 gap-2 rounded-[10px] bg-[#0C5FFC] px-4 font-medium text-white hover:bg-[#0A54E0]"
+        >
+          <Upload className="h-4 w-4" aria-hidden />
           {uploading ? "Uploading…" : "Upload"}
         </Button>
       </form>
 
       <ul className="space-y-3" data-testid="desk-docs-list">
         {docs.length === 0 ? (
-          <li className="rounded-xl border border-dashed border-[var(--sf-border)] bg-white p-6 text-sm text-[var(--sf-muted)]">
+          <li className="rounded-2xl border border-dashed border-[#E2E8F0] bg-white px-5 py-10 text-center text-sm text-[#64748B]">
             No ID or insurance documents on file.
           </li>
         ) : (
           docs.map((doc) => (
             <li
               key={doc.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--sf-border)] bg-white px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6EAF2] bg-white px-5 py-4 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.35)]"
               data-testid="desk-doc-row"
               data-category={doc.category}
             >
               <div className="text-sm">
-                <p className="font-medium text-[var(--sf-ink)]">{categoryLabel(doc.category)}</p>
-                <p className="text-xs text-[var(--sf-muted)]">{doc.scanStatus.replaceAll("_", " ")}</p>
+                <p className="font-semibold text-[#0F172A]">{categoryLabel(doc.category)}</p>
+                <p className="mt-0.5 text-xs text-[#64748B]">
+                  {doc.scanStatus.replaceAll("_", " ")}
+                </p>
               </div>
               <div className="flex gap-2">
                 <Button
@@ -162,6 +192,7 @@ export function DeskIdInsuranceDocs({ patientId, initial }: Props) {
                   size="sm"
                   disabled={!canOpenDocument(doc)}
                   data-testid="desk-doc-view"
+                  className="h-9 rounded-[10px] border-[#E2E8F0]"
                   onClick={() =>
                     setViewer({
                       id: doc.id,
@@ -178,6 +209,7 @@ export function DeskIdInsuranceDocs({ patientId, initial }: Props) {
                   size="sm"
                   disabled={!canOpenDocument(doc)}
                   data-testid="desk-doc-download"
+                  className="h-9 rounded-[10px] border-[#E2E8F0]"
                   onClick={() => void onDownload(doc)}
                 >
                   Download

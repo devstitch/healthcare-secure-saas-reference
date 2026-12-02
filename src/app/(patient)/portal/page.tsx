@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { CalendarClock, FileText } from "lucide-react";
 import { getSessionUser } from "@/server/auth/get-session-user";
 import { getPortalOverviewForPage } from "@/server/queries";
 import { HEALTHCARE_PAGE_TITLES } from "@/lib/page-title";
@@ -17,89 +19,113 @@ function formatWhen(iso: string): string {
   }).format(d);
 }
 
+function SectionHeading({
+  id,
+  icon,
+  children,
+}: {
+  id: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="mb-4 flex items-center gap-3">
+      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F1FF] text-[#0C5FFC]">
+        {icon}
+      </span>
+      <h2 id={id} className="text-lg font-semibold tracking-tight text-[#0F172A]">
+        {children}
+      </h2>
+    </div>
+  );
+}
+
 export default async function PatientPortalPage() {
   const user = await getSessionUser();
   const overview = await getPortalOverviewForPage(user, "page");
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 px-4 py-10" data-testid="patient-portal">
+    <div
+      className="relative mx-auto max-w-full space-y-10 px-4 py-10 sm:px-6"
+      data-testid="patient-portal"
+    >
+      {/* Soft atmospheric wash behind the portal content */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 -top-6 -z-10 h-[28rem] overflow-hidden"
+      >
+        <div className="absolute -right-16 -top-10 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(12,95,252,0.12)_0%,transparent_70%)]" />
+        <div className="absolute right-24 top-24 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(21,185,254,0.10)_0%,transparent_70%)]" />
+      </div>
+
       <header>
-        <h1 className="font-[family-name:var(--font-home-display)] text-2xl font-semibold text-[var(--sf-ink)]">
+        <h1 className="text-[1.875rem] font-semibold leading-tight tracking-tight text-[#0F172A] [font-family:var(--font-home-display),system-ui,sans-serif]">
           My care
         </h1>
-        <p className="mt-2 text-sm text-[var(--sf-muted)]">
+        <p className="mt-2 text-sm text-[#64748B]">
           Upcoming appointments, intake status, and documents.
         </p>
-        <nav className="mt-4 flex flex-wrap gap-3 text-sm" aria-label="Portal sections">
-          <Link
-            className="text-[var(--sf-blue)] underline underline-offset-2"
-            href="/portal/profile"
-          >
-            Profile
-          </Link>
-          <Link
-            className="text-[var(--sf-blue)] underline underline-offset-2"
-            href="/portal/appointments"
-          >
-            Appointments
-          </Link>
-          <Link
-            className="text-[var(--sf-blue)] underline underline-offset-2"
-            href="/portal/documents"
-          >
-            Documents
-          </Link>
-          <Link
-            className="text-[var(--sf-blue)] underline underline-offset-2"
-            href="/portal/access-report"
-          >
-            Access report
-          </Link>
-        </nav>
       </header>
 
-      <section aria-labelledby="upcoming-heading" className="space-y-3">
-        <h2 id="upcoming-heading" className="text-lg font-semibold text-[var(--sf-ink)]">
+      <section aria-labelledby="upcoming-heading">
+        <SectionHeading id="upcoming-heading" icon={<CalendarClock className="h-4 w-4" aria-hidden />}>
           Upcoming appointments
-        </h2>
+        </SectionHeading>
+
         {overview.upcoming.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-[var(--sf-border)] bg-white p-6 text-sm text-[var(--sf-muted)]">
-            No upcoming appointments.{" "}
-            <Link
-              href="/portal/appointments"
-              className="text-[var(--sf-blue)] underline underline-offset-2"
-            >
-              Request one
-            </Link>
-            .
-          </p>
+          <div className="rounded-2xl border border-dashed border-[#D7DEEA] bg-white px-5 py-6 sm:px-6">
+            <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:gap-5">
+              <div className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#E8F1FF] text-[#0C5FFC]">
+                <CalendarClock className="h-7 w-7" aria-hidden />
+              </div>
+              <div className="hidden h-12 w-px shrink-0 bg-[#E6EAF2] sm:block" aria-hidden />
+              <p className="text-sm text-[#64748B]">
+                No upcoming appointments.{" "}
+                <Link
+                  href="/portal/appointments"
+                  className="font-medium text-[#0C5FFC] underline underline-offset-2"
+                >
+                  Request one
+                </Link>
+                .
+              </p>
+            </div>
+          </div>
         ) : (
           <ul className="space-y-3">
             {overview.upcoming.map((appt) => (
               <li
                 key={appt.id}
-                className="rounded-xl border border-[var(--sf-border)] bg-white px-4 py-3"
+                className="rounded-2xl border border-[#E6EAF2] bg-white px-5 py-4 shadow-[0_8px_24px_-20px_rgba(15,23,42,0.35)]"
                 data-testid="overview-appointment"
               >
-                <Link
-                  href={`/portal/appointments/${appt.id}`}
-                  className="text-sm font-medium text-[var(--sf-blue)] underline underline-offset-2"
-                >
-                  {formatWhen(appt.scheduledAt)}
-                </Link>
-                <p className="mt-1 text-xs text-[var(--sf-muted)]">
-                  Status: {appt.status.replaceAll("_", " ")}
-                  {appt.intakeStatus
-                    ? ` · Intake: ${appt.intakeStatus.replaceAll("_", " ")}`
-                    : " · Intake: not started"}
-                  {" · "}
-                  <Link
-                    href={`/portal/appointments/${appt.id}/intake`}
-                    className="text-[var(--sf-blue)] underline underline-offset-2"
-                  >
-                    Open intake
-                  </Link>
-                </p>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+                  <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#E8F1FF] text-[#0C5FFC]">
+                    <CalendarClock className="h-5 w-5" aria-hidden />
+                  </div>
+                  <div className="hidden h-10 w-px shrink-0 bg-[#E6EAF2] sm:block" aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/portal/appointments/${appt.id}`}
+                      className="text-sm font-semibold text-[#0C5FFC] underline underline-offset-2"
+                    >
+                      {formatWhen(appt.scheduledAt)}
+                    </Link>
+                    <p className="mt-1 text-xs text-[#64748B]">
+                      Status: {appt.status.replaceAll("_", " ")}
+                      {appt.intakeStatus
+                        ? ` · Intake: ${appt.intakeStatus.replaceAll("_", " ")}`
+                        : " · Intake: not started"}
+                      {" · "}
+                      <Link
+                        href={`/portal/appointments/${appt.id}/intake`}
+                        className="text-[#0C5FFC] underline underline-offset-2"
+                      >
+                        Open intake
+                      </Link>
+                    </p>
+                  </div>
+                </div>
               </li>
             ))}
           </ul>
@@ -107,20 +133,28 @@ export default async function PatientPortalPage() {
       </section>
 
       <section aria-labelledby="docs-heading">
-        <h2 id="docs-heading" className="text-lg font-semibold text-[var(--sf-ink)]">
+        <SectionHeading id="docs-heading" icon={<FileText className="h-4 w-4" aria-hidden />}>
           Documents
-        </h2>
-        <p className="mt-2 text-sm text-[var(--sf-muted)]" data-testid="documents-count">
-          {overview.documentsCount === 0
-            ? "No documents yet."
-            : `${overview.documentsCount} document${overview.documentsCount === 1 ? "" : "s"} on file.`}{" "}
-          <Link
-            href="/portal/documents"
-            className="text-[var(--sf-blue)] underline underline-offset-2"
-          >
-            Manage documents
-          </Link>
-        </p>
+        </SectionHeading>
+        <div className="rounded-2xl border border-dashed border-[#D7DEEA] bg-white px-5 py-6 sm:px-6">
+          <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:gap-5">
+            <div className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#E8F1FF] text-[#0C5FFC]">
+              <FileText className="h-7 w-7" aria-hidden />
+            </div>
+            <div className="hidden h-12 w-px shrink-0 bg-[#E6EAF2] sm:block" aria-hidden />
+            <p className="text-sm text-[#64748B]" data-testid="documents-count">
+              {overview.documentsCount === 0
+                ? "No documents yet."
+                : `${overview.documentsCount} document${overview.documentsCount === 1 ? "" : "s"} on file.`}{" "}
+              <Link
+                href="/portal/documents"
+                className="font-medium text-[#0C5FFC] underline underline-offset-2"
+              >
+                Manage documents
+              </Link>
+            </p>
+          </div>
+        </div>
       </section>
     </div>
   );

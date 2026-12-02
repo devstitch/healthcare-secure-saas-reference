@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type {
   FrontDeskPatientView,
   PatientAddress,
@@ -64,22 +63,18 @@ export default async function DeskPatientPage({ params }: Props) {
   }));
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-10" data-testid="desk-patient-page">
+    <div
+      className="mx-auto max-w-[72rem] space-y-6 px-4 py-8 sm:px-6 sm:py-10"
+      data-testid="desk-patient-page"
+    >
       <div>
-        <p className="text-xs text-[var(--sf-muted)]">
-          <Link href="/desk" className="hover:underline">
-            Front desk
-          </Link>
-          {" / "}
-          <Link href="/desk/patients" className="hover:underline">
-            Patients
-          </Link>
-          {" / "}
-          Patient
-        </p>
-        <h1 className="mt-2 font-[family-name:var(--font-home-display)] text-2xl font-semibold text-[var(--sf-ink)]">
+        <h1 className="text-[1.875rem] font-semibold leading-tight tracking-tight text-[#0F172A] [font-family:var(--font-home-display),system-ui,sans-serif]">
           Patient
         </h1>
+        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#64748B]">
+          Update demographics, insurance, and ID documents. Intake status is shown for front-desk
+          coordination only.
+        </p>
       </div>
 
       <DeskPatientTabs patient={patient} intakeStatus={intakeStatus} documents={documents} />

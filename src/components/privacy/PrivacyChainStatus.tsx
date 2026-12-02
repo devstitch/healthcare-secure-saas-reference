@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CheckCircle2, LoaderCircle, ShieldAlert } from "lucide-react";
 import {
   verifyPrivacyAuditChain,
   type AuditChainStatus,
@@ -17,8 +18,12 @@ function formatWhen(iso: string | null): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
   return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
     timeZone: "UTC",
   }).format(d);
 }
@@ -48,12 +53,15 @@ export function PrivacyChainStatus({ load = verifyPrivacyAuditChain }: Props) {
   if (error) {
     return (
       <div
-        className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+        className="flex items-start gap-3 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3.5 text-sm text-[#7F1D1D]"
         role="alert"
         data-testid="chain-status-failed"
       >
-        Audit log verification failed — could not complete the check. Escalate before relying on
-        recent events.
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <p>
+          Audit log verification failed — could not complete the check. Escalate before relying on
+          recent events.
+        </p>
       </div>
     );
   }
@@ -61,9 +69,10 @@ export function PrivacyChainStatus({ load = verifyPrivacyAuditChain }: Props) {
   if (!status) {
     return (
       <div
-        className="rounded-xl border border-[var(--sf-border)] bg-white px-4 py-3 text-sm text-[var(--sf-muted)]"
+        className="flex items-center gap-3 rounded-2xl border border-[#E6EAF2] bg-white px-4 py-3.5 text-sm text-[#64748B] shadow-[0_12px_36px_-24px_rgba(15,23,42,0.45)]"
         data-testid="chain-status-loading"
       >
+        <LoaderCircle className="h-4 w-4 animate-spin text-[#0C5FFC]" aria-hidden />
         Checking audit log integrity…
       </div>
     );
@@ -72,19 +81,22 @@ export function PrivacyChainStatus({ load = verifyPrivacyAuditChain }: Props) {
   if (!status.ok) {
     return (
       <div
-        className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+        className="flex items-start gap-3 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3.5 text-sm text-[#7F1D1D]"
         role="alert"
         data-testid="chain-status-failed"
       >
-        <p className="font-medium">Audit log verification failed</p>
-        <p className="mt-1">
-          Chain broken
-          {status.verifiedUpTo
-            ? ` after event ${status.verifiedUpTo.slice(0, 8)}…`
-            : ""}
-          {status.at ? ` (last good: ${formatWhen(status.at)})` : ""}. Do not trust later entries
-          until investigated.
-        </p>
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <div>
+          <p className="font-semibold">Audit log verification failed</p>
+          <p className="mt-1">
+            Chain broken
+            {status.verifiedUpTo
+              ? ` after event ${status.verifiedUpTo.slice(0, 8)}…`
+              : ""}
+            {status.at ? ` (last good: ${formatWhen(status.at)})` : ""}. Do not trust later entries
+            until investigated.
+          </p>
+        </div>
       </div>
     );
   }
@@ -92,16 +104,19 @@ export function PrivacyChainStatus({ load = verifyPrivacyAuditChain }: Props) {
   return (
     <div
       className={cn(
-        "rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950",
+        "flex items-start gap-3 rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3.5 text-sm text-[#064E3B]",
       )}
       data-testid="chain-status-ok"
     >
-      <p className="font-medium">Audit log verified</p>
-      <p className="mt-1 text-emerald-900/80">
-        Audit log verified up to
-        {status.at ? ` ${formatWhen(status.at)}` : " the latest event"}
-        {status.verifiedUpTo ? ` (${status.verifiedUpTo.slice(0, 8)}…)` : ""}.
-      </p>
+      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" aria-hidden />
+      <div>
+        <p className="font-semibold">Audit log verified</p>
+        <p className="mt-1 text-[#047857]/90">
+          Audit log verified up to
+          {status.at ? ` ${formatWhen(status.at)}` : " the latest event"}
+          {status.verifiedUpTo ? ` (${status.verifiedUpTo.slice(0, 8)}…)` : ""}.
+        </p>
+      </div>
     </div>
   );
 }
