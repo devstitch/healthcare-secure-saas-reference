@@ -2,104 +2,48 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { LogOut, X } from "lucide-react";
-import { AuthTransitionOverlay } from "@/components/auth/AuthTransitionOverlay";
+import { Info, X } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AppNav } from "@/components/layout/AppNav";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
-import { useSession } from "@/components/providers/SessionProvider";
-import { roleBadgeLabel } from "@/client/session";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
-function initialsFromDisplayName(name: string | undefined): string {
-  if (!name?.trim()) return "?";
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
-  }
-  return name.trim().slice(0, 2).toUpperCase();
-}
-
-function SidebarAccount({ collapsed }: { collapsed: boolean }) {
-  const { user, status, signOut } = useSession();
-  const [signingOut, setSigningOut] = useState(false);
-
-  async function onSignOut() {
-    setSigningOut(true);
-    try {
-      await signOut({ broadcast: true });
-    } catch {
-      setSigningOut(false);
-    }
-  }
-
-  if (signingOut) {
-    return <AuthTransitionOverlay open variant="signout" />;
-  }
-
-  if (status !== "authenticated" || !user) return null;
-
-  const displayName = user.displayName || "Account";
-
+function SidebarInfoBox({ collapsed }: { collapsed: boolean }) {
   if (collapsed) {
     return (
-      <div className="flex flex-col items-center gap-2 border-t border-[var(--sf-border)] pt-3">
-        <div className="group relative">
-          <Avatar className="h-9 w-9" aria-label={displayName}>
-            <AvatarFallback>{initialsFromDisplayName(displayName)}</AvatarFallback>
-          </Avatar>
-          <span
-            role="tooltip"
-            className="pointer-events-none absolute left-[calc(100%+0.6rem)] top-1/2 z-[60] hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-[var(--sf-ink)] px-2 py-1 text-xs font-normal text-white shadow-lg group-hover:block"
-          >
-            {displayName}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="group relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#5C6777] hover:bg-white hover:text-[var(--sf-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue)]"
-          aria-label="Sign out"
-          onClick={() => void onSignOut()}
+      <div className="group relative flex justify-center px-2 pb-4 pt-2">
+        <span
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8F1FF] text-[#0C5FFC]"
+          aria-label="Account menu is in the header"
         >
-          <LogOut className="h-4 w-4" aria-hidden />
-          <span
-            role="tooltip"
-            className="pointer-events-none absolute left-[calc(100%+0.6rem)] top-1/2 z-[60] hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-[var(--sf-ink)] px-2 py-1 text-xs font-normal text-white shadow-lg group-hover:block"
-          >
-            Sign out
-          </span>
-        </button>
+          <Info className="h-4 w-4" aria-hidden />
+        </span>
+        <span
+          role="tooltip"
+          className="pointer-events-none absolute bottom-full left-[calc(100%+0.4rem)] z-[60] mb-1 hidden w-40 rounded-md bg-[var(--sf-ink)] px-2 py-1.5 text-xs font-normal text-white shadow-lg group-hover:block group-focus-within:block"
+        >
+          Use the header avatar for account and sign out.
+        </span>
       </div>
     );
   }
 
   return (
-    <div className="space-y-3 border-t border-[var(--sf-border)] pt-3">
-      <div className="flex items-center gap-3 px-1">
-        <Avatar className="h-9 w-9 shrink-0">
-          <AvatarFallback>{initialsFromDisplayName(displayName)}</AvatarFallback>
-        </Avatar>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-normal text-[var(--sf-ink)]" title={displayName}>
-            {displayName}
-          </p>
-          <p
-            className="truncate text-[0.6875rem] uppercase tracking-wide text-[var(--sf-muted)] [font-family:var(--font-home-mono),ui-monospace,monospace]"
-            data-testid="sidebar-role-badge"
-          >
-            {roleBadgeLabel(user.role)}
+    <div
+      className="mx-4 mb-4 rounded-2xl border border-[#D6E4FF] bg-[#E8F1FF]/70 p-3"
+      data-testid="sidebar-info-box"
+    >
+      <div className="flex items-start gap-2.5">
+        <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#0C5FFC] shadow-sm">
+          <Info className="h-3.5 w-3.5" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-[#0B2A4A]">Account &amp; sign out</p>
+          <p className="mt-1 text-[0.6875rem] leading-relaxed text-[#5C6777]">
+            Open the avatar menu in the top-right header for your profile and sign out.
           </p>
         </div>
       </div>
-      <button
-        type="button"
-        className="inline-flex w-full items-center justify-center gap-2 rounded-[4px] border border-[var(--sf-border)] bg-white px-3 py-2 text-sm font-normal text-[#5C6777] hover:bg-[var(--sf-surface)] hover:text-[var(--sf-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-blue)]"
-        onClick={() => void onSignOut()}
-      >
-        <LogOut className="h-4 w-4" aria-hidden />
-        Sign out
-      </button>
     </div>
   );
 }
@@ -159,8 +103,8 @@ function SidebarBody({
         <AppNav variant="sidebar" collapsed={collapsed} onNavigate={onNavigate} />
       </div>
 
-      <div className={cn("mt-auto pb-4", collapsed ? "px-2" : "px-4")}>
-        <SidebarAccount collapsed={collapsed} />
+      <div className="mt-auto">
+        <SidebarInfoBox collapsed={collapsed} />
       </div>
     </>
   );

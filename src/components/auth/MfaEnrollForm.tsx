@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ApiError, getMe, sessionFromMe } from "@/client/api";
-import { enrollMfa, skipMfa, verifyMfaEnrollment } from "@/client/api/mfa";
+import { enrollMfa, verifyMfaEnrollment } from "@/client/api/mfa";
 import { homeForRole } from "@/client/session";
 import { publishSessionEstablished } from "@/client/session-sync";
 import { MfaQrCode } from "@/components/auth/MfaQrCode";
@@ -100,21 +100,6 @@ export function MfaEnrollForm() {
     publishSessionEstablished(sessionFromMe(me));
     router.push(homeForRole(me.role));
     router.refresh();
-  }
-
-  async function onSkip() {
-    setError(null);
-    setSubmitting(true);
-    try {
-      await skipMfa();
-      const me = await getMe({ handleUnauthorized: false });
-      publishSessionEstablished(sessionFromMe(me));
-      router.push(homeForRole(me.role));
-      router.refresh();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not skip MFA");
-      setSubmitting(false);
-    }
   }
 
   if (step === "loading") {
@@ -224,15 +209,6 @@ export function MfaEnrollForm() {
       <Button type="submit" className="w-full" disabled={submitting} data-testid="mfa-enroll-submit">
         {submitting ? "Verifying…" : "Verify and enable"}
       </Button>
-      <button
-        type="button"
-        className="w-full text-center text-sm font-medium text-[var(--sf-muted,#5b6475)] underline-offset-4 hover:underline disabled:opacity-50"
-        onClick={() => void onSkip()}
-        disabled={submitting}
-        data-testid="mfa-enroll-skip"
-      >
-        Skip for now
-      </button>
     </form>
   );
 }

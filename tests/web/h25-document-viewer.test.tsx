@@ -150,7 +150,7 @@ describe("H25 document viewer, download & share", () => {
       vi.fn().mockResolvedValue(jsonResponse(200, { url: signed, expiresInSeconds: 60 })),
     );
 
-    const { container } = render(
+    render(
       <DocumentViewer
         open
         documentId={cleanDocId}
@@ -164,7 +164,9 @@ describe("H25 document viewer, download & share", () => {
     const iframe = screen.getByTestId("viewer-iframe");
     expect(iframe.getAttribute("sandbox")).toBe("");
     expect(iframe.getAttribute("sandbox")).not.toMatch(/allow-scripts/);
-    expect(container.innerHTML).toContain(signed);
+    // Dialog portals to document.body — assert on the iframe, not render container HTML.
+    expect(iframe.getAttribute("src")).toBe(signed);
+    expect(document.body.innerHTML).toContain(signed);
 
     cleanup();
     const closed = render(
@@ -176,7 +178,7 @@ describe("H25 document viewer, download & share", () => {
         onClose={() => undefined}
       />,
     );
-    expect(closed.container.innerHTML).not.toContain(signed);
+    expect(document.body.innerHTML).not.toContain(signed);
     expect(closed.queryByTestId("viewer-iframe")).toBeNull();
     expect(closed.queryByTestId("document-viewer")).toBeNull();
   });

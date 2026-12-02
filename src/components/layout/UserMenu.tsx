@@ -27,7 +27,7 @@ function initialsFromDisplayName(name: string | undefined): string {
 }
 
 type Props = {
-  /** `header` = avatar + chevron only (dashboard navbar). */
+  /** `header` = avatar + role label + chevron (dashboard navbar). */
   variant?: "icon" | "header";
 };
 
@@ -74,6 +74,9 @@ export function UserMenu({ variant = "icon" }: Props) {
                 {initials}
               </AvatarFallback>
             </Avatar>
+            <span className="hidden max-w-[9rem] truncate text-sm font-medium text-[#0B2A4A] sm:inline">
+              {roleLabel}
+            </span>
             <ChevronDown className="h-4 w-4 text-[#64748B]" aria-hidden />
           </>
         ) : (
