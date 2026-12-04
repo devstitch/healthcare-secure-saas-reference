@@ -87,7 +87,7 @@
     "prettier": "^3.6.2",
     "prisma": "^6.16.1",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.20.5",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.2",
     "vitest": "^3.2.4"
   },
